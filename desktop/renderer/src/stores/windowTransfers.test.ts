@@ -14,6 +14,7 @@ describe('transfert d’onglets entre fenêtres', () => {
       taken = takeTabs(draft, [workspace.tabs[0]!.id])
     })
     expect(taken).toHaveLength(1)
+    expect(structuredClone(taken[0]!.tab).id).toBe(workspace.tabs[0]!.id)
     expect(next.workspaces[0]!.tabs.map((tab) => tab.id)).toEqual([second.id])
     expect(next.workspaces[0]!.active).toBe(second.id)
     expect(next.closed).toEqual([])

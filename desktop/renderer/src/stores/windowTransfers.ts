@@ -1,4 +1,4 @@
-import { produce } from 'immer'
+import { current, produce } from 'immer'
 import type { TransferredTab } from '../bridge/windowMessages'
 import { DEFAULT_GIT_GRAPH, EXPLORER_DEFAULT, SIDEBAR_DEFAULT, tabAt, type Session } from '../model/session'
 
@@ -24,7 +24,7 @@ export const takeTabs = (draft: Session, tabIds: string[]): TransferredTab[] => 
       continue
     }
     const index = workspace.tabs.findIndex((tab) => tab.id === tabId)
-    const tab = tabAt(workspace, index)
+    const tab = current(tabAt(workspace, index))
     workspace.tabs.splice(index, 1)
     taken.push({ workspaceId: workspace.id, workspaceName: workspace.name, tab })
     if (workspace.tabs.length === 0) {
