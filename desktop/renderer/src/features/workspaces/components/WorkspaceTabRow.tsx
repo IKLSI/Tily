@@ -14,7 +14,7 @@ import { InlineNameEditor } from '../../../components/InlineNameEditor'
 import { TabLayoutGlyph } from './TabLayoutGlyph'
 import { beginTabDrag } from './tabDrag'
 import { TruncatedName } from '../../../components/TruncatedName'
-import { COLLAPSE_KEY, focusOwnWorkspaceRow, isMenuKey, menuRequestFor, MOVE_KEYS, PANEL_CLOSE_BUTTON, PANEL_DROP_LINE, PANEL_HOVER_BUTTON, type PanelMenuRequest, type WorkspacePanelActions } from './workspacePanel'
+import { COLLAPSE_KEY, focusOwnWorkspaceRow, isMenuKey, menuRequestFor, MOVE_KEYS, PANEL_CLOSE_BUTTON, PANEL_DROP_LINE, PANEL_HOVER_BUTTON, panelFiltered, type PanelMenuRequest, type WorkspacePanelActions } from './workspacePanel'
 
 interface WorkspaceTabRowProps {
   workspaceId: string
@@ -73,7 +73,11 @@ export function WorkspaceTabRow({ workspaceId, tab, siblings, active, renaming, 
       actions.closeTab(tab.id)
     }
   }
-  const handlePointerDown = (event: PointerEvent<HTMLElement>) => beginTabDrag(event, tab.id, actions.moveTab)
+  const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
+    if (!panelFiltered()) {
+      beginTabDrag(event, tab.id, actions.moveTab)
+    }
+  }
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const moveOffset = MOVE_KEYS[event.key]
     if (event.key === 'F2') {
@@ -115,7 +119,6 @@ export function WorkspaceTabRow({ workspaceId, tab, siblings, active, renaming, 
             type="button"
             aria-current={active || undefined}
             data-panel-row=""
-            data-row-name={tab.name}
             data-tip={tip}
             className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-[8px] text-left text-tily-sm"
             onClick={handleClick}

@@ -44,6 +44,8 @@ interface UiState {
   springWorkspaceIds: string[]
   draggingWorkspaceId: string | null
   workspaceDropTarget: WorkspaceDropTarget | null
+  workspaceFilter: string | null
+  setWorkspaceFilter: (text: string | null) => void
   paneSearchId: string | null
   paneSearchRequest: number
   openPaneSearch: (paneId: string) => void
@@ -89,6 +91,8 @@ export const useUiStore = create<UiState>()((set) => ({
   springWorkspaceIds: [],
   draggingWorkspaceId: null,
   workspaceDropTarget: null,
+  workspaceFilter: null,
+  setWorkspaceFilter: (workspaceFilter) => set({ workspaceFilter }),
   paneSearchId: null,
   paneSearchRequest: 0,
   openPaneSearch: (paneId) => set((state) => ({ paneSearchId: paneId, paneSearchRequest: state.paneSearchRequest + 1 })),

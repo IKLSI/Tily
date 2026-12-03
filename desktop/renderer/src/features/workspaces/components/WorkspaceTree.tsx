@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import type { GitContext } from '../../../bridge/messages'
 import type { Session } from '../../../model/session'
+import { ActivityPanel } from '../../activity/components/ActivityPanel'
 import { useAgentStore } from '../../agents/agentStore'
 import { useHostStore } from '../../../stores/hostStore'
 import { openCloneDialog } from '../../clone/cloneActions'
@@ -11,6 +13,9 @@ import { useUiStore } from '../../../stores/uiStore'
 import { Icon } from '../../../components/Icon'
 import { IconName } from '../../../components/iconName'
 import { WorkspaceContextMenu } from './WorkspaceContextMenu'
+import { filterWorkspaceTree, isFilterActive } from '../workspaceFilter'
+import { openWorkspaceFilter } from '../workspaceFilterActions'
+import { WorkspaceFilterField } from './WorkspaceFilterField'
 import { WorkspaceItem } from './WorkspaceItem'
 import { isWorkspaceDropTarget } from './workspaceDrag'
 import { handlePanelRowKeys, menuPlaceOf, PANEL_DROP_LINE, type PanelMenuRequest, type WorkspacePanelActions } from './workspacePanel'
@@ -29,6 +34,7 @@ const HEADER_BUTTON = 'flex size-[24px] cursor-pointer items-center justify-cent
 
 const handleCloneRepository = (): void => openCloneDialog()
 const handleCreateWorktree = (): void => openWorktreePicker(WorktreePickerKind.Source)
+const NO_CONTEXTS: Record<string, GitContext> = {}
 
 export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, actions }: WorkspaceTreeProps) {
   const projectsTip = useShortcutTip('Ouvrir un projet', Command.Projects)
@@ -44,6 +50,9 @@ export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, act
       workspaceDropTarget: state.workspaceDropTarget,
     })),
   )
+  const filterText = useUiStore((state) => state.workspaceFilter)
+  const contexts = useHostStore((state) => (isFilterActive(filterText) ? state.contexts : NO_CONTEXTS))
+  const filter = useMemo(() => (isFilterActive(filterText) ? filterWorkspaceTree(session, filterText, contexts) : null), [session, filterText, contexts])
   const agents = useAgentStore((state) => state.agents)
   const [menu, setMenu] = useState<PanelMenuRequest | null>(null)
   const namesKey = session.workspaces.map((workspace) => workspace.name).join(NAME_SEPARATOR)
@@ -78,9 +87,14 @@ export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, act
         <button type="button" className={HEADER_BUTTON} aria-label="Nouveau workspace" data-tip={newWorkspaceTip} onClick={actions.newWorkspace}>
           <Icon name={IconName.Plus} />
         </button>
+        <button type="button" className={HEADER_BUTTON} aria-label="Filtrer workspaces et onglets" data-tip="Filtrer workspaces et onglets" onClick={openWorkspaceFilter}>
+          <Icon name={IconName.Search} />
+        </button>
       </div>
+      {filterText !== null && <WorkspaceFilterField text={filterText} activeWorkspaceId={session.active} />}
       <nav className="min-h-0 flex-1 overflow-auto p-[8px]" data-workspace-list="" onKeyDown={handlePanelRowKeys}>
-        {session.workspaces.map((workspace) => (
+        {filter && filter.shownWorkspaces.size === 0 && <p className="px-[6px] py-[4px] text-tily-sm text-tily-muted">Aucun résultat.</p>}
+        {session.workspaces.filter((workspace) => !filter || filter.shownWorkspaces.has(workspace.id)).map((workspace) => (
           <WorkspaceItem
             key={workspace.id}
             workspace={workspace}
@@ -96,6 +110,8 @@ export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, act
             dropBefore={draggingWorkspaceId !== null && isWorkspaceDropTarget(workspaceDropTarget, workspace.id)}
             actions={actions}
             onOpenMenu={handleOpenMenu}
+            shownTabIds={filter?.shownTabs ?? null}
+            filterContext={filter?.context.has(workspace.id) ?? false}
           />
         ))}
         {draggingWorkspaceId !== null && isWorkspaceDropTarget(workspaceDropTarget) && (
@@ -104,6 +120,7 @@ export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, act
           </div>
         )}
       </nav>
+      <ActivityPanel session={session} />
       {menu && (
         <WorkspaceContextMenu
           request={menu}
