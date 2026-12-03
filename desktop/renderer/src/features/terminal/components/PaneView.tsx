@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { OpenTarget, type ShellProfile } from '../../../bridge/messages'
 import { activeTab, activeWorkspace, DEFAULT_SHELL, panesOf, RightPanelView, SplitAxis, type Pane } from '../../../model/session'
 import { openPanelView } from '../../right-panel/rightPanel'
@@ -22,6 +22,7 @@ import { useUiStore } from '../../../stores/uiStore'
 import { Command } from '../../keyboard/commands'
 import { useShortcutTip } from '../../keyboard/shortcutLabels'
 import { usePaneHeaderTips } from '../paneHeaderTips'
+import { beginPaneDrag } from '../paneDrag'
 import { TerminalContextMenu, type TerminalMenuActions, type TerminalMenuRequest } from './TerminalContextMenu'
 
 interface PaneViewProps {
@@ -140,6 +141,11 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
   }, [pane.id, covered])
 
   const handleHeaderMouseDown = () => onFocus(pane.id)
+  const handleHeaderPointerDown = (event: PointerEvent<HTMLElement>) => {
+    if (!(event.target instanceof Element && event.target.closest(BUTTON_SELECTOR))) {
+      beginPaneDrag(event, pane.id)
+    }
+  }
   const handleBranchClick = (event: MouseEvent) => {
     if (event.ctrlKey || !context?.branch) {
       openPanelView(RightPanelView.Git)
@@ -225,6 +231,7 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
       <header
         className="group @container flex items-center gap-1 bg-tily-panel px-2 text-tily-xs text-tily-muted select-none"
         onMouseDown={handleHeaderMouseDown}
+        onPointerDown={handleHeaderPointerDown}
         onDoubleClick={handleHeaderDoubleClick}
       >
         <span className="flex min-w-0 flex-1 items-baseline gap-1">

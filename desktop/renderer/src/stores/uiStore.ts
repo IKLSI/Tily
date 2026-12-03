@@ -39,6 +39,7 @@ interface UiState {
   renamingTabId: string | null
   tabRenameOrigin: RenameOrigin
   draggingTabId: string | null
+  draggingPaneId: string | null
   tabDropTarget: TabDropTarget | null
   paneDropTarget: PaneDropTarget | null
   springWorkspaceIds: string[]
@@ -68,6 +69,8 @@ interface UiState {
   startRenamingWorkspace: (workspaceId: string, origin: RenameOrigin) => void
   stopRenamingWorkspace: () => void
   startDraggingTab: (tabId: string) => void
+  startDraggingPane: (paneId: string) => void
+  stopDraggingPane: () => void
   setTabDropTarget: (target: TabDropTarget | null) => void
   setPaneDropTarget: (target: PaneDropTarget | null) => void
   openSpringWorkspace: (workspaceId: string) => void
@@ -86,6 +89,7 @@ export const useUiStore = create<UiState>()((set) => ({
   renamingTabId: null,
   tabRenameOrigin: RenameOrigin.TabBar,
   draggingTabId: null,
+  draggingPaneId: null,
   tabDropTarget: null,
   paneDropTarget: null,
   springWorkspaceIds: [],
@@ -115,6 +119,8 @@ export const useUiStore = create<UiState>()((set) => ({
   startRenamingWorkspace: (renamingWorkspaceId, renameOrigin) => set({ renamingWorkspaceId, renameOrigin }),
   stopRenamingWorkspace: () => set({ renamingWorkspaceId: null }),
   startDraggingTab: (draggingTabId) => set({ draggingTabId, tabDropTarget: null, paneDropTarget: null, springWorkspaceIds: [] }),
+  startDraggingPane: (draggingPaneId) => set({ draggingPaneId, tabDropTarget: null, paneDropTarget: null, springWorkspaceIds: [] }),
+  stopDraggingPane: () => set({ draggingPaneId: null, tabDropTarget: null, paneDropTarget: null, springWorkspaceIds: [] }),
   setTabDropTarget: (tabDropTarget) => set({ tabDropTarget }),
   setPaneDropTarget: (paneDropTarget) => set({ paneDropTarget }),
   openSpringWorkspace: (workspaceId) =>

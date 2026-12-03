@@ -275,4 +275,100 @@ describe('sessionStore', () => {
       expect(session()).toBe(before)
     })
   })
+
+  describe('déplacement de panes', () => {
+    const tabWithSplit = (): { tab: Tab; first: string; second: string } => {
+      const tab = createTab('/tmp/a', 'zsh')
+      const second = createPane('/tmp/b', 'zsh')
+      tab.tree = splitLeaf(tab.tree, tab.active, SplitAxis.Horizontal, second)
+      return { tab, first: tab.active, second: second.id }
+    }
+
+    it('place un pane au bord d’un pane d’un autre onglet et retire le pane de son onglet', () => {
+      const workspace = workspaceWithTabs('A', 1)
+      const { tab, first, second } = tabWithSplit()
+      workspace.tabs.push(tab)
+      const targetPane = activeTab(workspace).active
+      loaded([workspace])
+
+      const moved = useSessionStore.getState().movePaneBesidePane(second, targetPane, PaneEdge.Left)
+
+      expect(moved).toBe(true)
+      const [targetTab, sourceTab] = session().workspaces[0]!.tabs
+      expect(panesOf(targetTab!.tree).map((pane) => pane.id)).toEqual([second, targetPane])
+      expect(panesOf(sourceTab!.tree).map((pane) => pane.id)).toEqual([first])
+      expect(session().workspaces[0]!.active).toBe(targetTab!.id)
+      expect(targetTab!.active).toBe(second)
+    })
+
+    it('réorganise les panes d’un même onglet', () => {
+      const workspace = workspaceWithTabs('A', 1)
+      const { tab, first, second } = tabWithSplit()
+      workspace.tabs = [tab]
+      workspace.active = tab.id
+      loaded([workspace])
+
+      useSessionStore.getState().movePaneBesidePane(second, first, PaneEdge.Top)
+
+      const tree = session().workspaces[0]!.tabs[0]!.tree
+      expect(isLeaf(tree)).toBe(false)
+      expect(panesOf(tree).map((pane) => pane.id)).toEqual([second, first])
+    })
+
+    it('supprime l’onglet source quand son dernier pane part', () => {
+      const workspace = workspaceWithTabs('A', 2)
+      const [target, source] = workspace.tabs
+      loaded([workspace])
+
+      useSessionStore.getState().movePaneBesidePane(source!.active, target!.active, PaneEdge.Right)
+
+      expect(session().workspaces[0]!.tabs).toHaveLength(1)
+      expect(panesOf(session().workspaces[0]!.tabs[0]!.tree)).toHaveLength(2)
+    })
+
+    it('refuse un déplacement qui dépasse la profondeur maximale', () => {
+      const workspace = workspaceWithTabs('A', 1)
+      const target = workspace.tabs[0]!
+      let anchor = target.active
+      for (let depth = 0; depth < SPLIT_DEPTH_MAX; depth++) {
+        const fresh = createPane('/tmp/x', 'zsh')
+        target.tree = splitLeaf(target.tree, anchor, SplitAxis.Horizontal, fresh)
+        anchor = fresh.id
+      }
+      const { tab, second } = tabWithSplit()
+      workspace.tabs.push(tab)
+      loaded([workspace])
+
+      const moved = useSessionStore.getState().movePaneBesidePane(second, anchor, PaneEdge.Right)
+
+      expect(moved).toBe(false)
+      expect(panesOf(session().workspaces[0]!.tabs[1]!.tree)).toHaveLength(2)
+    })
+
+    it('crée un onglet à l’emplacement visé avec le pane détaché', () => {
+      const workspace = workspaceWithTabs('A', 2)
+      const { tab, second } = tabWithSplit()
+      workspace.tabs.push(tab)
+      const before = workspace.tabs[1]!.id
+      loaded([workspace])
+
+      const moved = useSessionStore.getState().movePaneToTabSlot(second, workspace.id, before)
+
+      expect(moved).toBe(true)
+      const tabs = session().workspaces[0]!.tabs
+      expect(tabs).toHaveLength(4)
+      expect(tabs[1]!.active).toBe(second)
+      expect(tabs[2]!.id).toBe(before)
+      expect(session().workspaces[0]!.active).toBe(tabs[1]!.id)
+    })
+
+    it('ne détache pas le pane unique d’un onglet', () => {
+      const workspace = workspaceWithTabs('A', 2)
+      loaded([workspace])
+
+      const moved = useSessionStore.getState().movePaneToTabSlot(workspace.tabs[0]!.active, workspace.id, workspace.tabs[1]!.id)
+
+      expect(moved).toBe(false)
+    })
+  })
 })

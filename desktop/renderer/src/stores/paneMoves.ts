@@ -65,6 +65,65 @@ const removeMergedTab = (draft: Session, workspace: Workspace, tabId: string, de
   }
 }
 
+const holderOf = (draft: Session, paneId: string): { workspace: Workspace; tab: Tab } | undefined => {
+  for (const workspace of draft.workspaces) {
+    const tab = workspace.tabs.find((candidate) => panesOf(candidate.tree).some((pane) => pane.id === paneId))
+    if (tab) {
+      return { workspace, tab }
+    }
+  }
+  return undefined
+}
+
+export const movePaneBeside = (draft: Session, paneId: string, targetPaneId: string, edge: PaneEdge): boolean => {
+  const source = holderOf(draft, paneId)
+  const target = holderOf(draft, targetPaneId)
+  const pane = source ? panesOf(source.tab.tree).find((candidate) => candidate.id === paneId) : undefined
+  if (!source || !target || !pane || paneId === targetPaneId) {
+    return false
+  }
+  const remaining = pruneNode(source.tab.tree, paneId)
+  const sameTab = source.tab.id === target.tab.id
+  if (sameTab && !remaining) {
+    return false
+  }
+  const moved = current(pane)
+  const base = sameTab ? remaining : target.tab.tree
+  const tree = base ? insertBeside(base, targetPaneId, edge, { pane: moved }) : null
+  if (!tree || splitDepth(tree) > SPLIT_DEPTH_MAX) {
+    return false
+  }
+  if (!sameTab) {
+    if (remaining) {
+      keepRemaining(source.tab, paneId, remaining)
+    } else {
+      removeMergedTab(draft, source.workspace, source.tab.id, target.workspace)
+    }
+  }
+  target.tab.tree = tree
+  target.tab.active = moved.id
+  target.workspace.active = target.tab.id
+  draft.active = target.workspace.id
+  return true
+}
+
+export const movePaneToTabAt = (draft: Session, paneId: string, workspaceId: string, beforeTabId?: string): boolean => {
+  const source = holderOf(draft, paneId)
+  const workspace = draft.workspaces.find((candidate) => candidate.id === workspaceId)
+  const pane = source ? panesOf(source.tab.tree).find((candidate) => candidate.id === paneId) : undefined
+  const remaining = source ? pruneNode(source.tab.tree, paneId) : null
+  if (!source || !workspace || !pane || !remaining || beforeTabId === source.tab.id) {
+    return false
+  }
+  const tab = tabOfPane(current(pane))
+  keepRemaining(source.tab, paneId, remaining)
+  const index = beforeTabId ? workspace.tabs.findIndex((candidate) => candidate.id === beforeTabId) : -1
+  workspace.tabs.splice(index < 0 ? workspace.tabs.length : index, 0, tab)
+  workspace.active = tab.id
+  draft.active = workspace.id
+  return true
+}
+
 export const moveTabInto = (draft: Session, tabId: string, paneId: string, edge: PaneEdge): void => {
   const sourceWorkspace = draft.workspaces.find((candidate) => candidate.tabs.some((tab) => tab.id === tabId))
   const source = sourceWorkspace?.tabs.find((tab) => tab.id === tabId)

@@ -62,6 +62,8 @@ export interface PaneSlice {
   swapActivePane: (targetPaneId: string) => void
   movePaneToNewTab: (paneId: string) => void
   movePaneToTab: (paneId: string, targetTabId: string) => void
+  movePaneBesidePane: (paneId: string, targetPaneId: string, edge: PaneEdge) => boolean
+  movePaneToTabSlot: (paneId: string, workspaceId: string, beforeTabId?: string) => boolean
   closePane: (paneId: string) => void
   setPanePath: (paneId: string, path: string) => void
   setPaneShell: (paneId: string, shell: string) => void

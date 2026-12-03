@@ -108,7 +108,7 @@ const uncover = (paneId: string, slot: BrowserSlot): void => {
 }
 
 const frame = (): boolean => {
-  const frozen = document.querySelector(MODAL_SELECTOR) !== null || useUiStore.getState().draggingTabId !== null
+  const frozen = document.querySelector(MODAL_SELECTOR) !== null || useUiStore.getState().draggingTabId !== null || useUiStore.getState().draggingPaneId !== null
   const seen = new Set<string>()
   let anyDisplayed = false
   for (const body of document.querySelectorAll<HTMLElement>(BODY_SELECTOR)) {

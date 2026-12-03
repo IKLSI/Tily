@@ -1,5 +1,5 @@
 import { insertPaneBesideIn, setBrowserPageIn, setPaneViewportIn } from '../browserPanes'
-import { movePaneInto, movePaneOut } from '../paneMoves'
+import { movePaneBeside, movePaneInto, movePaneOut, movePaneToTabAt } from '../paneMoves'
 import { activePane, createPane, tabNameFor, firstPane, panesOf, pruneNode, setRatioAt, equalizeNode, swapPanes, splitLeaf, updatePane } from '../../model/session'
 import { mutateSession, mutateTab, pathChanges } from './helpers'
 import type { SessionSlice, PaneSlice } from './types'
@@ -49,6 +49,24 @@ export const createPaneSlice: SessionSlice<PaneSlice> = (set, get) => ({
     })),
 
   movePaneToNewTab: (paneId) => set((state) => ({ session: mutateSession(state.session, (draft) => movePaneOut(draft, paneId)) })),
+
+  movePaneBesidePane: (paneId, targetPaneId, edge) => {
+    const before = get().session
+    const after = mutateSession(before, (draft) => {
+      movePaneBeside(draft, paneId, targetPaneId, edge)
+    })
+    set({ session: after })
+    return after !== before
+  },
+
+  movePaneToTabSlot: (paneId, workspaceId, beforeTabId) => {
+    const before = get().session
+    const after = mutateSession(before, (draft) => {
+      movePaneToTabAt(draft, paneId, workspaceId, beforeTabId)
+    })
+    set({ session: after })
+    return after !== before
+  },
 
   movePaneToTab: (paneId, targetTabId) => set((state) => ({ session: mutateSession(state.session, (draft) => movePaneInto(draft, paneId, targetTabId)) })),
 
