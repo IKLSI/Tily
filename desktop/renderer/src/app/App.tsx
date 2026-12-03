@@ -71,7 +71,7 @@ export default function App() {
     const stopExternalDrops = startExternalDrops()
     const stopDeferredPreviews = startDeferredPreviews()
     const stopBrowserLayer = startBrowserLayer()
-    const stopAppearanceProjects = startAppearanceProjects()
+    const stopAppearanceProjects = detached ? () => {} : startAppearanceProjects()
     const stopPreload = preloadViews()
     const { markFailed, markExited, markPathMissing, markAlive, showDevServer, clearDevServer } = usePaneStore.getState()
     const subscriptions = [
