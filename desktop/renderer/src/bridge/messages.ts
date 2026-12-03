@@ -139,6 +139,11 @@ export interface Settings {
   updates: UpdateSettings
   appearance: AppearanceSettings
   shortcuts: ShortcutSettings
+  terminal: TerminalSettings
+}
+
+export interface TerminalSettings {
+  nonPersistentBuildServers: boolean
 }
 
 interface ShellSetting {

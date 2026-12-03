@@ -4,15 +4,17 @@ import { DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE, f
 import { NUMBER_FIELDS, numberFieldId, valueWithin, type NumberField } from './persistenceFields'
 import { SettingsField } from './SettingsField'
 import { SettingsPanel } from './SettingsPanel'
-import { SETTINGS_INPUT, SETTINGS_INPUT_BASE } from './settingsStyles'
+import { SETTINGS_CHECKBOX, SETTINGS_INPUT, SETTINGS_INPUT_BASE } from './settingsStyles'
 
 interface TerminalSettingsSectionProps {
   title: string
   fontSize: number
   fontFamily: TerminalFont
+  nonPersistentBuildServers: boolean
   numberText: (field: NumberField) => string
   onFontSizeChange: (fontSize: number) => void
   onFontFamilyChange: (fontFamily: TerminalFont) => void
+  onNonPersistentBuildServersChange: (enabled: boolean) => void
   onNumberChange: (field: NumberField, text: string) => void
 }
 
@@ -23,9 +25,11 @@ const FONT_SIZE_ID = 'settings-font-size'
 const NUMBER_BOX = 'w-[110px] shrink-0'
 const INVALID_INPUT = `${SETTINGS_INPUT_BASE} border-tily-error focus:border-tily-error`
 
-export function TerminalSettingsSection({ title, fontSize, fontFamily, numberText, onFontSizeChange, onFontFamilyChange, onNumberChange }: TerminalSettingsSectionProps) {
+export function TerminalSettingsSection({ title, fontSize, fontFamily, nonPersistentBuildServers, numberText, onFontSizeChange, onFontFamilyChange, onNonPersistentBuildServersChange, onNumberChange }: TerminalSettingsSectionProps) {
   const handleFontSizeChange = (event: ChangeEvent<HTMLSelectElement>) => onFontSizeChange(Number(event.target.value))
   const handleFontFamilyChange = (event: ChangeEvent<HTMLSelectElement>) => onFontFamilyChange(event.target.value as TerminalFont)
+
+  const handleBuildServersChange = (event: ChangeEvent<HTMLInputElement>) => onNonPersistentBuildServersChange(event.target.checked)
 
   return (
     <SettingsPanel title={title}>
@@ -72,6 +76,12 @@ export function TerminalSettingsSection({ title, fontSize, fontFamily, numberTex
           </SettingsField>
         )
       })}
+      <SettingsField label="Serveurs de build .NET" tip="Par défaut, dotnet build laisse des processus résidents (nœuds MSBuild, serveur MSBuild, serveur de compilation Roslyn) qui occupent de la mémoire après le build. Cocher cette case les arrête à la fin de chaque build, au prix de builds suivants un peu plus lents. S’applique aux terminaux ouverts ensuite (MSBUILDDISABLENODEREUSE=1, DOTNET_CLI_USE_MSBUILD_SERVER=0, UseSharedCompilation=false).">
+        <label className={SETTINGS_CHECKBOX}>
+          <input type="checkbox" checked={nonPersistentBuildServers} onChange={handleBuildServersChange} />
+          Non persistants
+        </label>
+      </SettingsField>
     </SettingsPanel>
   )
 }

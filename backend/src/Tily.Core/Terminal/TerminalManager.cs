@@ -12,6 +12,7 @@ public sealed class TerminalManager : IDisposable
     private static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(3);
     private readonly string _integrationDirectory;
     private ShellPathsModel _paths;
+    private TerminalSettingsModel _terminalSettings = TerminalSettingsModel.Default;
     private int _integrationPrepared;
 
     public TerminalManager(ShellPathsModel? paths = null, string? integrationDirectory = null)
@@ -21,6 +22,8 @@ public sealed class TerminalManager : IDisposable
     }
 
     public void UpdatePaths(ShellPathsModel paths) => _paths = paths;
+
+    public void UpdateSettings(TerminalSettingsModel settings) => _terminalSettings = settings;
 
     public Func<IReadOnlySet<string>>? IdleAgentPanes { get; set; }
 
@@ -42,7 +45,7 @@ public sealed class TerminalManager : IDisposable
             PaneId = paneId,
             Executable = launch.Executable,
             Arguments = launch.Arguments,
-            ExtraEnvironment = launch.Environment,
+            ExtraEnvironment = launch.Environment.Concat(_terminalSettings.BuildEnvironment()).ToDictionary(pair => pair.Key, pair => pair.Value),
             WorkingDirectory = directory,
             Columns = Math.Max(columns, 20),
             Rows = Math.Max(rows, 5)

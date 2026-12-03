@@ -197,6 +197,7 @@ export function SettingsDialog({ snapshot, pickedPath, imported, onClose, onSave
   const updateAppearance = (patch: Partial<Settings['appearance']>) => setDraft((current) => (current ? { ...current, appearance: { ...current.appearance, ...patch } } : current))
   const handleFontSizeChange = (fontSize: number) => updateAppearance({ fontSize })
   const handleFontFamilyChange = (fontFamily: TerminalFont) => updateAppearance({ fontFamily })
+  const handleNonPersistentBuildServersChange = (nonPersistentBuildServers: boolean) => updateDraft({ terminal: { nonPersistentBuildServers } })
   const handleRevealFiles = () => {
     const shellsFile = snapshot?.files.shells
     if (shellsFile) {
@@ -210,7 +211,7 @@ export function SettingsDialog({ snapshot, pickedPath, imported, onClose, onSave
       case SettingsSection.Shells:
         return <ShellSettingsSection title={title} shellSettings={current.shellSettings} shells={settings.shells} editor={settings.editor} onShellChange={handleShellChange} onEditorChange={handleEditorChange} onPickShell={handlePickShell} onPickEditor={handlePickEditor} />
       case SettingsSection.Terminals:
-        return <TerminalSettingsSection title={title} fontSize={settings.appearance.fontSize} fontFamily={settings.appearance.fontFamily} numberText={(field) => numberTextOf(numberTexts, settings.persistence, field)} onFontSizeChange={handleFontSizeChange} onFontFamilyChange={handleFontFamilyChange} onNumberChange={handleNumberChange} />
+        return <TerminalSettingsSection title={title} fontSize={settings.appearance.fontSize} fontFamily={settings.appearance.fontFamily} nonPersistentBuildServers={settings.terminal.nonPersistentBuildServers} numberText={(field) => numberTextOf(numberTexts, settings.persistence, field)} onFontSizeChange={handleFontSizeChange} onFontFamilyChange={handleFontFamilyChange} onNonPersistentBuildServersChange={handleNonPersistentBuildServersChange} onNumberChange={handleNumberChange} />
       case SettingsSection.Appearance:
         return <AppearanceSettingsSection title={title} appearance={settings.appearance} onChange={updateAppearance} />
       case SettingsSection.Shortcuts:

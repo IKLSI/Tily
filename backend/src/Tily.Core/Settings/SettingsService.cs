@@ -6,6 +6,7 @@ using Tily.Core.Projects;
 using Tily.Core.Session;
 using Tily.Core.Shell;
 using Tily.Core.Shortcuts;
+using Tily.Core.Terminal;
 using Tily.Core.Updates;
 using Tily.Core.Worktrees;
 
@@ -22,6 +23,7 @@ public sealed class SettingsService
     private readonly UpdateSettingsRepository _updates;
     private readonly AppearanceSettingsRepository _appearance;
     private readonly ShortcutSettingsRepository _shortcuts;
+    private readonly TerminalSettingsRepository _terminal;
     private readonly WorktreeProjectsRepository _worktreeProjects;
 
     public SettingsService(string directory)
@@ -35,6 +37,7 @@ public sealed class SettingsService
         _updates = new UpdateSettingsRepository(directory);
         _appearance = new AppearanceSettingsRepository(directory);
         _shortcuts = new ShortcutSettingsRepository(directory);
+        _terminal = new TerminalSettingsRepository(directory);
         _worktreeProjects = new WorktreeProjectsRepository(directory);
     }
 
@@ -53,7 +56,8 @@ public sealed class SettingsService
             Git = _git.Load(),
             Updates = _updates.Load(),
             Appearance = _appearance.Load(),
-            Shortcuts = _shortcuts.Load()
+            Shortcuts = _shortcuts.Load(),
+            Terminal = _terminal.Load()
         };
     }
 
@@ -112,6 +116,7 @@ public sealed class SettingsService
         settings.WorktreeFolders = NormalizedFolders(settings.WorktreeFolders ?? []);
         settings.Git ??= GitSettingsModel.Default;
         settings.Updates ??= UpdateSettingsModel.Default;
+        settings.Terminal ??= TerminalSettingsModel.Default;
         settings.Appearance = (settings.Appearance ?? AppearanceSettingsModel.Default).Normalized();
         settings.Shortcuts = ShortcutRules.Resolve(settings.Shortcuts);
         _shells.Save(settings.Shells);
@@ -122,6 +127,7 @@ public sealed class SettingsService
         _notifications.Save(settings.Notifications);
         _git.Save(settings.Git);
         _updates.Save(settings.Updates);
+        _terminal.Save(settings.Terminal);
         _appearance.Save(settings.Appearance);
         _shortcuts.Save(settings.Shortcuts);
         return result;
@@ -191,7 +197,8 @@ public sealed class SettingsService
             Git = document.Git ?? GitSettingsModel.Default,
             Updates = document.Updates ?? UpdateSettingsModel.Default,
             Appearance = (document.Appearance ?? AppearanceSettingsModel.Default).Normalized(),
-            Shortcuts = document.Shortcuts ?? ShortcutSettingsModel.Default
+            Shortcuts = document.Shortcuts ?? ShortcutSettingsModel.Default,
+            Terminal = document.Terminal ?? TerminalSettingsModel.Default
         };
         var validation = Validate(settings);
         settings.Shortcuts = ShortcutRules.Resolve(settings.Shortcuts);
@@ -246,7 +253,8 @@ public sealed class SettingsService
             ["git"] = _git.FilePath,
             ["updates"] = _updates.FilePath,
             ["appearance"] = _appearance.FilePath,
-            ["shortcuts"] = _shortcuts.FilePath
+            ["shortcuts"] = _shortcuts.FilePath,
+            ["terminal"] = _terminal.FilePath
         };
         return new SettingsSnapshotModel(settings, shells, files, warnings);
     }

@@ -279,6 +279,7 @@ public sealed class HostBridge : IDisposable
     {
         _session.UsePersistence(settings.Persistence);
         _terminals.UpdatePaths(_settings.ShellPaths);
+        _terminals.UpdateSettings(settings.Terminal);
         _updates.Configure(settings.Updates.AutoCheck);
         _browsers.UpdateShortcuts();
         _appearance.Refresh();

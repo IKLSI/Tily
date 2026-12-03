@@ -2,6 +2,7 @@ using Tily.Core.Agents;
 using Tily.Core.Git;
 using Tily.Core.Session;
 using Tily.Core.Shortcuts;
+using Tily.Core.Terminal;
 using Tily.Core.Updates;
 using Tily.Core.Worktrees;
 
@@ -22,6 +23,7 @@ public sealed class PreferencesDocumentModel
     public UpdateSettingsModel? Updates { get; set; }
     public AppearanceSettingsModel? Appearance { get; set; }
     public ShortcutSettingsModel? Shortcuts { get; set; }
+    public TerminalSettingsModel? Terminal { get; set; }
 
     public static PreferencesDocumentModel From(SettingsModel settings) => new()
     {
@@ -35,7 +37,8 @@ public sealed class PreferencesDocumentModel
         Git = settings.Git,
         Updates = settings.Updates,
         Appearance = settings.Appearance,
-        Shortcuts = settings.Shortcuts
+        Shortcuts = settings.Shortcuts,
+        Terminal = settings.Terminal
     };
 
     public string? MissingKey()

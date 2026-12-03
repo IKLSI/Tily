@@ -30,6 +30,17 @@ public sealed class TerminalManagerTests : IDisposable
     }
 
     [Fact]
+    public async Task Start_WhenBuildServersNonPersistent_ThenShellSeesBuildVariables()
+    {
+        using var manager = new TerminalManager(integrationDirectory: _integration);
+        manager.UpdateSettings(new TerminalSettingsModel(true));
+        var (session, output, _) = await StartAsync(manager, "pane-build", ShellCatalog.DefaultShellId);
+
+        session.Write(Encoding.UTF8.GetBytes("print -r -- \"BUILD|$MSBUILDDISABLENODEREUSE|$DOTNET_CLI_USE_MSBUILD_SERVER|$UseSharedCompilation|FIN\"\r"));
+        await WaitForAsync(() => Text(output).Contains("BUILD|1|0|false|FIN"));
+    }
+
+    [Fact]
     public async Task Resize_WhenZshRunning_ThenShellSeesStartAndNewSize()
     {
         using var manager = new TerminalManager(integrationDirectory: _integration);

@@ -3,6 +3,7 @@ using Tily.Core.Git;
 using Tily.Core.Session;
 using Tily.Core.Settings;
 using Tily.Core.Shortcuts;
+using Tily.Core.Terminal;
 using Tily.Core.Updates;
 using Tily.Core.Worktrees;
 using Xunit;
@@ -26,7 +27,7 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Equal(NotificationSettingsModel.Default, settings.Notifications);
         Assert.Equal(GitSettingsModel.Default, settings.Git);
         Assert.Equal(AppearanceSettingsModel.Default, settings.Appearance);
-        Assert.Equal(9, Directory.GetFiles(_directory, "*.json").Length);
+        Assert.Equal(10, Directory.GetFiles(_directory, "*.json").Length);
     }
 
     [Fact]
@@ -165,7 +166,7 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.False(snapshot.Shells.Single(shell => shell.Id == "bash").Available);
         Assert.Contains(snapshot.Warnings, warning => warning.Contains("/introuvable/bash"));
         Assert.Contains(snapshot.Warnings, warning => warning.Contains("/introuvable/projets"));
-        Assert.Equal(9, snapshot.Files.Count);
+        Assert.Equal(10, snapshot.Files.Count);
     }
 
     [Fact]
@@ -448,6 +449,26 @@ public sealed class SettingsServiceTests : IDisposable
         service.Save(settings);
 
         Assert.False(service.Load().Updates.AutoCheck);
+    }
+
+    [Fact]
+    public void Save_ThenLoad_KeepsNonPersistentBuildServers()
+    {
+        var service = new SettingsService(_directory);
+        var settings = service.Load();
+        settings.Terminal = new TerminalSettingsModel(true);
+
+        service.Save(settings);
+
+        Assert.True(service.Load().Terminal.NonPersistentBuildServers);
+    }
+
+    [Fact]
+    public void BuildEnvironment_WhenEnabled_ThenDisablesBuildServers()
+    {
+        var enabled = new TerminalSettingsModel(true).BuildEnvironment();
+
+        Assert.Equal(("1", "0", "false", 0), (enabled["MSBUILDDISABLENODEREUSE"], enabled["DOTNET_CLI_USE_MSBUILD_SERVER"], enabled["UseSharedCompilation"], TerminalSettingsModel.Default.BuildEnvironment().Count));
     }
 
     [Fact]
