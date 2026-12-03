@@ -12,6 +12,7 @@ const MODAL_SELECTOR = '[role="menu"], [role="dialog"], [role="alertdialog"]'
 const FLOATING_SELECTOR = '[role="tooltip"]'
 const SAMPLES_PER_SIDE = 4
 const SNAPSHOT_RELEASE_MS = 150
+const IDLE_FRAME_MS = 250
 
 interface BrowserSlot {
   covered: boolean
@@ -106,9 +107,10 @@ const uncover = (paneId: string, slot: BrowserSlot): void => {
   }, SNAPSHOT_RELEASE_MS)
 }
 
-const frame = (): void => {
+const frame = (): boolean => {
   const frozen = document.querySelector(MODAL_SELECTOR) !== null || useUiStore.getState().draggingTabId !== null
   const seen = new Set<string>()
+  let anyDisplayed = false
   for (const body of document.querySelectorAll<HTMLElement>(BODY_SELECTOR)) {
     const paneId = body.dataset.browserBody
     if (!paneId) {
@@ -118,6 +120,7 @@ const frame = (): void => {
     const slot = slotOf(paneId)
     const rect = body.getBoundingClientRect()
     const displayed = rect.width > 0 && rect.height > 0
+    anyDisplayed ||= displayed
     const covered = displayed && isCovered(body, rect, frozen)
     if (covered && !slot.covered) {
       cover(paneId, slot)
@@ -131,6 +134,7 @@ const frame = (): void => {
       sendBounds(paneId, slot, null, false)
     }
   }
+  return anyDisplayed
 }
 
 export const snapshotShown = (paneId: string): void => {
@@ -177,15 +181,32 @@ export const disposeMissingBrowsers = (livePaneIds: Set<string>): void => {
 
 export const startBrowserLayer = (): (() => void) => {
   let handle = 0
+  let idleTimer: ReturnType<typeof setTimeout> | undefined
   let browsers = false
+  const schedule = (displayed: boolean) => {
+    if (!browsers && slots.size === 0) {
+      handle = 0
+    } else if (displayed) {
+      handle = requestAnimationFrame(loop)
+    } else {
+      idleTimer = setTimeout(wake, IDLE_FRAME_MS)
+    }
+  }
   const loop = () => {
-    frame()
-    handle = browsers || slots.size > 0 ? requestAnimationFrame(loop) : 0
+    handle = 0
+    schedule(frame())
+  }
+  const wake = () => {
+    clearTimeout(idleTimer)
+    idleTimer = undefined
+    if (handle === 0) {
+      handle = requestAnimationFrame(loop)
+    }
   }
   const follow = (session: Session | null) => {
     browsers = hasBrowserPane(session)
-    if (browsers && handle === 0) {
-      handle = requestAnimationFrame(loop)
+    if (browsers) {
+      wake()
     }
   }
   follow(useSessionStore.getState().session)
@@ -201,6 +222,7 @@ export const startBrowserLayer = (): (() => void) => {
   })
   return () => {
     cancelAnimationFrame(handle)
+    clearTimeout(idleTimer)
     stopSession()
     stopLeader()
   }

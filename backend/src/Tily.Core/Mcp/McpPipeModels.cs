@@ -2,8 +2,14 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Tily.Core.Mcp;
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(McpPipeRequestModel))]
+[JsonSerializable(typeof(McpPipeResponseModel))]
+internal sealed partial class McpJsonContext : JsonSerializerContext;
 
 public sealed record McpPipeRequestModel(string Tool, string? Pane, JsonElement? Arguments)
 {
@@ -33,7 +39,8 @@ public static class McpPipe
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        TypeInfoResolver = JsonTypeInfoResolver.Combine(McpJsonContext.Default, new DefaultJsonTypeInfoResolver())
     };
 
     public static byte[] Line<T>(T value) => Utf8.GetBytes(JsonSerializer.Serialize(value, JsonOptions) + "\n");

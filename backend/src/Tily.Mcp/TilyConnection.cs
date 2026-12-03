@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ModelContextProtocol.Protocol;
 using Tily.Core.Mcp;
 
@@ -6,7 +7,7 @@ namespace Tily.Mcp;
 
 internal static class TilyConnection
 {
-    public static async Task<CallToolResult> CallAsync(string tool, object? arguments, CancellationToken token)
+    public static async Task<CallToolResult> CallAsync(string tool, JsonObject? arguments, CancellationToken token)
     {
         var response = await SendAsync(tool, arguments, token);
         if (response.Error is { } error)
@@ -18,7 +19,7 @@ internal static class TilyConnection
         return new CallToolResult { Content = [new TextContentBlock { Text = text }], IsError = response.Result is null };
     }
 
-    public static async Task<McpPipeResponseModel> SendAsync(string tool, object? arguments, CancellationToken token)
+    public static async Task<McpPipeResponseModel> SendAsync(string tool, JsonObject? arguments, CancellationToken token)
     {
         var pane = McpEndpoint.PaneFromEnvironment();
         if (pane is null)
@@ -31,9 +32,23 @@ internal static class TilyConnection
         return await McpPipeClient.SendAsync(pipe, new McpPipeRequestModel(tool, pane, element), McpPipeClient.ConnectTimeout, token);
     }
 
-    public static Task<CallToolResult> CallCheckedAsync(string tool, Func<object> arguments, CancellationToken token)
+    public static JsonObject Arguments(params (string Name, JsonNode? Value)[] entries)
     {
-        object values;
+        var arguments = new JsonObject();
+        foreach (var (name, value) in entries)
+        {
+            if (value is not null)
+            {
+                arguments[name] = value;
+            }
+        }
+
+        return arguments;
+    }
+
+    public static Task<CallToolResult> CallCheckedAsync(string tool, Func<JsonObject> arguments, CancellationToken token)
+    {
+        JsonObject values;
         try
         {
             values = arguments();

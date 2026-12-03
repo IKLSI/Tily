@@ -108,22 +108,22 @@ internal static class TilyBrowserTools
         [Description(ViewportDescription + " Par défaut : desktop.")] string? viewport = null,
         [Description("Donner le focus clavier au navigateur.")] bool focus = false,
         CancellationToken token = default) =>
-        TilyConnection.CallCheckedAsync(McpBrowser.Open, () => new { url = McpBrowser.Url(url), pane, placement = McpBrowser.Placement(placement), viewport = McpBrowser.Viewport(viewport), focus }, token);
+        TilyConnection.CallCheckedAsync(McpBrowser.Open, () => TilyConnection.Arguments(("url", McpBrowser.Url(url)), ("pane", pane), ("placement", McpBrowser.Placement(placement)), ("viewport", McpBrowser.Viewport(viewport)), ("focus", focus)), token);
 
     private static Task<CallToolResult> NavigateAsync(
         [Description("Adresse à charger, par exemple localhost:5173/equipe.")] string url,
         [Description(PaneDescription)] string? pane = null,
         CancellationToken token = default) =>
-        TilyConnection.CallCheckedAsync(McpBrowser.Navigate, () => new { url = McpBrowser.Url(url) ?? throw new InvalidOperationException("Indiquez l’adresse à charger."), pane }, token);
+        TilyConnection.CallCheckedAsync(McpBrowser.Navigate, () => TilyConnection.Arguments(("url", McpBrowser.Url(url) ?? throw new InvalidOperationException("Indiquez l’adresse à charger.")), ("pane", pane)), token);
 
     private static Task<CallToolResult> ReloadAsync([Description(PaneDescription)] string? pane = null, CancellationToken token = default) =>
-        TilyConnection.CallAsync(McpBrowser.Reload, new { pane }, token);
+        TilyConnection.CallAsync(McpBrowser.Reload, TilyConnection.Arguments(("pane", pane)), token);
 
     private static Task<CallToolResult> ResizeAsync(
         [Description(ViewportDescription)] string viewport,
         [Description(PaneDescription)] string? pane = null,
         CancellationToken token = default) =>
-        TilyConnection.CallCheckedAsync(McpBrowser.Resize, () => new { viewport = McpBrowser.Viewport(viewport) ?? throw new InvalidOperationException("Indiquez la largeur : desktop ou mobile."), pane }, token);
+        TilyConnection.CallCheckedAsync(McpBrowser.Resize, () => TilyConnection.Arguments(("viewport", McpBrowser.Viewport(viewport) ?? throw new InvalidOperationException("Indiquez la largeur : desktop ou mobile.")), ("pane", pane)), token);
 
     private static Task<CallToolResult> ConsoleAsync(
         [Description(PaneDescription)] string? pane = null,
@@ -131,7 +131,7 @@ internal static class TilyBrowserTools
         [Description("Ne garder que les messages du chargement en cours.")] bool sinceLoad = false,
         [Description("Nombre maximal de messages rendus (les plus récents), de 1 à 500.")] int limit = McpBrowser.DefaultLimit,
         CancellationToken token = default) =>
-        TilyConnection.CallCheckedAsync(McpBrowser.Console, () => new { pane, level = McpBrowser.Level(level), sinceLoad, limit = McpBrowser.Limit(limit) }, token);
+        TilyConnection.CallCheckedAsync(McpBrowser.Console, () => TilyConnection.Arguments(("pane", pane), ("level", McpBrowser.Level(level)), ("sinceLoad", sinceLoad), ("limit", McpBrowser.Limit(limit))), token);
 
     private static Task<CallToolResult> NetworkAsync(
         [Description(PaneDescription)] string? pane = null,
@@ -139,16 +139,16 @@ internal static class TilyBrowserTools
         [Description("Ne garder que les requêtes du chargement en cours.")] bool sinceLoad = false,
         [Description("Nombre maximal de requêtes rendues (les plus récentes), de 1 à 500.")] int limit = McpBrowser.DefaultLimit,
         CancellationToken token = default) =>
-        TilyConnection.CallAsync(McpBrowser.Network, new { pane, failedOnly, sinceLoad, limit = McpBrowser.Limit(limit) }, token);
+        TilyConnection.CallAsync(McpBrowser.Network, TilyConnection.Arguments(("pane", pane), ("failedOnly", failedOnly), ("sinceLoad", sinceLoad), ("limit", McpBrowser.Limit(limit))), token);
 
     private static Task<CallToolResult> SnapshotAsync([Description(PaneDescription)] string? pane = null, CancellationToken token = default) =>
-        TilyConnection.CallAsync(McpBrowser.Snapshot, new { pane }, token);
+        TilyConnection.CallAsync(McpBrowser.Snapshot, TilyConnection.Arguments(("pane", pane)), token);
 
     private static Task<CallToolResult> ClickAsync(
         [Description("Référence de l’élément, donnée par tily_browser_snapshot (e12).")] string reference,
         [Description(PaneDescription)] string? pane = null,
         CancellationToken token = default) =>
-        TilyConnection.CallCheckedAsync(McpBrowser.Click, () => new { reference = McpBrowser.Ref(reference), pane }, token);
+        TilyConnection.CallCheckedAsync(McpBrowser.Click, () => TilyConnection.Arguments(("reference", McpBrowser.Ref(reference)), ("pane", pane)), token);
 
     private static Task<CallToolResult> TypeAsync(
         [Description("Référence du champ, donnée par tily_browser_snapshot (e12).")] string reference,
@@ -157,20 +157,20 @@ internal static class TilyBrowserTools
         [Description("Remplacer le contenu existant du champ.")] bool clear = false,
         [Description("Valider avec Entrée après la saisie.")] bool submit = false,
         CancellationToken token = default) =>
-        TilyConnection.CallCheckedAsync(McpBrowser.Type, () => new { reference = McpBrowser.Ref(reference), text = McpBrowser.Text(text), pane, clear, submit }, token);
+        TilyConnection.CallCheckedAsync(McpBrowser.Type, () => TilyConnection.Arguments(("reference", McpBrowser.Ref(reference)), ("text", McpBrowser.Text(text)), ("pane", pane), ("clear", clear), ("submit", submit)), token);
 
     private static Task<CallToolResult> PressAsync(
         [Description("Touche ou combinaison : Enter, Tab, Escape, Backspace, ArrowDown, Ctrl+A, Cmd+Enter…")] string key,
         [Description(PaneDescription)] string? pane = null,
         CancellationToken token = default) =>
-        TilyConnection.CallCheckedAsync(McpBrowser.Press, () => new { chord = McpBrowser.Chord(key), pane }, token);
+        TilyConnection.CallCheckedAsync(McpBrowser.Press, () => TilyConnection.Arguments(("chord", McpBrowser.Chord(key)), ("pane", pane)), token);
 
     private static Task<CallToolResult> SelectAsync(
         [Description("Référence de la liste déroulante, donnée par tily_browser_snapshot (e12).")] string reference,
         [Description("Valeur ou libellé de l’option.")] string option,
         [Description(PaneDescription)] string? pane = null,
         CancellationToken token = default) =>
-        TilyConnection.CallCheckedAsync(McpBrowser.Select, () => new { reference = McpBrowser.Ref(reference), option = McpBrowser.Option(option), pane }, token);
+        TilyConnection.CallCheckedAsync(McpBrowser.Select, () => TilyConnection.Arguments(("reference", McpBrowser.Ref(reference)), ("option", McpBrowser.Option(option)), ("pane", pane)), token);
 
     private static Task<CallToolResult> WaitForAsync(
         [Description("Texte à attendre dans la page.")] string? text = null,
@@ -183,14 +183,14 @@ internal static class TilyBrowserTools
         TilyConnection.CallCheckedAsync(McpBrowser.WaitFor, () =>
         {
             var condition = McpBrowser.Condition(text, reference, url);
-            return new { text = condition.Text, reference = condition.Ref, url = condition.Url, gone, timeoutMs = McpBrowser.WaitMs(timeoutMs), pane };
+            return TilyConnection.Arguments(("text", condition.Text), ("reference", condition.Ref), ("url", condition.Url), ("gone", gone), ("timeoutMs", McpBrowser.WaitMs(timeoutMs)), ("pane", pane));
         }, token);
 
     private static Task<CallToolResult> EvaluateAsync(
         [Description("Expression JavaScript (20 000 caractères au plus), par exemple document.title.")] string expression,
         [Description(PaneDescription)] string? pane = null,
         CancellationToken token = default) =>
-        TilyConnection.CallCheckedAsync(McpBrowser.Evaluate, () => new { expression = McpBrowser.Expression(expression), pane }, token);
+        TilyConnection.CallCheckedAsync(McpBrowser.Evaluate, () => TilyConnection.Arguments(("expression", McpBrowser.Expression(expression)), ("pane", pane)), token);
 
     private static async Task<CallToolResult> ScreenshotAsync(
         [Description(PaneDescription)] string? pane = null,
@@ -200,11 +200,11 @@ internal static class TilyBrowserTools
         CancellationToken token = default)
     {
         string? file;
-        object arguments;
+        JsonObject arguments;
         try
         {
             file = McpBrowser.ScreenshotPath(path, Environment.CurrentDirectory);
-            arguments = new { pane, viewport = McpBrowser.Viewport(viewport), fullPage };
+            arguments = TilyConnection.Arguments(("pane", pane), ("viewport", McpBrowser.Viewport(viewport)), ("fullPage", fullPage));
         }
         catch (InvalidOperationException exception)
         {

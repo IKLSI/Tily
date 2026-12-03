@@ -8,6 +8,7 @@ const ABORTED = -3
 const SNAPSHOT_QUALITY = 75
 const BACKGROUND = '#ffffff'
 const BLANK = 'about:blank'
+const HIDDEN_SLEEP_DELAY_MS = 30_000
 const POPUP_FEATURES = /(^|,)\s*(width|height|left|top)\s*=/i
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'file:'])
 const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write'])
@@ -53,6 +54,8 @@ type BrowserEmit = (pane: string, kind: string, details?: Record<string, unknown
 
 export class BrowserPanes {
   private readonly views = new Map<string, WebContentsView>()
+  private readonly hiddenPanes = new Set<string>()
+  private readonly sleepTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
   constructor(
     private readonly window: BrowserWindow,
@@ -76,11 +79,23 @@ export class BrowserPanes {
     }
 
     const contents = view.webContents
+    if (request.operation !== 'layout' && request.operation !== 'close') {
+      this.wake(request.pane, view)
+    }
     switch (request.operation) {
-      case 'layout':
+      case 'layout': {
+        const visible = Boolean(args.visible)
         view.setBounds(readBounds(args))
-        view.setVisible(Boolean(args.visible))
+        view.setVisible(visible)
+        if (visible) {
+          this.hiddenPanes.delete(request.pane)
+          this.wake(request.pane, view)
+        } else {
+          this.hiddenPanes.add(request.pane)
+          this.armSleep(request.pane, view)
+        }
         return null
+      }
       case 'navigate': {
         const url = readText(args, 'url', 'adresse')
         if (!isAllowedAddress(url)) {
@@ -124,6 +139,35 @@ export class BrowserPanes {
     Array.from(this.views.keys()).forEach((pane) => this.close(pane))
   }
 
+  private armSleep(pane: string, view: WebContentsView): void {
+    if (this.sleepTimers.has(pane)) {
+      return
+    }
+
+    this.sleepTimers.set(
+      pane,
+      setTimeout(() => {
+        this.sleepTimers.delete(pane)
+        if (!view.webContents.isDestroyed()) {
+          view.webContents.setAudioMuted(true)
+          view.webContents.setBackgroundThrottling(true)
+        }
+      }, HIDDEN_SLEEP_DELAY_MS),
+    )
+  }
+
+  private wake(pane: string, view: WebContentsView): void {
+    clearTimeout(this.sleepTimers.get(pane))
+    this.sleepTimers.delete(pane)
+    if (!view.webContents.isDestroyed()) {
+      view.webContents.setAudioMuted(false)
+      view.webContents.setBackgroundThrottling(false)
+    }
+    if (this.hiddenPanes.has(pane)) {
+      this.armSleep(pane, view)
+    }
+  }
+
   private async create(pane: string): Promise<void> {
     if (this.views.has(pane)) {
       return
@@ -132,6 +176,7 @@ export class BrowserPanes {
     const view = new WebContentsView({ webPreferences: { partition: PARTITION, sandbox: true, contextIsolation: true } })
     view.setBackgroundColor(BACKGROUND)
     view.setVisible(false)
+    view.webContents.setBackgroundThrottling(false)
     this.window.contentView.addChildView(view)
     this.views.set(pane, view)
     this.observe(pane, view.webContents)
@@ -213,6 +258,9 @@ export class BrowserPanes {
     }
 
     this.views.delete(pane)
+    this.hiddenPanes.delete(pane)
+    clearTimeout(this.sleepTimers.get(pane))
+    this.sleepTimers.delete(pane)
     if (!this.window.isDestroyed()) {
       this.window.contentView.removeChildView(view)
     }

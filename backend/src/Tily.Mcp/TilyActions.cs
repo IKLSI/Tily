@@ -85,14 +85,13 @@ internal static class TilyActions
         [Description(CommandDescription)] string? command = null,
         [Description(ShowDescription)] bool focus = false,
         CancellationToken token = default) =>
-        TilyConnection.CallCheckedAsync(McpActions.OpenWorkspace, () => new
-        {
-            path = Folder(path) ?? throw new InvalidOperationException("Indiquez le dossier du workspace."),
-            name = McpActions.Name(name),
-            shell,
-            command = McpActions.Command(command),
-            focus
-        }, token);
+        TilyConnection.CallCheckedAsync(McpActions.OpenWorkspace, () => TilyConnection.Arguments(
+            ("path", Folder(path) ?? throw new InvalidOperationException("Indiquez le dossier du workspace.")),
+            ("name", McpActions.Name(name)),
+            ("shell", shell),
+            ("command", McpActions.Command(command)),
+            ("focus", focus)),
+            token);
 
     private static Task<CallToolResult> NewTabAsync(
         [Description("Identifiant du workspace, donné par tily_layout ; par défaut, le vôtre.")] string? workspace = null,
@@ -102,15 +101,14 @@ internal static class TilyActions
         [Description("Nom fixe de l’onglet ; par défaut, il suit le dossier de son pane.")] string? name = null,
         [Description(ShowDescription)] bool focus = false,
         CancellationToken token = default) =>
-        TilyConnection.CallCheckedAsync(McpActions.NewTab, () => new
-        {
-            workspace,
-            path = Folder(path),
-            shell,
-            command = McpActions.Command(command),
-            name = McpActions.Name(name),
-            focus
-        }, token);
+        TilyConnection.CallCheckedAsync(McpActions.NewTab, () => TilyConnection.Arguments(
+            ("workspace", workspace),
+            ("path", Folder(path)),
+            ("shell", shell),
+            ("command", McpActions.Command(command)),
+            ("name", McpActions.Name(name)),
+            ("focus", focus)),
+            token);
 
     private static Task<CallToolResult> SplitAsync(
         [Description("Identifiant du pane à partager, donné par tily_layout ; par défaut, le vôtre.")] string? pane = null,
@@ -120,53 +118,50 @@ internal static class TilyActions
         [Description(CommandDescription)] string? command = null,
         [Description(ShowDescription)] bool focus = false,
         CancellationToken token = default) =>
-        TilyConnection.CallCheckedAsync(McpActions.Split, () => new
-        {
-            pane,
-            direction,
-            path = Folder(path),
-            shell,
-            command = McpActions.Command(command),
-            focus
-        }, token);
+        TilyConnection.CallCheckedAsync(McpActions.Split, () => TilyConnection.Arguments(
+            ("pane", pane),
+            ("direction", direction),
+            ("path", Folder(path)),
+            ("shell", shell),
+            ("command", McpActions.Command(command)),
+            ("focus", focus)),
+            token);
 
     private static Task<CallToolResult> FocusAsync(
         [Description(TargetPaneDescription)] string? pane = null,
         [Description("Identifiant de l’onglet, donné par tily_layout.")] string? tab = null,
         [Description("Identifiant du workspace, donné par tily_layout.")] string? workspace = null,
         CancellationToken token = default) =>
-        TilyConnection.CallAsync(McpActions.Focus, new { pane, tab, workspace }, token);
+        TilyConnection.CallAsync(McpActions.Focus, TilyConnection.Arguments(("pane", pane), ("tab", tab), ("workspace", workspace)), token);
 
     private static Task<CallToolResult> RenameAsync(
         [Description("Nouveau nom, 100 caractères au plus.")] string name,
         [Description("Identifiant du workspace à renommer.")] string? workspace = null,
         [Description("Identifiant de l’onglet à renommer.")] string? tab = null,
         CancellationToken token = default) =>
-        TilyConnection.CallCheckedAsync(McpActions.Rename, () => new
-        {
-            workspace,
-            tab,
-            name = McpActions.Name(name) ?? throw new InvalidOperationException("Indiquez le nouveau nom.")
-        }, token);
+        TilyConnection.CallCheckedAsync(McpActions.Rename, () => TilyConnection.Arguments(
+            ("workspace", workspace),
+            ("tab", tab),
+            ("name", McpActions.Name(name) ?? throw new InvalidOperationException("Indiquez le nouveau nom."))),
+            token);
 
     private static Task<CallToolResult> RunAsync(
         [Description(TargetPaneDescription)] string pane,
         [Description("Commande d’une ligne à lancer.")] string command,
         CancellationToken token = default) =>
-        TilyConnection.CallCheckedAsync(McpActions.Run, () => new
-        {
-            pane,
-            command = McpActions.Command(command) ?? throw new InvalidOperationException("Indiquez la commande à lancer.")
-        }, token);
+        TilyConnection.CallCheckedAsync(McpActions.Run, () => TilyConnection.Arguments(
+            ("pane", pane),
+            ("command", McpActions.Command(command) ?? throw new InvalidOperationException("Indiquez la commande à lancer."))),
+            token);
 
     private static Task<CallToolResult> InterruptAsync(
         [Description(TargetPaneDescription)] string pane,
         CancellationToken token = default) =>
-        TilyConnection.CallAsync(McpActions.Interrupt, new { pane }, token);
+        TilyConnection.CallAsync(McpActions.Interrupt, TilyConnection.Arguments(("pane", pane)), token);
 
     private static Task<CallToolResult> CloseAsync(
         [Description("Identifiant du pane à fermer, donné par tily_layout.")] string? pane = null,
         [Description("Identifiant de l’onglet à fermer, donné par tily_layout.")] string? tab = null,
         CancellationToken token = default) =>
-        TilyConnection.CallAsync(McpActions.Close, new { pane, tab }, token);
+        TilyConnection.CallAsync(McpActions.Close, TilyConnection.Arguments(("pane", pane), ("tab", tab)), token);
 }
