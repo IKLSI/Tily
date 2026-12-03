@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { GitHistoryScope, type GitCommitDetails, type GitDiff, type GitDiffSource, type GitHistory, type GitRefKind, type GitState } from '../../bridge/gitMessages'
+import { GitHistoryScope, type GitCommitDetails, type GitConflictFile, type GitDiff, type GitDiffSource, type GitHistory, type GitRefKind, type GitState } from '../../bridge/gitMessages'
 import type { ActionMenuItem } from '../../components/ActionMenu'
 
 export enum GitPromptKind {
@@ -99,6 +99,10 @@ interface GitViewState {
   diff: GitDiff | null
   diffError: string | null
   diffSelection: GitDiffSelection
+  conflictPath: string | null
+  conflictFile: GitConflictFile | null
+  conflictError: string | null
+  conflictRequest: number
   detailsRequest: number
   details: GitCommitDetails | null
   detailsError: string | null
@@ -123,6 +127,8 @@ interface GitViewState {
   requestHistory: (scope: GitHistoryScope, count: number) => void
   requestReveal: (sha: string | null) => void
   showFile: (file: GitFileTarget, request: number) => void
+  showConflict: (path: string, request: number) => void
+  receiveConflict: (request: number, file: GitConflictFile | null, error: string | null) => void
   showCommit: (commit: string, request: number) => void
   selectWorkingTree: () => void
   clearSelection: () => void
@@ -146,7 +152,7 @@ interface GitViewState {
 }
 
 const emptyDiffSelection: GitDiffSelection = { rows: new Set(), anchor: null, cursor: null }
-const closedDrawer = { file: null, diff: null, diffError: null, diffSelection: emptyDiffSelection }
+const closedDrawer = { file: null, diff: null, diffError: null, diffSelection: emptyDiffSelection, conflictPath: null, conflictFile: null, conflictError: null }
 const noSelection = { ...closedDrawer, commit: null, details: null, detailsError: null }
 const emptySelection: GitSelection = { keys: new Set(), anchor: null }
 
@@ -169,6 +175,7 @@ export const useGitStore = create<GitViewState>()((set) => ({
   reveal: null,
   ...noSelection,
   diffRequest: 0,
+  conflictRequest: 0,
   detailsRequest: 0,
   busy: null,
   busyRefs: [],
@@ -206,8 +213,10 @@ export const useGitStore = create<GitViewState>()((set) => ({
   showFile: (file, diffRequest) =>
     set((current) => {
       const same = current.file?.path === file.path && current.file.source === file.source && current.file.commit === file.commit
-      return { file, diffRequest, diff: same ? current.diff : null, diffError: null, diffSelection: same ? current.diffSelection : emptyDiffSelection, commit: file.commit ? current.commit : null }
+      return { file, diffRequest, conflictPath: null, conflictFile: null, conflictError: null, diff: same ? current.diff : null, diffError: null, diffSelection: same ? current.diffSelection : emptyDiffSelection, commit: file.commit ? current.commit : null }
     }),
+  showConflict: (conflictPath, conflictRequest) => set((current) => ({ file: null, diff: null, diffError: null, diffSelection: emptyDiffSelection, conflictPath, conflictRequest, conflictFile: current.conflictPath === conflictPath ? current.conflictFile : null, conflictError: null })),
+  receiveConflict: (request, conflictFile, conflictError) => set((current) => (current.conflictRequest === request ? { conflictFile, conflictError } : current)),
   showCommit: (commit, detailsRequest) => set({ ...noSelection, commit, detailsRequest }),
   selectWorkingTree: () => set((current) => (current.commit === null ? current : noSelection)),
   clearSelection: () => set(noSelection),

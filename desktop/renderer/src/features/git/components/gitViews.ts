@@ -1,4 +1,5 @@
 export { GitConfirmDialog } from './GitConfirmDialog'
+export { GitConflictDrawer } from './GitConflictDrawer'
 export { GitContextMenu } from './GitContextMenu'
 export { GitDiffDrawer } from './GitDiffDrawer'
 export { GitGraphView } from './GitGraphView'

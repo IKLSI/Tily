@@ -67,6 +67,9 @@ public sealed class GitFeed : IDisposable
             case "git.diff":
                 Read(command, "git.diff", repository => GitDiffReader.Read(repository, DiffRequest(command)));
                 break;
+            case "git.conflict":
+                Read(command, "git.conflict", repository => GitConflictReader.Read(repository, command.File));
+                break;
             case "git.details":
                 Read(command, "git.details", repository => GitDiffReader.ReadCommit(repository, command.Commit));
                 break;

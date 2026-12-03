@@ -44,7 +44,7 @@ import { recoverFromDialogError } from './dialogRecovery'
 import { EmptyState } from './EmptyState'
 import { LazyFilePreview } from '../features/preview/components/LazyFilePreview'
 import { UnsavedPreviewDialog } from '../features/preview/components/UnsavedPreviewDialog'
-import { GitConfirmDialog, GitContextMenu, GitDiffDrawer, GitGraphView } from './lazyViews'
+import { GitConfirmDialog, GitConflictDrawer, GitContextMenu, GitDiffDrawer, GitGraphView } from './lazyViews'
 import { Header } from './Header'
 import { FilePicker } from '../features/explorer/components/FilePicker'
 import { CommitPicker } from '../features/git/components/CommitPicker'
@@ -351,6 +351,7 @@ export function AppShell({ session }: AppShellProps) {
             <Suspense fallback={null}>
               {graphShown && <GitGraphView layout={session.gitGraph} />}
               {gitShown && <GitDiffDrawer />}
+              {gitShown && <GitConflictDrawer />}
               {gitShown && <GitContextMenu />}
             </Suspense>
             {filesShown && <LazyFilePreview />}

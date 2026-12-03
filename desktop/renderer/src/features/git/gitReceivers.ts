@@ -1,6 +1,7 @@
 import { GitChangeKind, GitDiffSource, type GitCommitDetails, type GitDiff, type GitFailureCode, type GitHistory, type GitState } from '../../bridge/gitMessages'
 import { useGitStore, type GitFileTarget } from './gitStore'
 import { StatusLevel, useHostStore } from '../../stores/hostStore'
+import { followShownConflict } from './gitConflictActions'
 import { refocusGitIfLost } from './gitFocus'
 import { clearRefSelection } from './gitRefSelection'
 import { closeDrawer, loadUntilRevealed, reloadDiff, retryFailedDetails, selectWorkingTree, takeInitialized, takeRetry } from './gitRequests'
@@ -44,6 +45,9 @@ export const receiveGitState = (path: string, state: GitState | undefined, error
   const { file, commit } = useGitStore.getState()
   if (state && file && !commit) {
     followShownFile(state, file)
+  }
+  if (state) {
+    followShownConflict(previous, state)
   }
   retryFailedDetails()
   refocusGitIfLost()
@@ -102,7 +106,7 @@ export const receiveGitFailed = (operation: string, message: string, output: str
   finishBusy(operation)
   const retry = takeRetry(operation)
   if (code && retry) {
-    retry()
+    retry(code)
     return
   }
   useGitStore.getState().setFailure({ message, output })

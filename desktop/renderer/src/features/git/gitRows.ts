@@ -1,5 +1,6 @@
 import { GitDiffSource, type GitConflict, type GitFileChange } from '../../bridge/gitMessages'
-import { openInEditor, showChange } from './gitRequests'
+import { openConflict } from './gitConflictActions'
+import { showChange } from './gitRequests'
 
 export enum GitRowGroup {
   Conflict = 'conflict',
@@ -62,7 +63,7 @@ export const changeRows = (conflicts: GitConflict[], staged: GitFileChange[], un
 
 export const openChangeRow = (row: GitChangeRow): void => {
   if (row.conflict) {
-    openInEditor(row.conflict.path)
+    openConflict(row.conflict)
   } else if (row.change) {
     showChange(row.change, row.group === GitRowGroup.Staged ? GitDiffSource.Staged : GitDiffSource.Unstaged)
   }

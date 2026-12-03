@@ -210,13 +210,9 @@ public static class GitChangeCommands
     private static string IgnorePattern(string file) =>
         "/" + string.Concat(file.Select(character => character is '*' or '?' or '[' or '\\' ? $"\\{character}" : character.ToString()));
 
-    private static bool HasConflictMarkers(string path)
-    {
-        if (new FileInfo(path).Length > MaxMarkerScanBytes)
-        {
-            return false;
-        }
+    public static bool ContainsConflictMarkers(IEnumerable<string> lines) =>
+        lines.Any(line => ConflictMarkers.Any(marker => line.StartsWith(marker, StringComparison.Ordinal) && (line.Length == marker.Length || line[marker.Length] == ' ')));
 
-        return File.ReadLines(path).Any(line => ConflictMarkers.Any(marker => line.StartsWith(marker, StringComparison.Ordinal) && (line.Length == marker.Length || line[marker.Length] == ' ')));
-    }
+    private static bool HasConflictMarkers(string path) =>
+        new FileInfo(path).Length <= MaxMarkerScanBytes && ContainsConflictMarkers(File.ReadLines(path));
 }

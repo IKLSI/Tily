@@ -28,6 +28,7 @@ import { receiveCreated, receiveDeleted, receiveGitMarks, receiveListing, receiv
 import { receiveProjectFiles } from '../features/explorer/projectFileActions'
 import { receivePreview, receivePreviewRequest, startDeferredPreviews } from '../features/preview/previewActions'
 import { receivePreviewSaved, receivePreviewSaveFailed } from '../features/preview/previewEdit'
+import { receiveGitConflict } from '../features/git/gitConflictActions'
 import { receiveGitAutoFetchEnded, receiveGitAutoFetchStarted, receiveGitChanged, receiveGitDetails, receiveGitDiff, receiveGitDone, receiveGitFailed, receiveGitHistory, receiveGitPushRejected, receiveGitState } from '../features/git/gitReceivers'
 import { insertIntoPane, joinPane } from '../features/terminal/terminalActions'
 import { CLONE_FOLDER_FIELD } from '../features/clone/cloneActions'
@@ -182,6 +183,7 @@ export default function App() {
       bridge.on('git.changed', (message) => receiveGitChanged(message.path)),
       bridge.on('git.history', (message) => receiveGitHistory(message.history, message.error)),
       bridge.on('git.diff', (message) => receiveGitDiff(message.request, message.result, message.error)),
+      bridge.on('git.conflict', (message) => receiveGitConflict(message.request, message.result, message.error)),
       bridge.on('git.details', (message) => receiveGitDetails(message.request, message.result, message.error)),
       bridge.on('git.done', (message) => receiveGitDone(message.operation, message.message, message.warning, message.output)),
       bridge.on('git.failed', (message) => receiveGitFailed(message.operation, message.message, message.output, message.code)),
