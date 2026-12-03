@@ -4,6 +4,7 @@ import type { GitContext, ShellProfile } from '../../bridge/messages'
 import { BrowserPlacement, openBrowser, openDevServer } from '../browser/browserActions'
 import { Command, revealWorkspacePanel, runCommand } from '../keyboard/shortcuts'
 import { openWorkspaceFilter } from '../workspaces/workspaceFilterActions'
+import { workspaceTreeUnfolded } from '../../model/workspaceTree'
 import { shortcutText } from '../keyboard/shortcutLabels'
 import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from '../../model/appearance'
 import { activePane, activeTab, activeWorkspace, distinctTabName, distinctWorkspaceName, FAVORITES_MAX, folderName, isLeaf, panesOf, RightPanelView, type Pane, type Session } from '../../model/session'
@@ -112,6 +113,8 @@ const commandItems = (session: Session, shells: ShellProfile[]): PaletteItem[] =
     command('restore-tab', 'Rouvrir le dernier onglet fermé', restoreClosedTab, shortcutText(Command.RestoreTab)),
     command('toggle-sidebar', session.sidebarCollapsed ? 'Afficher les workspaces' : 'Masquer les workspaces', () => runCommand(Command.ToggleSidebar), shortcutText(Command.ToggleSidebar)),
     command('focus-sidebar', 'Aller au panneau des workspaces', revealWorkspacePanel),
+    command('sort-workspaces', 'Trier workspaces et onglets par ordre alphabétique', () => runCommand(Command.SortWorkspaces), shortcutText(Command.SortWorkspaces)),
+    command('toggle-workspace-folding', `${workspaceTreeUnfolded(session) ? 'Tout replier' : 'Tout déplier'} dans le panneau des workspaces`, () => runCommand(Command.ToggleWorkspaceFolding), shortcutText(Command.ToggleWorkspaceFolding)),
     command('filter-workspaces', 'Filtrer workspaces et onglets dans le panneau', openWorkspaceFilter),
   ]
   if (workspace) {

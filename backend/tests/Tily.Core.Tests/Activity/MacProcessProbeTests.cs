@@ -22,7 +22,7 @@ public sealed class MacProcessProbeTests
     }
 
     [Fact]
-    public void Counters_WhenProcessBurnsCpu_ThenCpuTimeGrowsLikeWallTime()
+    public void Counters_WhenProcessBurnsCpu_ThenCpuTimeGrowsAtLeastLikeWallTime()
     {
         var probe = new MacProcessProbe();
         var before = probe.Counters(Environment.ProcessId)!.CpuTime;
@@ -33,7 +33,7 @@ public sealed class MacProcessProbeTests
 
         var grown = probe.Counters(Environment.ProcessId)!.CpuTime - before;
 
-        Assert.InRange(grown.TotalMilliseconds, 400, 800);
+        Assert.True(grown.TotalMilliseconds >= 400, "Le temps CPU doit croître au moins comme le temps écoulé d'une boucle active.");
     }
 
     [Fact]

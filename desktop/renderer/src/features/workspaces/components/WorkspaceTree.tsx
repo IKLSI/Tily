@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type MouseEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import type { GitContext } from '../../../bridge/messages'
 import type { Session } from '../../../model/session'
@@ -17,6 +17,9 @@ import { filterWorkspaceTree, isFilterActive } from '../workspaceFilter'
 import { openWorkspaceFilter } from '../workspaceFilterActions'
 import { WorkspaceFilterField } from './WorkspaceFilterField'
 import { WorkspaceItem } from './WorkspaceItem'
+import { useAltHeld } from './useAltHeld'
+import { workspaceTreeUnfolded } from '../../../model/workspaceTree'
+import { sortWorkspaceTree, toggleWorkspaceTreeFolding } from '../workspaceTreeActions'
 import { isWorkspaceDropTarget } from './workspaceDrag'
 import { handlePanelRowKeys, menuPlaceOf, PANEL_DROP_LINE, type PanelMenuRequest, type WorkspacePanelActions } from './workspacePanel'
 import { Command } from '../../keyboard/commands'
@@ -34,6 +37,7 @@ const HEADER_BUTTON = 'flex size-[24px] cursor-pointer items-center justify-cent
 
 const handleCloneRepository = (): void => openCloneDialog()
 const handleCreateWorktree = (): void => openWorktreePicker(WorktreePickerKind.Source)
+const handleKeepFocus = (event: MouseEvent): void => event.preventDefault()
 const NO_CONTEXTS: Record<string, GitContext> = {}
 
 export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, actions }: WorkspaceTreeProps) {
@@ -41,6 +45,11 @@ export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, act
   const worktreeTip = useShortcutTip('Créer un worktree', Command.CreateWorktree)
   const newWorkspaceTip = useShortcutTip('Nouveau workspace', Command.NewWorkspace)
   const hideSidebarTip = useShortcutTip('Masquer les workspaces', Command.ToggleSidebar)
+  const sortTip = useShortcutTip('Trier par ordre alphabétique', Command.SortWorkspaces)
+  const altHeld = useAltHeld()
+  const treeUnfolded = altHeld && workspaceTreeUnfolded(session)
+  const foldingLabel = treeUnfolded ? 'Tout replier' : 'Tout déplier'
+  const foldingTip = useShortcutTip(foldingLabel, Command.ToggleWorkspaceFolding)
   const { draggingTabId, tabDropTarget, springWorkspaceIds, draggingWorkspaceId, workspaceDropTarget } = useUiStore(
     useShallow((state) => ({
       draggingTabId: state.draggingTabId,
@@ -75,18 +84,31 @@ export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, act
           <Icon name={IconName.Sidebar} />
         </button>
         <span className="flex-1 pl-[6px] text-tily-xs font-semibold tracking-[0.08em] uppercase">Workspaces</span>
-        <button type="button" className={HEADER_BUTTON} aria-label="Ouvrir un projet" data-tip={projectsTip} onClick={actions.openProjects}>
-          <Icon name={IconName.Project} />
-        </button>
-        <button type="button" className={HEADER_BUTTON} aria-label="Cloner un dépôt" data-tip="Cloner un dépôt" onClick={handleCloneRepository}>
-          <Icon name={IconName.Clone} />
-        </button>
-        <button type="button" className={HEADER_BUTTON} aria-label="Créer un worktree" data-tip={worktreeTip} onClick={handleCreateWorktree}>
-          <Icon name={IconName.Worktree} />
-        </button>
-        <button type="button" className={HEADER_BUTTON} aria-label="Nouveau workspace" data-tip={newWorkspaceTip} onClick={actions.newWorkspace}>
-          <Icon name={IconName.Plus} />
-        </button>
+        {altHeld ? (
+          <>
+            <button type="button" className={HEADER_BUTTON} aria-label="Trier par ordre alphabétique" data-tip={sortTip} onMouseDown={handleKeepFocus} onClick={sortWorkspaceTree}>
+              <Icon name={IconName.Sort} />
+            </button>
+            <button type="button" className={HEADER_BUTTON} aria-label={foldingLabel} data-tip={foldingTip} onMouseDown={handleKeepFocus} onClick={toggleWorkspaceTreeFolding}>
+              <Icon name={treeUnfolded ? IconName.CollapseAll : IconName.ExpandAll} />
+            </button>
+          </>
+        ) : (
+          <>
+          <button type="button" className={HEADER_BUTTON} aria-label="Ouvrir un projet" data-tip={projectsTip} onClick={actions.openProjects}>
+            <Icon name={IconName.Project} />
+          </button>
+          <button type="button" className={HEADER_BUTTON} aria-label="Cloner un dépôt" data-tip="Cloner un dépôt" onClick={handleCloneRepository}>
+            <Icon name={IconName.Clone} />
+          </button>
+          <button type="button" className={HEADER_BUTTON} aria-label="Créer un worktree" data-tip={worktreeTip} onClick={handleCreateWorktree}>
+            <Icon name={IconName.Worktree} />
+          </button>
+          <button type="button" className={HEADER_BUTTON} aria-label="Nouveau workspace" data-tip={newWorkspaceTip} onClick={actions.newWorkspace}>
+            <Icon name={IconName.Plus} />
+          </button>
+          </>
+        )}
         <button type="button" className={HEADER_BUTTON} aria-label="Filtrer workspaces et onglets" data-tip="Filtrer workspaces et onglets" onClick={openWorkspaceFilter}>
           <Icon name={IconName.Search} />
         </button>

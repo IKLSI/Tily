@@ -30,6 +30,8 @@ const SHAPES: Record<IconName, ReactNode> = {
   [IconName.Chevron]: <path d="M4.5 2.5 8 6l-3.5 3.5" />,
   [IconName.Close]: <path d="M3 3l6 6M9 3 3 9" />,
   [IconName.CollapseAll]: <path d="M3.5 1.8 6 4.3l2.5-2.5M3.5 10.2 6 7.7l2.5 2.5" />,
+  [IconName.ExpandAll]: <path d="M3.5 4.3 6 1.8l2.5 2.5M3.5 7.7 6 10.2l2.5-2.5" />,
+  [IconName.Sort]: <path d="M1.3 5.3 2.9 1.5l1.6 3.8M1.8 4.1h2.2M1.5 7h2.9l-2.9 3.5h2.9M8.5 1.8v8.4M6.8 8.5l1.7 1.7 1.7-1.7" />,
   [IconName.Copy]: (
     <>
       <rect x="4" y="4" width="6.5" height="6.5" rx="1" />
