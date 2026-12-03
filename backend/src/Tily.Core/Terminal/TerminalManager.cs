@@ -165,6 +165,11 @@ public sealed class TerminalManager : IDisposable
         return new PaneProbeModel(session.PaneId, session.StartedAtUtc, TerminalSession.NamesOf(processes), processes.Select(process => process.Id).ToList());
     }
 
+    public IReadOnlyDictionary<string, IReadOnlyList<int>> PaneProcessIds(IReadOnlyList<ProcessEntryModel> snapshot) =>
+        _sessions.Values
+            .Where(session => !session.HasExited)
+            .ToDictionary(session => session.PaneId, session => (IReadOnlyList<int>)[session.ProcessId, .. session.Members(snapshot).Select(entry => entry.Id)]);
+
     public bool PaneOwnsProcess(string paneId, int processId) =>
         _sessions.TryGetValue(paneId, out var session) && session.Contains(processId, ProcessTree.Snapshot());
 

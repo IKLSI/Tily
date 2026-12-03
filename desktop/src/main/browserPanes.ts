@@ -116,6 +116,10 @@ export class BrowserPanes {
     }
   }
 
+  processIds(): number[] {
+    return Array.from(this.views.values()).map((view) => view.webContents.getOSProcessId())
+  }
+
   closeAll(): void {
     Array.from(this.views.keys()).forEach((pane) => this.close(pane))
   }

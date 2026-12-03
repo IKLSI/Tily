@@ -12,6 +12,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary'
 import { receiveAppearance, receiveAppearanceCatalog, receiveProjects, startAppearanceProjects } from '../features/appearance/appearanceActions'
 import { receiveMcpRequest } from '../features/mcp/mcpRequests'
 import { allPanes, restoredSessionLabel } from '../model/session'
+import { useActivityStore } from '../features/activity/activityStore'
 import { useAgentStore } from '../features/agents/agentStore'
 import { StatusLevel, useHostStore } from '../stores/hostStore'
 import { usePaneStore } from '../features/terminal/paneStore'
@@ -138,6 +139,8 @@ export default function App() {
           receiveActivity(message.panes)
         }
       }),
+      bridge.on('activity.state', (message) => useActivityStore.getState().setUsage(message.panes, message.host)),
+      bridge.on('activity.electron', (message) => useActivityStore.getState().setElectron(message.processes)),
       bridge.on('agent.states', (message) => useAgentStore.getState().setAgents(message.panes)),
       bridge.on('agent.join', (message) => joinPane(message.pane)),
       bridge.on('session.saved', () => setUnsaved(false)),

@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from 'electron'
 import { Backend } from './backend'
 import { BrowserPanes } from './browserPanes'
+import { ElectronActivity } from './electronActivity'
 import { pickPath, pickPreferencesToExport, pickPreferencesToImport } from './dialogs'
 import { buildMenu } from './menu'
 import { isBrowserCall, isFiniteNumber, isNotifyRequest, isRecord, isWebMessage, readPickRequest, readPreviewUrl, readResourceResult, type WebMessage } from './messageGuards'
@@ -21,7 +22,7 @@ const RESTART_WINDOW_MS = 60_000
 const MAX_RESTARTS = 3
 const ALLOWED_PERMISSIONS = new Set(['clipboard-read', 'clipboard-sanitized-write'])
 const WEB_MESSAGE_TYPES = new Set(['app.ready', 'session.save', 'text.save', 'settings.get', 'settings.save', 'appearance.fontSize', 'appearance.projects', 'appearance.preview', 'appearance.projectColor', 'link.open', 'window.close', 'window.closeCancel'])
-const WEB_MESSAGE_PREFIXES = ['attention.', 'agents.', 'mcp.', 'terminal.', 'projects.', 'context.', 'files.', 'preview.', 'git.', 'worktrees.', 'forge.', 'update.', 'browser.']
+const WEB_MESSAGE_PREFIXES = ['attention.', 'agents.', 'mcp.', 'terminal.', 'projects.', 'context.', 'files.', 'preview.', 'git.', 'worktrees.', 'forge.', 'update.', 'browser.', 'activity.']
 
 interface ShellMessage {
   type: string
@@ -111,6 +112,7 @@ const start = async (): Promise<void> => {
   const resources = new PreviewResources((id, url) => backend?.send({ type: 'host.resource', id, url }))
   const guard = new NavigationGuard(startUrl(), (url) => backend?.send({ type: 'host.previewNavigate', url }))
   const browsers = new BrowserPanes(target, (pane, kind, details) => backend?.send({ type: 'host.browserEvent', pane, kind, ...details }))
+  const electronActivity = new ElectronActivity(() => target.webContents.getOSProcessId(), () => browsers.processIds(), sendToWeb)
 
   const handleBrowserCall = (message: ShellMessage): void => {
     if (!isBrowserCall(message)) {
@@ -193,6 +195,7 @@ const start = async (): Promise<void> => {
 
   const handleHostExit = (code: number | null): void => {
     backend = null
+    electronActivity.stop()
     notifier.clear()
     browsers.closeAll()
     if (!quitting && canRestart()) {
@@ -228,6 +231,10 @@ const start = async (): Promise<void> => {
     if (!isWebMessage(message)) {
       console.error('Message du web sans type refusé.')
       return
+    }
+
+    if (message.type === 'activity.watch') {
+      electronActivity.watch(message.active === true)
     }
 
     handleWebMessage(target, message)

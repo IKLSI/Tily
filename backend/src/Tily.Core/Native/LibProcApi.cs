@@ -19,9 +19,17 @@ public static partial class LibProcApi
     public const int ForegroundGroupOffset = 112;
     public const int StartSecondsOffset = 120;
     public const int StartMicrosecondsOffset = 128;
+    public const int TaskInfoFlavor = 4;
+    public const int TaskInfoSize = 96;
+    public const int ResidentSizeOffset = 8;
+    public const int TotalUserTimeOffset = 16;
+    public const int TotalSystemTimeOffset = 24;
 
     [LibraryImport(LibProc, SetLastError = true)]
     public static partial int proc_listallpids(int[]? buffer, int bufferSize);
+
+    [LibraryImport("libSystem")]
+    public static partial int mach_timebase_info(uint[] information);
 
     [LibraryImport(LibProc, SetLastError = true)]
     public static partial int proc_pidinfo(int processId, int flavor, ulong argument, byte[] buffer, int bufferSize);

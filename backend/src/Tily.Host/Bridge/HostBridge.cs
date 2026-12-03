@@ -27,6 +27,7 @@ public sealed class HostBridge : IDisposable
     private readonly TerminalManager _terminals;
     private readonly TerminalFeed _terminalFeed;
     private readonly AgentStateFeed _agents;
+    private readonly ActivityFeed _activity;
     private readonly AttentionNotifier _notifier;
     private readonly FileExplorerFeed _files;
     private readonly FilePreviewFeed _preview;
@@ -55,6 +56,7 @@ public sealed class HostBridge : IDisposable
         _windowClose = new WindowCloseFeed(loop, _terminals, PostNow);
         _agents = new AgentStateFeed(dataDirectory, _terminals, Post);
         _terminals.IdleAgentPanes = _agents.IdleAgentPanes;
+        _activity = new ActivityFeed(_terminals, Post);
         _notifier = new AttentionNotifier(PostNow);
         _files = new FileExplorerFeed(() => _settings.Current.Editor, Post, PostBackgroundError);
         _preview = new FilePreviewFeed(() => _settings.Current.Editor, Post, PostBackgroundError);
@@ -141,6 +143,9 @@ public sealed class HostBridge : IDisposable
                 break;
             case var type when type.StartsWith("appearance.", StringComparison.Ordinal):
                 _appearance.Handle(command);
+                break;
+            case "activity.watch":
+                _activity.Handle(command);
                 break;
             case "attention.raise":
                 RaiseAttention(RequirePane(command), command);
@@ -332,6 +337,7 @@ public sealed class HostBridge : IDisposable
     {
         _writes.Drain(WriteDrainTimeout);
         _agents.Dispose();
+        _activity.Dispose();
         _files.Dispose();
         _preview.Dispose();
         _previewRequests.Dispose();

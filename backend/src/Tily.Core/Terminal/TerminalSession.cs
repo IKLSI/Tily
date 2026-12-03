@@ -98,7 +98,7 @@ public sealed class TerminalSession : IDisposable
 
     private IReadOnlyList<ProcessEntryModel> Members() => Members(ProcessTree.Snapshot());
 
-    private IReadOnlyList<ProcessEntryModel> Members(IReadOnlyList<ProcessEntryModel> snapshot)
+    public IReadOnlyList<ProcessEntryModel> Members(IReadOnlyList<ProcessEntryModel> snapshot)
     {
         _terminalDevice = ProcessTree.TerminalDeviceOf(snapshot, ProcessId) ?? _terminalDevice;
         return ProcessTree.Members(snapshot, ProcessId, _terminalDevice);

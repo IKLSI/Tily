@@ -1,4 +1,5 @@
 import type { Session } from '../model/session'
+import type { ActivityHostMessage, ActivityWebMessage } from './activityMessages'
 import type { AppearanceCatalog, AppearanceHostMessage, AppearanceWebMessage, ColorScheme } from './appearanceMessages'
 import type { BrowserHostMessage, BrowserWebMessage } from './browserMessages'
 import type { ForgeHostMessage, ForgeWebMessage } from './forgeMessages'
@@ -237,6 +238,7 @@ export type HostToWebMessage =
   | UpdateHostMessage
   | McpHostMessage
   | BrowserHostMessage
+  | ActivityHostMessage
 
 export type WebToHostMessage =
   | { type: 'app.ready' }
@@ -288,6 +290,7 @@ export type WebToHostMessage =
   | UpdateWebMessage
   | McpWebMessage
   | BrowserWebMessage
+  | ActivityWebMessage
 
 export type HostMessageType = HostToWebMessage['type']
 export type HostMessageOf<T extends HostMessageType> = Extract<HostToWebMessage, { type: T }>
