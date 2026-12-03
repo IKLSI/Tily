@@ -52,8 +52,11 @@ import { receiveReleaseHistory, receiveUpdateRestart, receiveUpdateState } from 
 import { useShortcutStore } from '../stores/shortcutStore'
 import { forgetRemovedText, markTextSaveFailed, primeSessionText, startTextAutosave } from '../features/terminal/textPersistence'
 import { Spinner } from '../components/Spinner'
+import { attachAllTabs, isTransferring, receiveTransfer } from '../features/windows/windowTransfer'
+import { isDetachedWindow } from '../features/windows/windowRole'
 
 const SAVE_DEBOUNCE_MS = 500
+const detached = isDetachedWindow()
 
 export default function App() {
   const session = useSessionStore((state) => state.session)
@@ -79,6 +82,9 @@ export default function App() {
         terminalRegistry.configure(message.persistence.linesPerPane)
         terminalRegistry.setFontSize(message.appearance.fontSize)
         terminalRegistry.setFontFamily(message.appearance.fontFamily)
+        if (detached) {
+          return
+        }
         primeSessionText(message.session, message.text)
         const restoreSession = () => {
           load(message.session)
@@ -95,6 +101,8 @@ export default function App() {
           restoreSession()
         })
       }),
+      bridge.on('window.receive', (message) => receiveTransfer(message.payload)),
+      bridge.on('window.closeRequested', () => void attachAllTabs()),
       bridge.on('appearance.theme', (message) => receiveAppearance(message.state)),
       bridge.on('appearance.projectsResolved', (message) => receiveProjects(message.projects)),
       bridge.on('appearance.changed', (message) => {
@@ -260,6 +268,12 @@ export default function App() {
       disposeMissingBrowsers(livePaneIds)
       clearSeenCommandNotices()
       clearTimeout(timer)
+      if (detached) {
+        if (state.session.workspaces.length === 0 && !isTransferring()) {
+          bridge.send({ type: 'window.empty' })
+        }
+        return
+      }
       timer = setTimeout(() => {
         bridge.send({ type: 'session.save', session: state.session! })
         if (removed) {
@@ -269,7 +283,7 @@ export default function App() {
     })
   }, [])
 
-  if (!session || !connected) {
+  if (!session || !connected || session.workspaces.length === 0) {
     return (
       <div role="status" className="flex h-full items-center justify-center gap-2 text-tily-muted">
         <Spinner size={14} />

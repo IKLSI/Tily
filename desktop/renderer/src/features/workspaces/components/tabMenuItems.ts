@@ -2,6 +2,8 @@ import { distinctWorkspaceName, type Session } from '../../../model/session'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { copyPanePath } from '../../terminal/contextActions'
 import { mergeTabIntoTab, tabMergeTargets } from '../../terminal/tabMerge'
+import { attachTab, detachTab } from '../../windows/windowTransfer'
+import { isDetachedWindow } from '../../windows/windowRole'
 import type { ActionMenuItem } from '../../../components/ActionMenu'
 
 const copyTabPath = (session: Session | null, tabId: string): void => {
@@ -23,6 +25,9 @@ export const tabTransferItems = (session: Session | null, tabId: string): Action
       label: `Fusionner dans « ${target.name} », ${target.placementLabel}`,
       run: () => mergeTabIntoTab(tabId, target.tab.id, target.placement),
     })),
+    isDetachedWindow()
+      ? { id: 'attach-tab', label: 'Rattacher à la fenêtre principale', run: () => void attachTab(tabId) }
+      : { id: 'detach-tab', label: 'Détacher dans une nouvelle fenêtre', run: () => void detachTab(tabId) },
     { id: 'copy-path', label: 'Copier le chemin', run: () => copyTabPath(session, tabId) },
   ]
 }

@@ -6,6 +6,7 @@ import type { ForgeHostMessage, ForgeWebMessage } from './forgeMessages'
 import type { GitChangeKind, GitHostMessage, GitSettings, GitWebMessage } from './gitMessages'
 import type { McpHostMessage, McpServerInfo, McpWebMessage } from './mcpMessages'
 import type { PreviewHostMessage, PreviewKind, PreviewWebMessage } from './previewMessages'
+import type { WindowHostMessage, WindowWebMessage } from './windowMessages'
 import type { UpdateHostMessage, UpdateSettings, UpdateWebMessage } from './updateMessages'
 import type { CloneHostMessage, CloneWebMessage } from './cloneMessages'
 import type { WorktreeHostMessage, WorktreeProjectFolder, WorktreeSettings, WorktreeSources, WorktreeWebMessage } from './worktreeMessages'
@@ -239,6 +240,7 @@ export type HostToWebMessage =
   | McpHostMessage
   | BrowserHostMessage
   | ActivityHostMessage
+  | WindowHostMessage
 
 export type WebToHostMessage =
   | { type: 'app.ready' }
@@ -291,6 +293,7 @@ export type WebToHostMessage =
   | McpWebMessage
   | BrowserWebMessage
   | ActivityWebMessage
+  | WindowWebMessage
 
 export type HostMessageType = HostToWebMessage['type']
 export type HostMessageOf<T extends HostMessageType> = Extract<HostToWebMessage, { type: T }>

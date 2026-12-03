@@ -7,6 +7,7 @@ import { SerializeAddon } from '@xterm/addon-serialize'
 import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { bridge } from '../../bridge/bridge'
+import type { ExportedTerminal } from '../../bridge/windowMessages'
 import { DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE, fontStack } from '../../model/appearance'
 import { allPanes, type Pane } from '../../model/session'
 import { useSessionStore } from '../../stores/sessionStore'
@@ -404,6 +405,44 @@ export const terminalRegistry = {
     bridge.send({ type: 'terminal.close', pane: paneId })
     handle.terminal.dispose()
     handles.delete(paneId)
+  },
+
+  exportTerminal(paneId: string): Promise<ExportedTerminal | null> {
+    const handle = handles.get(paneId)
+    if (!handle) {
+      return Promise.resolve(null)
+    }
+    const { terminal } = handle
+    return new Promise((resolve) => {
+      terminal.write('', () => {
+        if (handle.unackedChars > 0) {
+          bridge.send({ type: 'terminal.ack', pane: paneId, chars: handle.unackedChars })
+          handle.unackedChars = 0
+        }
+        resolve({ snapshot: handle.serializer.serialize({ scrollback: scrollbackLines }), cols: terminal.cols, rows: terminal.rows })
+      })
+    })
+  },
+
+  release(paneId: string): void {
+    const handle = handles.get(paneId)
+    if (!handle) {
+      return
+    }
+    forgetChunks(handle)
+    handle.terminal.dispose()
+    handles.delete(paneId)
+  },
+
+  adopt(pane: Pane, exported: ExportedTerminal): void {
+    if (handles.has(pane.id)) {
+      return
+    }
+    const handle = createHandle(pane)
+    handles.set(pane.id, handle)
+    handle.terminal.resize(exported.cols, exported.rows)
+    handle.terminal.write(exported.snapshot)
+    handle.started = true
   },
 
   disposeMissing(livePaneIds: Set<string>): boolean {

@@ -10,6 +10,7 @@ import { bounceDock, Notifier } from './notifications'
 import { backendExecutable, preloadScript, startUrl, rendererRoot } from './paths'
 import { PreviewResources, registerAppScheme, serveApplication } from './protocols'
 import { resolveEnvironment } from './shellEnvironment'
+import { WindowRouter } from './windowRouter'
 
 const SEND_CHANNEL = 'tily:send'
 const MESSAGE_CHANNEL = 'tily:message'
@@ -21,6 +22,8 @@ const RESTART_DELAY_MS = 1_000
 const RESTART_WINDOW_MS = 60_000
 const MAX_RESTARTS = 3
 const ALLOWED_PERMISSIONS = new Set(['clipboard-read', 'clipboard-sanitized-write'])
+const DETACHED_QUERY = '?detached=1'
+const HELLO_PREFIX = '{"type":"app.hello"'
 const WEB_MESSAGE_TYPES = new Set(['app.ready', 'session.save', 'text.save', 'settings.get', 'settings.save', 'appearance.fontSize', 'appearance.projects', 'appearance.preview', 'appearance.projectColor', 'link.open', 'window.close', 'window.closeCancel'])
 const WEB_MESSAGE_PREFIXES = ['attention.', 'agents.', 'mcp.', 'terminal.', 'projects.', 'context.', 'files.', 'preview.', 'git.', 'worktrees.', 'forge.', 'update.', 'browser.', 'activity.']
 
@@ -30,6 +33,10 @@ interface ShellMessage {
 }
 
 let window: BrowserWindow | null = null
+const detachedWindows = new Map<number, BrowserWindow>()
+const pendingReceives = new Map<number, string>()
+const router = new WindowRouter()
+let helloLine: string | null = null
 let backend: Backend | null = null
 let quitting = false
 let restartTimer: NodeJS.Timeout | null = null
@@ -71,27 +78,55 @@ const parseHostLine = (line: string): unknown => {
   }
 }
 
-const showWindow = (): void => {
-  if (window && !window.isDestroyed()) {
-    if (window.isMinimized()) {
-      window.restore()
+const sendToWindow = (target: BrowserWindow | undefined, json: string): void => {
+  if (target && !target.isDestroyed()) {
+    target.webContents.send(MESSAGE_CHANNEL, json)
+  }
+}
+
+const reveal = (target: BrowserWindow | null | undefined): void => {
+  if (target && !target.isDestroyed()) {
+    if (target.isMinimized()) {
+      target.restore()
     }
 
-    window.show()
-    window.focus()
+    target.show()
+    target.focus()
   }
+}
+
+const withoutSession = (line: string): string | null => {
+  const message = parseHostLine(line)
+  return isRecord(message) ? JSON.stringify({ ...message, session: null, text: {} }) : null
+}
+
+const showWindow = (): void => reveal(window)
+
+const showWindowOfPane = (pane: string): void => {
+  const owner = router.ownerOf(pane)
+  reveal(owner === null ? window : detachedWindows.get(owner))
+}
+
+const destroyDetachedWindows = (): void => {
+  router.reset()
+  pendingReceives.clear()
+  for (const detached of [...detachedWindows.values()]) {
+    detached.destroy()
+  }
+  detachedWindows.clear()
 }
 
 const quit = (): void => {
   quitting = true
   cancelRestart()
+  destroyDetachedWindows()
   window?.destroy()
 }
 
-const createWindow = (): BrowserWindow =>
+const createWindow = (detached = false): BrowserWindow =>
   new BrowserWindow({
-    width: 1480,
-    height: 900,
+    width: detached ? 1100 : 1480,
+    height: detached ? 720 : 900,
     show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? DARK_BACKGROUND : LIGHT_BACKGROUND,
     title: 'Tily',
@@ -106,7 +141,7 @@ const start = async (): Promise<void> => {
   const target = createWindow()
   window = target
   const notifier = new Notifier((pane) => {
-    showWindow()
+    showWindowOfPane(pane)
     backend?.send({ type: 'host.notificationClicked', pane })
   })
   const resources = new PreviewResources((id, url) => backend?.send({ type: 'host.resource', id, url }))
@@ -179,7 +214,18 @@ const start = async (): Promise<void> => {
       guard.rememberPreview(readPreviewUrl(message))
     }
 
-    sendToWeb(line)
+    if (line.startsWith(HELLO_PREFIX)) {
+      helloLine = withoutSession(line)
+    }
+
+    router.route(line, {
+      toMain: sendToWeb,
+      toWindow: (windowId, routed) => sendToWindow(detachedWindows.get(windowId), routed),
+      toAll: (routed) => {
+        sendToWeb(routed)
+        detachedWindows.forEach((detached) => sendToWindow(detached, routed))
+      },
+    })
   }
 
   const restartBackend = (): void => {
@@ -188,6 +234,7 @@ const start = async (): Promise<void> => {
       return
     }
 
+    destroyDetachedWindows()
     backend = launchBackend()
     backend.send({ type: 'host.active', active: target.isFocused() })
     target.webContents.reload()
@@ -223,8 +270,86 @@ const start = async (): Promise<void> => {
   resources.serve(contents.session)
   guard.attach(contents)
 
+  const readPanes = (value: unknown): string[] | null => (Array.isArray(value) && value.every((pane) => typeof pane === 'string') ? (value as string[]) : null)
+
+  const openDetachedWindow = (receiveJson: string): number => {
+    const created = createWindow(true)
+    const id = created.webContents.id
+    detachedWindows.set(id, created)
+    pendingReceives.set(id, receiveJson)
+    guard.attach(created.webContents)
+    trackActivity(created)
+    created.on('close', (event) => {
+      if (!quitting && router.panesOf(id).length > 0) {
+        event.preventDefault()
+        sendToWindow(created, JSON.stringify({ type: 'window.closeRequested' }))
+      }
+    })
+    created.on('closed', () => {
+      detachedWindows.delete(id)
+      pendingReceives.delete(id)
+      router.panesOf(id).forEach((pane) => {
+        router.forget(pane)
+        backend?.send({ type: 'terminal.close', pane })
+      })
+    })
+    created.once('ready-to-show', () => created.show())
+    void created.loadURL(`${startUrl()}${DETACHED_QUERY}`)
+    return id
+  }
+
+  const handleWindowMessage = (sender: BrowserWindow, message: WebMessage): boolean => {
+    switch (message.type) {
+      case 'window.hold': {
+        const panes = readPanes(message.panes)
+        if (panes) {
+          router.hold(panes)
+          sendToWindow(sender, JSON.stringify({ type: 'window.held' }))
+        }
+        return true
+      }
+      case 'window.transfer': {
+        const panes = readPanes(message.panes)
+        if (!panes || !isRecord(message.payload) || (message.to !== 'new' && message.to !== 'main')) {
+          console.error('Transfert de fenêtre invalide ignoré.')
+          return true
+        }
+
+        const receiveJson = JSON.stringify({ type: 'window.receive', payload: message.payload })
+        if (message.to === 'main') {
+          router.assign(panes, null)
+          sendToWindow(target, receiveJson)
+          reveal(target)
+        } else {
+          router.assign(panes, openDetachedWindow(receiveJson))
+        }
+        return true
+      }
+      case 'window.adopted': {
+        const panes = readPanes(message.panes)
+        if (panes) {
+          router.flush(panes).forEach((line) => sendToWindow(sender, line))
+        }
+        return true
+      }
+      case 'window.empty':
+        if (sender !== target) {
+          sender.destroy()
+        }
+        return true
+      default:
+        return false
+    }
+  }
+
+  const trackActivity = (tracked: BrowserWindow): void => {
+    tracked.on('focus', () => backend?.send({ type: 'host.active', active: true }))
+    tracked.on('blur', () => backend?.send({ type: 'host.active', active: BrowserWindow.getFocusedWindow() !== null }))
+  }
+
   ipcMain.on(SEND_CHANNEL, (event, message: unknown) => {
-    if (event.sender !== contents) {
+    const senderWindow = event.sender === contents ? target : detachedWindows.get(event.sender.id)
+    if (!senderWindow) {
       return
     }
 
@@ -233,15 +358,47 @@ const start = async (): Promise<void> => {
       return
     }
 
-    if (message.type === 'activity.watch') {
-      electronActivity.watch(message.active === true)
+    if (handleWindowMessage(senderWindow, message)) {
+      return
     }
 
-    handleWebMessage(target, message)
+    if (message.type === 'terminal.close' && typeof message.pane === 'string') {
+      router.forget(message.pane)
+    }
+
+    if (senderWindow === target) {
+      if (message.type === 'activity.watch') {
+        electronActivity.watch(message.active === true)
+      }
+
+      handleWebMessage(target, message)
+      return
+    }
+
+    if (message.type === 'app.ready') {
+      if (helloLine) {
+        sendToWindow(senderWindow, helloLine)
+      }
+      const pending = pendingReceives.get(event.sender.id)
+      if (pending) {
+        pendingReceives.delete(event.sender.id)
+        sendToWindow(senderWindow, pending)
+      }
+      return
+    }
+
+    if (!router.isDetachedMessageAllowed(message.type)) {
+      console.error(`Message refusé pour une fenêtre détachée : ${message.type}`)
+      return
+    }
+
+    if (message.type === 'terminal.create' && typeof message.pane === 'string') {
+      router.claim(message.pane, event.sender.id)
+    }
+    backend?.send(message)
   })
 
-  target.on('focus', () => backend?.send({ type: 'host.active', active: true }))
-  target.on('blur', () => backend?.send({ type: 'host.active', active: false }))
+  trackActivity(target)
   target.on('close', (event) => {
     if (!quitting && restartTimer) {
       quit()
