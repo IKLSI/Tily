@@ -21,6 +21,8 @@ import { RenameOrigin, useUiStore } from '../../stores/uiStore'
 import { closeOtherTabsKeepingText, closeTabKeepingText, closeTabsToRightKeepingText, closeWorkspaceKeepingText, duplicateTabKeepingLayout, movePaneToTab, restoreClosedTab, restoreClosedTabAt } from '../terminal/tabLifecycle'
 import { MergePlacement, mergeTabIntoTab, tabMergeTargets } from '../terminal/tabMerge'
 import { clearPaneScrollback, copyLastCommandOutput, joinPane } from '../terminal/terminalActions'
+import { attachTab, detachTab } from '../windows/windowTransfer'
+import { isDetachedWindow } from '../windows/windowRole'
 import { terminalRegistry } from '../terminal/terminalRegistry'
 import { usePaneStore } from '../terminal/paneStore'
 import { OpenTarget } from '../../bridge/messages'
@@ -197,6 +199,7 @@ const commandItems = (session: Session, shells: ShellProfile[]): PaletteItem[] =
     for (const target of session.workspaces.filter((candidate) => candidate.id !== workspace?.id)) {
       items.push(command(`${MOVE_TAB_PREFIX}${target.id}`, `Déplacer l’onglet vers${SEPARATOR}${distinctWorkspaceName(session.workspaces, target)}`, () => store.moveTab(tab.id, target.id)))
     }
+    items.push(isDetachedWindow() ? command('attach-tab', 'Rattacher l’onglet actif à la fenêtre principale', () => void attachTab(tab.id)) : command('detach-tab', 'Détacher l’onglet actif dans une nouvelle fenêtre', () => void detachTab(tab.id)))
     const mergeTargets = tabMergeTargets(session, tab.id)
     if (mergeTargets.length > 0) {
       items.push(command('merge-tab', 'Fusionner l’onglet actif dans un autre onglet…', () => runCommand(Command.MergeTab), shortcutText(Command.MergeTab)))

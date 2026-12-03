@@ -32,6 +32,8 @@ export const buildMenu = (): void => {
         { role: 'minimize', label: 'Réduire' },
         { role: 'zoom', label: 'Zoom' },
         { role: 'togglefullscreen', label: 'Plein écran' },
+        { type: 'separator' },
+        { role: 'front', label: 'Tout ramener au premier plan' },
         ...(app.isPackaged ? [] : [{ role: 'toggleDevTools', label: 'Outils de développement' } as MenuItemConstructorOptions]),
       ],
     },

@@ -8,6 +8,8 @@ import type { ActionMenuItem } from '../../../components/ActionMenu'
 import { FloatingMenu } from '../../../components/FloatingMenu'
 import { CommandShortcut, MenuShortcut } from '../../../components/MenuShortcut'
 import { Command } from '../../keyboard/commands'
+import { isDetachedWindow } from '../../windows/windowRole'
+import { attachWorkspace, detachWorkspace } from '../../windows/windowTransfer'
 import { tabTransferItems } from './tabMenuItems'
 import type { MenuPlace, PanelMenuRequest, WorkspacePanelActions } from './workspacePanel'
 
@@ -48,6 +50,9 @@ const itemsFor = ({ workspaceId, tabId }: PanelMenuRequest, place: MenuPlace, ma
         { id: 'workspace-color', label: 'Couleur…', run: () => openColorDialog({ workspaceId }) },
         ...moveItems(place, (offset) => actions.moveWorkspace(workspaceId, offset)),
         { id: 'collapse-others', label: 'Replier les autres', run: () => actions.collapseOthers(workspaceId) },
+        isDetachedWindow()
+          ? { id: 'attach-workspace', label: 'Rattacher à la fenêtre principale', run: () => void attachWorkspace(workspaceId) }
+          : { id: 'detach-workspace', label: 'Détacher dans une nouvelle fenêtre', run: () => void detachWorkspace(workspaceId) },
         { id: 'close-workspace', label: 'Fermer le workspace', run: () => actions.closeWorkspace(workspaceId) },
       ]
 

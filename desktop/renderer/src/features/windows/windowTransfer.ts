@@ -74,6 +74,21 @@ export const detachTab = (tabId: string): Promise<void> => {
   return transferTabs([tabId], TransferDestination.New)
 }
 
+export const detachWorkspace = (workspaceId: string): Promise<void> => {
+  const workspace = useSessionStore.getState().session?.workspaces.find((candidate) => candidate.id === workspaceId)
+  if (!workspace) {
+    return Promise.resolve()
+  }
+  if (!isDetachedWindow() && allTabIds().length <= workspace.tabs.length) {
+    useHostStore.getState().setStatus(LAST_TAB_STATUS)
+    return Promise.resolve()
+  }
+  return transferTabs(workspace.tabs.map((tab) => tab.id), TransferDestination.New)
+}
+
+export const attachWorkspace = (workspaceId: string): Promise<void> =>
+  transferTabs(useSessionStore.getState().session?.workspaces.find((candidate) => candidate.id === workspaceId)?.tabs.map((tab) => tab.id) ?? [], TransferDestination.Main)
+
 export const attachTab = (tabId: string): Promise<void> => transferTabs([tabId], TransferDestination.Main)
 
 export const attachAllTabs = (): Promise<void> => transferTabs(allTabIds(), TransferDestination.Main)

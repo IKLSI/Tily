@@ -116,6 +116,29 @@ const destroyDetachedWindows = (): void => {
   detachedWindows.clear()
 }
 
+const CLOSE_ATTACH_TIMEOUT_MS = 3_000
+let closeTimer: NodeJS.Timeout | null = null
+
+const sendCloseRequest = (): void => {
+  if (closeTimer) {
+    clearTimeout(closeTimer)
+    closeTimer = null
+  }
+  backend?.send({ type: 'host.closeRequested' })
+}
+
+const requestHostClose = (): void => {
+  if (closeTimer) {
+    return
+  }
+  if (detachedWindows.size === 0) {
+    sendCloseRequest()
+    return
+  }
+  detachedWindows.forEach((detached) => sendToWindow(detached, JSON.stringify({ type: 'window.closeRequested' })))
+  closeTimer = setTimeout(sendCloseRequest, CLOSE_ATTACH_TIMEOUT_MS)
+}
+
 const quit = (): void => {
   quitting = true
   cancelRestart()
@@ -287,6 +310,9 @@ const start = async (): Promise<void> => {
     })
     created.on('closed', () => {
       detachedWindows.delete(id)
+      if (!quitting && closeTimer && detachedWindows.size === 0) {
+        sendCloseRequest()
+      }
       pendingReceives.delete(id)
       router.panesOf(id).forEach((pane) => {
         router.forget(pane)
@@ -407,7 +433,7 @@ const start = async (): Promise<void> => {
 
     if (!quitting) {
       event.preventDefault()
-      backend?.send({ type: 'host.closeRequested' })
+      requestHostClose()
     }
   })
   target.once('ready-to-show', () => {
@@ -457,7 +483,7 @@ app.on('before-quit', (event) => {
 
   if (!quitting && window && !window.isDestroyed()) {
     event.preventDefault()
-    backend?.send({ type: 'host.closeRequested' })
+    requestHostClose()
   }
 })
 
