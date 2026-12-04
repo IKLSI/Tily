@@ -1,7 +1,15 @@
 import { produce } from 'immer'
+import { settleGroups } from '../../model/workspaceGroups'
 import { activeTab, activeWorkspace, tabNameFor, panesOf, type Session, type Tab, type Workspace } from '../../model/session'
 
-export const mutateSession = (session: Session | null, mutate: (draft: Session) => void): Session | null => (session ? produce(session, mutate) : session)
+export const mutateSession = (session: Session | null, mutate: (draft: Session) => void): Session | null =>
+  session
+    ? produce(session, (draft) => {
+        const previousActive = draft.active
+        mutate(draft)
+        settleGroups(draft, previousActive)
+      })
+    : session
 
 export const mutateWorkspace = (session: Session | null, mutate: (workspace: Workspace, draft: Session) => void): Session | null =>
   mutateSession(session, (draft) => {

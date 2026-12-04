@@ -9,6 +9,7 @@ const sessionOf = (): Session =>
   ({
     sidebar: 260,
     active: 'w1',
+    groups: [{ id: 'g1', name: 'Clients' }],
     workspaces: [
       {
         id: 'w1',
@@ -23,6 +24,7 @@ const sessionOf = (): Session =>
       {
         id: 'w2',
         name: 'Beta',
+        group: 'g1',
         active: 't3',
         tabs: [{ id: 't3', name: 'deploiement', active: 'p3', tree: leaf('p3', '/Users/a/Developer/beta') }],
       },
@@ -51,7 +53,7 @@ describe('workspaceFilter', () => {
 
     expect([...filter.shownWorkspaces]).toEqual(['w2'])
     expect([...filter.shownTabs]).toEqual(['t3'])
-    expect([...filter.context]).toEqual(['w2'])
+    expect([...filter.context]).toEqual(['g1', 'w2'])
   })
 
   it('cherche dans le texte de la note', () => {
@@ -80,5 +82,27 @@ describe('workspaceFilter', () => {
 
     expect(firstFilterTarget(session, filterWorkspaceTree(session, 'alpha', NO_CONTEXTS))).toEqual({ workspaceId: 'w1' })
     expect(firstFilterTarget(session, filterWorkspaceTree(session, 'tests', NO_CONTEXTS))).toEqual({ workspaceId: 'w1', tabId: 't2' })
+  })
+
+  it('un groupe trouvé montre ses workspaces et tous leurs onglets', () => {
+    const filter = filterWorkspaceTree(sessionOf(), 'clients', NO_CONTEXTS)
+
+    expect([...filter.shownGroups]).toEqual(['g1'])
+    expect([...filter.shownWorkspaces]).toEqual(['w2'])
+    expect([...filter.shownTabs]).toEqual(['t3'])
+    expect(filter.context.size).toBe(0)
+  })
+
+  it('un onglet trouvé garde son groupe en contexte', () => {
+    const filter = filterWorkspaceTree(sessionOf(), 'deploiement', NO_CONTEXTS)
+
+    expect(filter.context.has('g1')).toBe(true)
+    expect(filter.context.has('w2')).toBe(true)
+  })
+
+  it('le premier résultat d’un groupe est son premier workspace', () => {
+    const session = sessionOf()
+
+    expect(firstFilterTarget(session, filterWorkspaceTree(session, 'clients', NO_CONTEXTS))).toEqual({ workspaceId: 'w2' })
   })
 })

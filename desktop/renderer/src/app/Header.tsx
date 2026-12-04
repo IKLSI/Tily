@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, type ReactNode } from 'react'
 import { waitingPanes } from '../features/agents/agentSummary'
 import { useAgentStore } from '../features/agents/agentStore'
 import { Icon } from '../components/Icon'
@@ -17,11 +17,12 @@ interface HeaderProps {
   leaderActive: boolean
   onToggleSidebar: () => void
   onOpenSettings: () => void
+  strip?: ReactNode
 }
 
 const ACTION_BUTTON = 'flex h-[28px] cursor-pointer items-center rounded-tily-sm px-2 text-tily-muted [-webkit-app-region:no-drag] hover:bg-tily-green-hover hover:text-tily-ink'
 
-export const Header = memo(function Header({ sidebarCollapsed, leaderActive, onToggleSidebar, onOpenSettings }: HeaderProps) {
+export const Header = memo(function Header({ sidebarCollapsed, leaderActive, onToggleSidebar, onOpenSettings, strip }: HeaderProps) {
   const sidebarTip = useShortcutTip('Afficher les workspaces', Command.ToggleSidebar)
   const fullscreen = useFullscreen()
   const settingsTip = useShortcutTip('Paramètres', Command.Settings)
@@ -44,6 +45,7 @@ export const Header = memo(function Header({ sidebarCollapsed, leaderActive, onT
           <Icon name={IconName.Sidebar} size={14} />
         </button>
       )}
+      {sidebarCollapsed && strip}
       {leaderActive && <LeaderHints />}
       <div className="ml-auto flex shrink-0 items-center gap-2 [-webkit-app-region:no-drag]">
         <UpdateButton />

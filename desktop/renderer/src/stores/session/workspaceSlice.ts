@@ -1,4 +1,5 @@
 import { createWorkspace, findWorkspace, NOTE_MAX_CHARS } from '../../model/session'
+import { moveWorkspaceIn } from '../../features/workspaces/workspaceGroupMutations'
 import { mutateSession } from './helpers'
 import type { SessionSlice, WorkspaceSlice } from './types'
 
@@ -66,27 +67,5 @@ export const createWorkspaceSlice: SessionSlice<WorkspaceSlice> = (set) => ({
       }),
     })),
 
-  moveWorkspace: (workspaceId, offset) =>
-    set((state) => ({
-      session: mutateSession(state.session, (draft) => {
-        const index = draft.workspaces.findIndex((workspace) => workspace.id === workspaceId)
-        const destination = index + offset
-        if (index < 0 || destination < 0 || destination >= draft.workspaces.length) {
-          return
-        }
-        draft.workspaces.splice(destination, 0, ...draft.workspaces.splice(index, 1))
-      }),
-    })),
-
-  moveWorkspaceBefore: (workspaceId, beforeWorkspaceId) =>
-    set((state) => ({
-      session: mutateSession(state.session, (draft) => {
-        const index = draft.workspaces.findIndex((workspace) => workspace.id === workspaceId)
-        const before = beforeWorkspaceId ? draft.workspaces.findIndex((workspace) => workspace.id === beforeWorkspaceId) : draft.workspaces.length
-        if (index < 0 || before < 0 || before === index || before === index + 1) {
-          return
-        }
-        draft.workspaces.splice(before > index ? before - 1 : before, 0, ...draft.workspaces.splice(index, 1))
-      }),
-    })),
+  moveWorkspace: (workspaceId, offset) => set((state) => ({ session: mutateSession(state.session, (draft) => moveWorkspaceIn(draft, workspaceId, offset)) })),
 })

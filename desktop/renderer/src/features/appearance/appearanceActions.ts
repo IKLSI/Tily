@@ -112,6 +112,13 @@ export const openTabColor = (tabId: string): void => {
   }
 }
 
+export const openGroupColorDialog = (groupId: string): void => useAppearanceStore.getState().openGroupColorDialog(groupId)
+
+export const closeGroupColorDialog = (): void => {
+  useAppearanceStore.getState().closeGroupColorDialog()
+  focusActivePane()
+}
+
 export const closeColorDialog = (): void => {
   useAppearanceStore.getState().closeColorDialog()
   focusActivePane()

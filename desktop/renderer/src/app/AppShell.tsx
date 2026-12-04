@@ -29,7 +29,7 @@ import { TerminalSearchDialog } from '../features/terminal/components/TerminalSe
 import { commitPickerOpen } from '../features/git/commitPickerStore'
 import { tabMergePickerOpen } from '../features/terminal/tabMergePickerStore'
 import { changePaneShell, dismissPaneState, restartPane, restartPaneIn } from '../features/terminal/paneLifecycle'
-import { closeOtherTabsKeepingText, closePaneKeepingText, closeTabKeepingText, closeWorkspaceKeepingText, duplicateTabKeepingLayout, restoreClosedTab } from '../features/terminal/tabLifecycle'
+import { closeGroupKeepingText, closeOtherTabsKeepingText, closePaneKeepingText, closeTabKeepingText, closeWorkspaceKeepingText, duplicateTabKeepingLayout, restoreClosedTab } from '../features/terminal/tabLifecycle'
 import { focusPane, joinPane } from '../features/terminal/terminalActions'
 import { togglePaneZoom, useEndZoomWhenPaneChanges, zoomedPaneOf } from '../features/terminal/paneZoom'
 import { AttentionToasts } from '../features/agents/components/AttentionToasts'
@@ -37,6 +37,9 @@ import { CloseConfirmDialog } from '../features/terminal/components/CloseConfirm
 import { McpConsentDialog } from '../features/mcp/components/McpConsentDialog'
 import { PasteConfirmDialog } from '../features/terminal/components/PasteConfirmDialog'
 import { ColorDialog } from '../features/appearance/components/ColorDialog'
+import { HeaderWorkspaceStrip } from '../features/workspaces/components/HeaderWorkspaceStrip'
+import { GroupColorDialog } from '../features/appearance/components/GroupColorDialog'
+import { openGroupColorDialog } from '../features/appearance/appearanceActions'
 import { useAppearanceStore } from '../stores/appearanceStore'
 import { CommandPalette } from '../features/palette/components/CommandPalette'
 import { DeleteConfirmDialog } from '../components/DeleteConfirmDialog'
@@ -138,6 +141,33 @@ const handleNewWorkspace = (): void => {
   useUiStore.getState().startRenamingWorkspace(workspaceId, RenameOrigin.Panel)
 }
 
+const finishGroupRename = (): void => {
+  useUiStore.getState().stopRenamingGroup()
+  focusActivePane()
+}
+
+const handleCommitGroupRename = (name: string): void => {
+  const { renamingGroupId } = useUiStore.getState()
+  if (renamingGroupId) {
+    useSessionStore.getState().renameGroup(renamingGroupId, name)
+  }
+  finishGroupRename()
+}
+
+const handleNewWorkspaceInGroup = (groupId: string): void => {
+  const { session, newWorkspace, joinGroup } = useSessionStore.getState()
+  const workspaceId = newWorkspace(`Workspace ${(session?.workspaces.length ?? 0) + 1}`, useHostStore.getState().home, DEFAULT_SHELL)
+  joinGroup(workspaceId, groupId)
+  useUiStore.getState().startRenamingWorkspace(workspaceId, RenameOrigin.Panel)
+}
+
+const handleCreateGroupWith = (workspaceId: string): void => {
+  const groupId = useSessionStore.getState().createGroupWith(workspaceId)
+  if (groupId) {
+    useUiStore.getState().startRenamingGroup(groupId)
+  }
+}
+
 const handleOpenProjects = (): void => runCommand(Command.Projects)
 
 const handleOpenSettings = (): void => {
@@ -216,7 +246,20 @@ const panelActions: WorkspacePanelActions = {
   newBrowserIn: handleNewBrowserIn,
   collapseOthers: (workspaceId) => useSessionStore.getState().collapseOtherWorkspaces(workspaceId),
   moveWorkspace: (workspaceId, offset) => useSessionStore.getState().moveWorkspace(workspaceId, offset),
-  moveWorkspaceBefore: (workspaceId, beforeWorkspaceId) => useSessionStore.getState().moveWorkspaceBefore(workspaceId, beforeWorkspaceId),
+  moveWorkspaceTo: (workspaceId, beforeWorkspaceId, groupId) => useSessionStore.getState().moveWorkspaceTo(workspaceId, beforeWorkspaceId, groupId),
+  toggleGroup: (groupId) => useSessionStore.getState().toggleGroup(groupId),
+  startRenameGroup: (groupId) => useUiStore.getState().startRenamingGroup(groupId),
+  commitRenameGroup: handleCommitGroupRename,
+  cancelRenameGroup: finishGroupRename,
+  newWorkspaceInGroup: handleNewWorkspaceInGroup,
+  createGroupWith: handleCreateGroupWith,
+  joinGroup: (workspaceId, groupId) => useSessionStore.getState().joinGroup(workspaceId, groupId),
+  leaveGroup: (workspaceId) => useSessionStore.getState().leaveGroup(workspaceId),
+  dissolveGroup: (groupId) => useSessionStore.getState().dissolveGroup(groupId),
+  moveGroup: (groupId, offset) => useSessionStore.getState().moveGroup(groupId, offset),
+  moveGroupBefore: (groupId, beforeWorkspaceId) => useSessionStore.getState().moveGroupBefore(groupId, beforeWorkspaceId),
+  closeGroup: closeGroupKeepingText,
+  openGroupColor: openGroupColorDialog,
   shiftTab: (tabId, offset) => useSessionStore.getState().shiftTab(tabId, offset),
   duplicateTab: duplicateTabKeepingLayout,
   selectTab: handleSelectTab,
@@ -375,6 +418,7 @@ export function AppShell({ session }: AppShellProps) {
         leaderActive={leaderActive}
         onToggleSidebar={handleToggleSidebar}
         onOpenSettings={handleOpenSettings}
+        strip={<HeaderWorkspaceStrip session={session} onCommitRename={handleCommitRename} onCancelRename={finishRename} />}
       />
       <div className="flex min-h-0 flex-1">
         {!session.sidebarCollapsed && (
@@ -430,6 +474,7 @@ export function AppShell({ session }: AppShellProps) {
         {closeConfirmation && <CloseConfirmDialog confirmation={closeConfirmation} onConfirm={confirmClose} onCancel={handleCancelClose} />}
         <PasteConfirmDialog />
         <ColorDialog />
+        <GroupColorDialog />
         {unsavedPreview && <UnsavedPreviewDialog />}
         <McpConsentDialog />
       </ErrorBoundary>

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import type { GitContext } from '../../../bridge/messages'
 import type { Session } from '../../../model/session'
@@ -19,12 +19,15 @@ import { WorkspaceContextMenu } from './WorkspaceContextMenu'
 import { filterWorkspaceTree, isFilterActive } from '../workspaceFilter'
 import { openWorkspaceFilter } from '../workspaceFilterActions'
 import { WorkspaceFilterField } from './WorkspaceFilterField'
+import { WorkspaceGroupContextMenu } from './WorkspaceGroupContextMenu'
+import { WorkspaceGroupHeader } from './WorkspaceGroupHeader'
 import { WorkspaceItem } from './WorkspaceItem'
 import { useAltHeld } from './useAltHeld'
+import { workspaceBlocks } from '../../../model/workspaceGroups'
 import { workspaceTreeUnfolded } from '../../../model/workspaceTree'
 import { sortWorkspaceTree, toggleWorkspaceTreeFolding } from '../workspaceTreeActions'
 import { isWorkspaceDropTarget } from './workspaceDrag'
-import { handlePanelRowKeys, menuPlaceOf, PANEL_DROP_LINE, type PanelMenuRequest, type WorkspacePanelActions } from './workspacePanel'
+import { handlePanelRowKeys, menuPlaceOf, PANEL_DROP_LINE, type GroupMenuRequest, type PanelMenuRequest, type WorkspacePanelActions } from './workspacePanel'
 import { Command } from '../../keyboard/commands'
 import { useShortcutTip } from '../../keyboard/shortcutLabels'
 
@@ -53,12 +56,14 @@ export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, act
   const treeUnfolded = altHeld && workspaceTreeUnfolded(session)
   const foldingLabel = treeUnfolded ? 'Tout replier' : 'Tout déplier'
   const foldingTip = useShortcutTip(foldingLabel, Command.ToggleWorkspaceFolding)
-  const { draggingTabId, tabDropTarget, springWorkspaceIds, draggingWorkspaceId, workspaceDropTarget } = useUiStore(
+  const { draggingTabId, tabDropTarget, springWorkspaceIds, draggingWorkspaceId, draggingGroupId, renamingGroupId, workspaceDropTarget } = useUiStore(
     useShallow((state) => ({
       draggingTabId: state.draggingTabId,
       tabDropTarget: state.tabDropTarget,
       springWorkspaceIds: state.springWorkspaceIds,
       draggingWorkspaceId: state.draggingWorkspaceId,
+      draggingGroupId: state.draggingGroupId,
+      renamingGroupId: state.renamingGroupId,
       workspaceDropTarget: state.workspaceDropTarget,
     })),
   )
@@ -66,6 +71,9 @@ export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, act
   const contexts = useHostStore((state) => (isFilterActive(filterText) ? state.contexts : NO_CONTEXTS))
   const filter = useMemo(() => (isFilterActive(filterText) ? filterWorkspaceTree(session, filterText, contexts) : null), [session, filterText, contexts])
   const agents = useAgentStore((state) => state.agents)
+  const dragging = draggingWorkspaceId !== null || draggingGroupId !== null
+  const blocks = useMemo(() => workspaceBlocks(session), [session])
+  const [groupMenu, setGroupMenu] = useState<GroupMenuRequest | null>(null)
   const [menu, setMenu] = useState<PanelMenuRequest | null>(null)
   const namesKey = session.workspaces.map((workspace) => workspace.name).join(NAME_SEPARATOR)
   const workspaceNames = useMemo(() => namesKey.split(NAME_SEPARATOR), [namesKey])
@@ -88,6 +96,15 @@ export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, act
   ]
 
   const handleOpenMenu = useCallback((request: PanelMenuRequest) => setMenu(request), [])
+  const handleOpenGroupMenu = useCallback((request: GroupMenuRequest) => setGroupMenu(request), [])
+  const handleRunGroupMenu = useCallback(() => setGroupMenu(null), [])
+  const handleDismissGroupMenu = useCallback(() => {
+    const returnFocus = groupMenu?.returnFocus
+    setGroupMenu(null)
+    if (returnFocus?.isConnected) {
+      returnFocus.focus()
+    }
+  }, [groupMenu])
   const handleRunMenu = useCallback(() => setMenu(null), [])
   const handleDismissMenu = useCallback(() => {
     const returnFocus = menu?.returnFocus
@@ -131,33 +148,74 @@ export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, act
       {filterText !== null && <WorkspaceFilterField text={filterText} activeWorkspaceId={session.active} />}
       <nav className="min-h-0 flex-1 overflow-auto p-[8px]" data-workspace-list="" onKeyDown={handlePanelRowKeys}>
         {filter && filter.shownWorkspaces.size === 0 && <p className="px-[6px] py-[4px] text-tily-sm text-tily-muted">Aucun résultat.</p>}
-        {session.workspaces.filter((workspace) => !filter || filter.shownWorkspaces.has(workspace.id)).map((workspace) => (
-          <WorkspaceItem
-            key={workspace.id}
-            workspace={workspace}
-            workspaceNames={workspaceNames}
-            selected={workspace.id === session.active}
-            renaming={workspace.id === renamingWorkspaceId}
-            renamingTabId={workspace.tabs.some((tab) => tab.id === renamingTabId) ? renamingTabId : null}
-            springOpen={springWorkspaceIds.includes(workspace.id)}
-            agents={agents}
-            draggingTabId={workspace.tabs.some((tab) => tab.id === draggingTabId) ? draggingTabId : null}
-            dropTarget={tabDropTarget?.workspaceId === workspace.id ? tabDropTarget : null}
-            draggingSelf={workspace.id === draggingWorkspaceId}
-            dropBefore={draggingWorkspaceId !== null && isWorkspaceDropTarget(workspaceDropTarget, workspace.id)}
-            actions={actions}
-            onOpenMenu={handleOpenMenu}
-            shownTabIds={filter?.shownTabs ?? null}
-            filterContext={filter?.context.has(workspace.id) ?? false}
-          />
-        ))}
-        {draggingWorkspaceId !== null && isWorkspaceDropTarget(workspaceDropTarget) && (
+        {blocks.map((block) => {
+          const group = block.group
+          const shown = block.workspaces.filter((workspace) => !filter || filter.shownWorkspaces.has(workspace.id))
+          if (shown.length === 0 && !(group && filter?.shownGroups.has(group.id))) {
+            return null
+          }
+          const collapsed = group !== undefined && group.collapsed === true && !filter
+          const lastMember = block.workspaces[block.workspaces.length - 1]
+          const afterId = lastMember ? (session.workspaces[session.workspaces.indexOf(lastMember) + 1]?.id ?? '') : ''
+          const items = collapsed
+            ? []
+            : shown.map((workspace) => (
+                <WorkspaceItem
+                  key={workspace.id}
+                  workspace={workspace}
+                  workspaceNames={workspaceNames}
+                  selected={workspace.id === session.active}
+                  renaming={workspace.id === renamingWorkspaceId}
+                  renamingTabId={workspace.tabs.some((tab) => tab.id === renamingTabId) ? renamingTabId : null}
+                  springOpen={springWorkspaceIds.includes(workspace.id)}
+                  agents={agents}
+                  draggingTabId={workspace.tabs.some((tab) => tab.id === draggingTabId) ? draggingTabId : null}
+                  dropTarget={tabDropTarget?.workspaceId === workspace.id ? tabDropTarget : null}
+                  draggingSelf={workspace.id === draggingWorkspaceId || (group !== undefined && group.id === draggingGroupId)}
+                  dropBefore={dragging && isWorkspaceDropTarget(workspaceDropTarget, workspace.id, workspace.group)}
+                  groupEndBefore={group && workspace === lastMember ? afterId : undefined}
+                  actions={actions}
+                  onOpenMenu={handleOpenMenu}
+                  shownTabIds={filter?.shownTabs ?? null}
+                  filterContext={filter?.context.has(workspace.id) ?? false}
+                />
+              ))
+          if (!group) {
+            return items
+          }
+          return (
+            <div key={group.id} data-group-card="" className="relative mt-[12px] mb-[2px] rounded-[10px] bg-[color-mix(in_srgb,var(--group-rail,var(--color-tily-muted))_8%,transparent)] p-[3px] first:mt-[2px] [[data-group-card]+&]:mt-[12px]" style={group.color ? ({ '--group-rail': group.color } as CSSProperties) : undefined}>
+              <WorkspaceGroupHeader
+                group={group}
+                members={block.workspaces}
+                collapsed={collapsed}
+                renaming={group.id === renamingGroupId}
+                agents={agents}
+                dropBefore={dragging && isWorkspaceDropTarget(workspaceDropTarget, block.workspaces[0]?.id, undefined)}
+                draggingSelf={group.id === draggingGroupId}
+                firstMemberId={block.workspaces[0]?.id ?? ''}
+                afterWorkspaceId={afterId}
+                filterContext={filter?.context.has(group.id) ?? false}
+                actions={actions}
+                onOpenMenu={handleOpenGroupMenu}
+              />
+              <div className="mt-[4px] pl-[12px]">{items}</div>
+              {dragging && isWorkspaceDropTarget(workspaceDropTarget, afterId || undefined, group.id) && (
+                <div aria-hidden="true" className="relative mb-[8px] h-[4px]">
+                  <span className={PANEL_DROP_LINE} />
+                </div>
+              )}
+            </div>
+          )
+        })}
+        {dragging && isWorkspaceDropTarget(workspaceDropTarget) && (
           <div aria-hidden="true" className="relative h-[4px]">
             <span className={PANEL_DROP_LINE} />
           </div>
         )}
       </nav>
       <ActivityPanel session={session} />
+      {groupMenu && <WorkspaceGroupContextMenu request={groupMenu} actions={actions} onRun={handleRunGroupMenu} onDismiss={handleDismissGroupMenu} />}
       {menu && (
         <WorkspaceContextMenu
           request={menu}

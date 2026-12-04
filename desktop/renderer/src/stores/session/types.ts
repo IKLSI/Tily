@@ -32,7 +32,20 @@ export interface WorkspaceSlice {
   setWorkspaceNote: (workspaceId: string, note: string) => void
   setWorkspaceColor: (workspaceId: string, color: string | undefined) => void
   moveWorkspace: (workspaceId: string, offset: number) => void
-  moveWorkspaceBefore: (workspaceId: string, beforeWorkspaceId?: string) => void
+}
+
+export interface GroupSlice {
+  createGroupWith: (workspaceId: string) => string | undefined
+  renameGroup: (groupId: string, name: string) => void
+  setGroupColor: (groupId: string, color: string | undefined) => void
+  toggleGroup: (groupId: string) => void
+  setAllGroupsCollapsed: (collapsed: boolean) => void
+  joinGroup: (workspaceId: string, groupId: string) => void
+  leaveGroup: (workspaceId: string) => void
+  dissolveGroup: (groupId: string) => void
+  moveGroup: (groupId: string, offset: number) => void
+  moveGroupBefore: (groupId: string, beforeWorkspaceId?: string) => void
+  moveWorkspaceTo: (workspaceId: string, beforeWorkspaceId: string | undefined, groupId: string | undefined) => void
 }
 
 export interface TabSlice {
@@ -74,6 +87,6 @@ export interface FavoritesSlice {
   setFavorites: (commandIds: string[]) => void
 }
 
-export type SessionState = CoreSlice & SelectionSlice & LayoutSlice & WorkspaceSlice & TabSlice & PaneSlice & FavoritesSlice
+export type SessionState = CoreSlice & SelectionSlice & LayoutSlice & WorkspaceSlice & GroupSlice & TabSlice & PaneSlice & FavoritesSlice
 
 export type SessionSlice<Slice> = StateCreator<SessionState, [], [], Slice>

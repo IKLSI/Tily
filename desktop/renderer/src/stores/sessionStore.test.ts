@@ -5,6 +5,7 @@ import { useSessionStore } from './sessionStore'
 const sessionOf = (workspaces: Workspace[]): Session => ({
   version: 1,
   workspaces,
+  groups: [],
   active: workspaces[0]?.id ?? '',
   sidebar: SIDEBAR_DEFAULT,
   sidebarCollapsed: false,

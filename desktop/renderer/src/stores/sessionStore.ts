@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { createCoreSlice } from './session/coreSlice'
 import { createFavoritesSlice } from './session/favoritesSlice'
+import { createGroupSlice } from './session/groupSlice'
 import { createLayoutSlice } from './session/layoutSlice'
 import { createPaneSlice } from './session/paneSlice'
 import { createSelectionSlice } from './session/selectionSlice'
@@ -13,6 +14,7 @@ export const useSessionStore = create<SessionState>()((...args) => ({
   ...createSelectionSlice(...args),
   ...createLayoutSlice(...args),
   ...createWorkspaceSlice(...args),
+  ...createGroupSlice(...args),
   ...createTabSlice(...args),
   ...createPaneSlice(...args),
   ...createFavoritesSlice(...args),

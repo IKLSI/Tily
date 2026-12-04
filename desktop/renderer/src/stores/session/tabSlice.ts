@@ -1,6 +1,7 @@
 import { current } from 'immer'
 import { activePane, activeTab, CLOSED_TABS_MAX, cloneTabWithNewIds, createTab, disownTab, findWorkspace, mergedNote, tabAt, paneName, tabOfPane, type ClosedTab } from '../../model/session'
 import { moveTabInto } from '../paneMoves'
+import { findGroup } from '../../model/workspaceGroups'
 import { mutateSession, mutateWorkspace } from './helpers'
 import type { SessionSlice, TabSlice } from './types'
 
@@ -152,6 +153,9 @@ export const createTabSlice: SessionSlice<TabSlice> = (set, get) => ({
         if (workspace.tabs.length === 0 && workspace.note) {
           closed.workspaceNote = workspace.note
         }
+        if (workspace.tabs.length === 0 && workspace.group) {
+          closed.workspaceGroup = workspace.group
+        }
         draft.closed = [...draft.closed, closed].slice(-CLOSED_TABS_MAX)
         if (workspace.tabs.length === 0) {
           draft.workspaces = draft.workspaces.filter((candidate) => candidate.id !== workspace.id)
@@ -180,6 +184,9 @@ export const createTabSlice: SessionSlice<TabSlice> = (set, get) => ({
         let workspace = findWorkspace(draft, entry.workspaceId)
         if (!workspace) {
           workspace = { id: entry.workspaceId, name: entry.workspaceName, tabs: [], active: tab.id, expanded: true }
+          if (entry.workspaceGroup && findGroup(draft, entry.workspaceGroup)) {
+            workspace.group = entry.workspaceGroup
+          }
           draft.workspaces.push(workspace)
         }
         if (entry.workspaceNote && !workspace.note) {

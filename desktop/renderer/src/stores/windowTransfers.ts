@@ -7,6 +7,7 @@ const SESSION_VERSION = 2
 export const emptySession = (): Session => ({
   version: SESSION_VERSION,
   workspaces: [],
+  groups: [],
   active: '',
   sidebar: SIDEBAR_DEFAULT,
   sidebarCollapsed: true,

@@ -11,11 +11,14 @@ interface AppearanceStoreState {
   accentPresets: AccentPreset[]
   projects: Record<string, FolderProject>
   colorTarget: ColorTarget | null
+  groupColorId: string | null
   setAccentPresets: (accentPresets: AccentPreset[]) => void
   setState: (state: AppearanceState) => void
   setProjects: (projects: FolderProject[]) => void
   openColorDialog: (target: ColorTarget) => void
   closeColorDialog: () => void
+  openGroupColorDialog: (groupId: string) => void
+  closeGroupColorDialog: () => void
 }
 
 export const projectKey = (path: string): string => path.toLowerCase()
@@ -25,9 +28,12 @@ export const useAppearanceStore = create<AppearanceStoreState>()((set) => ({
   accentPresets: [],
   projects: {},
   colorTarget: null,
+  groupColorId: null,
   setAccentPresets: (accentPresets) => set({ accentPresets }),
   setState: (state) => set({ state }),
   setProjects: (projects) => set({ projects: Object.fromEntries(projects.map((project) => [projectKey(project.path), project])) }),
   openColorDialog: (colorTarget) => set({ colorTarget }),
   closeColorDialog: () => set({ colorTarget: null }),
+  openGroupColorDialog: (groupColorId) => set({ groupColorId }),
+  closeGroupColorDialog: () => set({ groupColorId: null }),
 }))

@@ -1,10 +1,11 @@
 import type { Session } from '../../model/session'
+import { setAllGroupsCollapsedIn } from './workspaceGroupMutations'
 import { sortedTabs, sortedWorkspaces } from '../../model/workspaceTree'
 
 const sameOrder = <T>(left: T[], right: T[]): boolean => left.every((item, index) => item === right[index])
 
 export const sortWorkspaceTreeIn = (draft: Session): void => {
-  const workspaces = sortedWorkspaces(draft.workspaces)
+  const workspaces = sortedWorkspaces(draft.workspaces, draft.groups)
   if (!sameOrder(workspaces, draft.workspaces)) {
     draft.workspaces = workspaces
   }
@@ -22,4 +23,5 @@ export const setWorkspaceTreeFoldedIn = (draft: Session, folded: boolean): void 
       workspace.expanded = !folded
     }
   }
+  setAllGroupsCollapsedIn(draft, folded)
 }

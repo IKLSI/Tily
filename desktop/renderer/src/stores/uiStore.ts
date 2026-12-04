@@ -5,6 +5,7 @@ import type { PaneEdge } from '../model/session'
 export enum RenameOrigin {
   Panel = 'panel',
   TabBar = 'tabBar',
+  Strip = 'strip',
 }
 
 export interface TabDropTarget {
@@ -19,6 +20,7 @@ export interface PaneDropTarget {
 
 export interface WorkspaceDropTarget {
   beforeWorkspaceId?: string
+  groupId?: string
 }
 
 export interface PaneActivityView {
@@ -44,6 +46,8 @@ interface UiState {
   paneDropTarget: PaneDropTarget | null
   springWorkspaceIds: string[]
   draggingWorkspaceId: string | null
+  draggingGroupId: string | null
+  renamingGroupId: string | null
   workspaceDropTarget: WorkspaceDropTarget | null
   workspaceFilter: string | null
   setWorkspaceFilter: (text: string | null) => void
@@ -76,6 +80,9 @@ interface UiState {
   openSpringWorkspace: (workspaceId: string) => void
   stopDraggingTab: () => void
   startDraggingWorkspace: (workspaceId: string) => void
+  startDraggingGroup: (groupId: string) => void
+  startRenamingGroup: (groupId: string) => void
+  stopRenamingGroup: () => void
   setWorkspaceDropTarget: (target: WorkspaceDropTarget | null) => void
   stopDraggingWorkspace: () => void
   zoomedPaneId: string | null
@@ -94,6 +101,8 @@ export const useUiStore = create<UiState>()((set) => ({
   paneDropTarget: null,
   springWorkspaceIds: [],
   draggingWorkspaceId: null,
+  draggingGroupId: null,
+  renamingGroupId: null,
   workspaceDropTarget: null,
   workspaceFilter: null,
   setWorkspaceFilter: (workspaceFilter) => set({ workspaceFilter }),
@@ -127,8 +136,11 @@ export const useUiStore = create<UiState>()((set) => ({
     set((state) => (state.springWorkspaceIds.includes(workspaceId) ? state : { springWorkspaceIds: [...state.springWorkspaceIds, workspaceId] })),
   stopDraggingTab: () => set({ draggingTabId: null, tabDropTarget: null, paneDropTarget: null, springWorkspaceIds: [] }),
   startDraggingWorkspace: (draggingWorkspaceId) => set({ draggingWorkspaceId, workspaceDropTarget: null }),
+  startDraggingGroup: (draggingGroupId) => set({ draggingGroupId, workspaceDropTarget: null }),
+  startRenamingGroup: (renamingGroupId) => set({ renamingGroupId }),
+  stopRenamingGroup: () => set({ renamingGroupId: null }),
   setWorkspaceDropTarget: (workspaceDropTarget) => set({ workspaceDropTarget }),
-  stopDraggingWorkspace: () => set({ draggingWorkspaceId: null, workspaceDropTarget: null }),
+  stopDraggingWorkspace: () => set({ draggingWorkspaceId: null, draggingGroupId: null, workspaceDropTarget: null }),
   zoomedPaneId: null,
   togglePaneZoom: (paneId) => set((state) => ({ zoomedPaneId: state.zoomedPaneId === paneId ? null : paneId })),
   clearPaneZoom: () => set({ zoomedPaneId: null }),

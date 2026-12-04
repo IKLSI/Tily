@@ -1,4 +1,5 @@
 import { activeTab, activeWorkspace, findWorkspace, panesOf, tabAt, type Tab } from '../../model/session'
+import { findGroup, groupMembers } from '../../model/workspaceGroups'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
@@ -158,6 +159,31 @@ export const closeWorkspaceKeepingText = (workspaceId: string): void => {
   const workspace = session ? findWorkspace(session, workspaceId) : undefined
   if (workspace) {
     requestClose(`Fermer le workspace « ${workspace.name} » ?`, workspace.tabs.flatMap(paneIdsOf), () => closeWorkspaceNow(workspaceId))
+  }
+}
+
+const closeGroupNow = (groupId: string): void => {
+  const { session, closeTab } = useSessionStore.getState()
+  const members = session ? groupMembers(session, groupId) : []
+  const group = session ? findGroup(session, groupId) : undefined
+  if (!group || members.length === 0) {
+    return
+  }
+  const tabs = members.flatMap((workspace) => workspace.tabs)
+  const text = terminalRegistry.snapshot(tabs.flatMap(paneIdsOf))
+  for (const tab of tabs) {
+    closeTab(tab.id)
+  }
+  keepClosedTabText(text)
+  useHostStore.getState().setStatus(`Groupe « ${group.name} » fermé : ${members.length} workspace${members.length > 1 ? 's' : ''}. ${restoreHint()} rouvre leurs derniers onglets un par un.`)
+}
+
+export const closeGroupKeepingText = (groupId: string): void => {
+  const { session } = useSessionStore.getState()
+  const group = session ? findGroup(session, groupId) : undefined
+  const members = session ? groupMembers(session, groupId) : []
+  if (group && members.length > 0) {
+    requestClose(`Fermer le groupe « ${group.name} » et ses ${members.length} workspaces ?`, members.flatMap((workspace) => workspace.tabs.flatMap(paneIdsOf)), () => closeGroupNow(groupId))
   }
 }
 

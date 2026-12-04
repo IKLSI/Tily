@@ -4,6 +4,8 @@ import type { GitContext, ShellProfile } from '../../bridge/messages'
 import { BrowserPlacement, openBrowser, openDevServer } from '../browser/browserActions'
 import { Command, revealWorkspacePanel, runCommand } from '../keyboard/shortcuts'
 import { openWorkspaceFilter } from '../workspaces/workspaceFilterActions'
+import { findGroup, groupMembers } from '../../model/workspaceGroups'
+import { openGroupColorDialog } from '../appearance/appearanceActions'
 import { workspaceTreeUnfolded } from '../../model/workspaceTree'
 import { shortcutText } from '../keyboard/shortcutLabels'
 import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from '../../model/appearance'
@@ -18,7 +20,7 @@ import { useExplorerStore } from '../explorer/explorerStore'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { RenameOrigin, useUiStore } from '../../stores/uiStore'
-import { closeOtherTabsKeepingText, closeTabKeepingText, closeTabsToRightKeepingText, closeWorkspaceKeepingText, duplicateTabKeepingLayout, movePaneToTab, restoreClosedTab, restoreClosedTabAt } from '../terminal/tabLifecycle'
+import { closeGroupKeepingText, closeOtherTabsKeepingText, closeTabKeepingText, closeTabsToRightKeepingText, closeWorkspaceKeepingText, duplicateTabKeepingLayout, movePaneToTab, restoreClosedTab, restoreClosedTabAt } from '../terminal/tabLifecycle'
 import { MergePlacement, mergeTabIntoTab, tabMergeTargets } from '../terminal/tabMerge'
 import { clearPaneScrollback, copyLastCommandOutput, joinPane } from '../terminal/terminalActions'
 import { attachTab, detachTab } from '../windows/windowTransfer'
@@ -117,12 +119,30 @@ const commandItems = (session: Session, shells: ShellProfile[]): PaletteItem[] =
     command('focus-sidebar', 'Aller au panneau des workspaces', revealWorkspacePanel),
     command('sort-workspaces', 'Trier workspaces et onglets par ordre alphabétique', () => runCommand(Command.SortWorkspaces), shortcutText(Command.SortWorkspaces)),
     command('toggle-workspace-folding', `${workspaceTreeUnfolded(session) ? 'Tout replier' : 'Tout déplier'} dans le panneau des workspaces`, () => runCommand(Command.ToggleWorkspaceFolding), shortcutText(Command.ToggleWorkspaceFolding)),
+    ...(session.groups.length > 0 ? [command('toggle-groups-folding', session.groups.some((group) => !group.collapsed) ? 'Replier tous les groupes' : 'Déplier tous les groupes', () => store.setAllGroupsCollapsed(session.groups.some((group) => !group.collapsed)))] : []),
     command('filter-workspaces', 'Filtrer workspaces et onglets dans le panneau', openWorkspaceFilter),
   ]
+  const workspaceGroup = workspace ? findGroup(session, workspace.group) : undefined
   if (workspace) {
     items.push(
       command('rename-workspace', 'Renommer le workspace', () => ui.startRenamingWorkspace(workspace.id, RenameOrigin.Panel)),
       command('workspace-color', `Couleur du workspace ou du projet…${SEPARATOR}${workspace.name}`, () => runCommand(Command.WorkspaceColor), shortcutText(Command.WorkspaceColor)),
+      command('create-group-with-workspace', 'Nouveau groupe avec le workspace', () => {
+        const groupId = store.createGroupWith(workspace.id)
+        if (groupId) {
+          ui.startRenamingGroup(groupId)
+        }
+      }),
+      ...session.groups.filter((group) => group.id !== workspace.group).map((group) => command(`join-group-${group.id}`, `Déplacer le workspace dans le groupe${SEPARATOR}${group.name}`, () => store.joinGroup(workspace.id, group.id))),
+      ...(workspaceGroup
+        ? [
+            command('leave-group', `Retirer du groupe${SEPARATOR}${workspaceGroup.name}`, () => store.leaveGroup(workspace.id)),
+            command('rename-group', `Renommer le groupe${SEPARATOR}${workspaceGroup.name}`, () => ui.startRenamingGroup(workspaceGroup.id)),
+            command('group-color', `Couleur du groupe…${SEPARATOR}${workspaceGroup.name}`, () => openGroupColorDialog(workspaceGroup.id)),
+            command('dissolve-group', `Dissoudre le groupe${SEPARATOR}${workspaceGroup.name}`, () => store.dissolveGroup(workspaceGroup.id)),
+            command('close-group', `Fermer les workspaces du groupe${SEPARATOR}${workspaceGroup.name}`, () => closeGroupKeepingText(workspaceGroup.id)),
+          ]
+        : []),
       command('move-workspace-up', 'Monter le workspace', () => store.moveWorkspace(workspace.id, -1)),
       command('move-workspace-down', 'Descendre le workspace', () => store.moveWorkspace(workspace.id, 1)),
       command('close-workspace', `Fermer le workspace${SEPARATOR}${workspace.name}`, () => closeWorkspaceKeepingText(workspace.id)),
@@ -243,8 +263,19 @@ const paneHint = (pane: Pane, contexts: Record<string, GitContext>): string => {
 const navigationItems = (session: Session): PaletteItem[] => {
   const { selectWorkspace, selectTab, selectPane } = useSessionStore.getState()
   const { contexts } = useHostStore.getState()
-  return session.workspaces.flatMap((workspace) => [
-    { id: `ws-${workspace.id}`, kind: PaletteKind.Workspace, label: `Workspace${SEPARATOR}${distinctWorkspaceName(session.workspaces, workspace)}`, run: () => selectWorkspace(workspace.id) },
+  const groupItems = session.groups.map((group) => ({
+    id: `group-${group.id}`,
+    kind: PaletteKind.Workspace,
+    label: `Groupe${SEPARATOR}${group.name}`,
+    run: () => {
+      const first = groupMembers(session, group.id)[0]
+      if (first) {
+        selectWorkspace(first.id)
+      }
+    },
+  }))
+  return [...groupItems, ...session.workspaces.flatMap((workspace) => [
+    { id: `ws-${workspace.id}`, kind: PaletteKind.Workspace, label: `Workspace${SEPARATOR}${distinctWorkspaceName(session.workspaces, workspace)}`, hint: findGroup(session, workspace.group)?.name, run: () => selectWorkspace(workspace.id) },
     ...workspace.tabs.flatMap((tab) => [
       {
         id: `tab-${tab.id}`,
@@ -263,7 +294,8 @@ const navigationItems = (session: Session): PaletteItem[] => {
         run: () => selectPane(pane.id),
       })),
     ]),
-  ])
+  ]),
+  ]
 }
 
 const isOrphanFavorite = (session: Session, commandId: string): boolean => {

@@ -18,7 +18,20 @@ export interface WorkspacePanelActions {
   newBrowserIn: (workspaceId: string) => void
   collapseOthers: (workspaceId: string) => void
   moveWorkspace: (workspaceId: string, offset: number) => void
-  moveWorkspaceBefore: (workspaceId: string, beforeWorkspaceId?: string) => void
+  moveWorkspaceTo: (workspaceId: string, beforeWorkspaceId: string | undefined, groupId: string | undefined) => void
+  toggleGroup: (groupId: string) => void
+  startRenameGroup: (groupId: string) => void
+  commitRenameGroup: (name: string) => void
+  cancelRenameGroup: () => void
+  newWorkspaceInGroup: (groupId: string) => void
+  createGroupWith: (workspaceId: string) => void
+  joinGroup: (workspaceId: string, groupId: string) => void
+  leaveGroup: (workspaceId: string) => void
+  dissolveGroup: (groupId: string) => void
+  moveGroup: (groupId: string, offset: number) => void
+  moveGroupBefore: (groupId: string, beforeWorkspaceId?: string) => void
+  closeGroup: (groupId: string) => void
+  openGroupColor: (groupId: string) => void
   shiftTab: (tabId: string, offset: number) => void
   duplicateTab: (tabId: string) => void
   selectTab: (workspaceId: string, tabId: string) => void
@@ -52,6 +65,13 @@ export const PANEL_NOTE_BUTTON =
 
 export const PANEL_DROP_LINE =
   'pointer-events-none absolute -top-px right-0 left-0 h-[2px] rounded-full bg-tily-focus before:absolute before:-top-[2px] before:-left-[3px] before:size-[6px] before:rounded-full before:bg-tily-focus'
+
+export interface GroupMenuRequest {
+  groupId: string
+  x: number
+  y: number
+  returnFocus: HTMLElement | null
+}
 
 export interface MenuPlace {
   position: number

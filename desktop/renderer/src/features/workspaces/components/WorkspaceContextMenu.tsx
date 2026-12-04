@@ -1,5 +1,6 @@
-import { DEFAULT_SHELL, isManuallyNamed, type Session } from '../../../model/session'
+import { DEFAULT_SHELL, findWorkspace, isManuallyNamed, type Session } from '../../../model/session'
 import { useSessionStore } from '../../../stores/sessionStore'
+import { findGroup } from '../../../model/workspaceGroups'
 import type { WorktreeTarget } from '../../worktrees/worktreePaths'
 import { openColorDialog } from '../../appearance/appearanceActions'
 import { requestWorktreeRemoval } from '../../worktrees/worktreeActions'
@@ -27,6 +28,16 @@ const moveItems = ({ position, count }: MenuPlace, move: (offset: number) => voi
   { id: 'move-down', label: 'Descendre', detail: <CommandShortcut command={Command.MoveWorkspaceDown} />, disabled: position < 0 || position >= count - 1, run: () => move(1) },
 ]
 
+const groupItems = (workspaceId: string, session: Session | null, actions: WorkspacePanelActions): ActionMenuItem[] => {
+  const current = session ? findWorkspace(session, workspaceId)?.group : undefined
+  const currentGroup = session ? findGroup(session, current) : undefined
+  return [
+    { id: 'new-group', label: 'Nouveau groupe avec ce workspace', run: () => actions.createGroupWith(workspaceId) },
+    ...(session?.groups ?? []).filter((group) => group.id !== current).map((group) => ({ id: `join-group-${group.id}`, label: `Déplacer dans le groupe « ${group.name} »`, run: () => actions.joinGroup(workspaceId, group.id) })),
+    ...(currentGroup ? [{ id: 'leave-group', label: `Retirer du groupe « ${currentGroup.name} »`, run: () => actions.leaveGroup(workspaceId) }] : []),
+  ]
+}
+
 const worktreeItems = (worktrees: WorktreeTarget[]): ActionMenuItem[] =>
   worktrees.map(({ path, name, branch }) => ({ id: `remove-worktree-${path}`, label: `Supprimer le worktree « ${name} »…`, run: () => requestWorktreeRemoval(path, branch) }))
 
@@ -48,6 +59,7 @@ const itemsFor = ({ workspaceId, tabId }: PanelMenuRequest, place: MenuPlace, ma
         { id: 'new-tab', label: 'Nouvel onglet zsh', run: () => actions.newTabIn(workspaceId, DEFAULT_SHELL) },
         { id: 'open-notes', label: 'Notes du workspace', run: () => actions.openNotes(workspaceId) },
         { id: 'workspace-color', label: 'Couleur…', run: () => openColorDialog({ workspaceId }) },
+        ...groupItems(workspaceId, session, actions),
         ...moveItems(place, (offset) => actions.moveWorkspace(workspaceId, offset)),
         { id: 'collapse-others', label: 'Replier les autres', run: () => actions.collapseOthers(workspaceId) },
         isDetachedWindow()

@@ -28,6 +28,7 @@ interface WorkspaceItemProps {
   dropTarget: TabDropTarget | null
   draggingSelf: boolean
   dropBefore: boolean
+  groupEndBefore?: string
   actions: WorkspacePanelActions
   onOpenMenu: (request: PanelMenuRequest) => void
   shownTabIds: Set<string> | null
@@ -53,7 +54,7 @@ const nameColorOf = (selected: boolean, here: boolean, filterContext: boolean): 
   return selected ? 'text-tily-ink' : 'text-tily-muted'
 }
 
-export const WorkspaceItem = memo(function WorkspaceItem({ workspace, workspaceNames, selected, renaming, renamingTabId, springOpen, agents, draggingTabId, dropTarget, draggingSelf, dropBefore, actions, onOpenMenu, shownTabIds, filterContext }: WorkspaceItemProps) {
+export const WorkspaceItem = memo(function WorkspaceItem({ workspace, workspaceNames, selected, renaming, renamingTabId, springOpen, agents, draggingTabId, dropTarget, draggingSelf, dropBefore, actions, onOpenMenu, shownTabIds, filterContext, groupEndBefore }: WorkspaceItemProps) {
   const { id, name, tabs } = workspace
   const highlight = useWorkspaceHighlight(workspace)
   const expanded = shownTabIds !== null || springOpen || (workspace.expanded ?? selected)
@@ -108,12 +109,12 @@ export const WorkspaceItem = memo(function WorkspaceItem({ workspace, workspaceN
   const stopPropagation = (event: MouseEvent) => event.stopPropagation()
   const handleHeaderPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!panelFiltered()) {
-      beginWorkspaceDrag(event, id, actions.moveWorkspaceBefore)
+      beginWorkspaceDrag(event, id, actions.moveWorkspaceTo)
     }
   }
 
   return (
-    <div className={`relative mb-[8px] ${draggingSelf ? 'opacity-50' : ''}`} data-workspace-slot={id}>
+    <div className={`relative mb-[8px] ${draggingSelf ? 'opacity-50' : ''}`} data-workspace-slot={id} data-workspace-group={workspace.group ?? ''} data-group-end-before={groupEndBefore}>
       {dropBefore && <span aria-hidden="true" className={PANEL_DROP_LINE} />}
       <div
         className={`group flex h-[28px] cursor-pointer items-center gap-[4px] rounded-tily px-[2px] transition-colors duration-150 select-none ${rowStateOf(!expanded && isDropTarget(dropTarget, id), here)}`}

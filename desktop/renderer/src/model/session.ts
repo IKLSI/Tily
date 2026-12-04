@@ -70,6 +70,14 @@ export interface Workspace {
   expanded?: boolean
   note?: string
   color?: string
+  group?: string
+}
+
+export interface WorkspaceGroup {
+  id: string
+  name: string
+  color?: string
+  collapsed?: boolean
 }
 
 export interface ClosedTab {
@@ -78,6 +86,7 @@ export interface ClosedTab {
   index: number
   tab: Tab
   workspaceNote?: string
+  workspaceGroup?: string
 }
 
 export interface GitGraphLayout {
@@ -94,6 +103,7 @@ export interface GitGraphLayout {
 export interface Session {
   version: number
   workspaces: Workspace[]
+  groups: WorkspaceGroup[]
   active: string
   sidebar: number
   sidebarCollapsed: boolean
@@ -162,7 +172,7 @@ export const mergedNote = (note: string | undefined, movedFrom: string, moved: s
 
 export const isLeaf = (node: SplitNode): node is SplitLeaf => 'pane' in node
 
-const newId = (): string => crypto.randomUUID().replace(/-/g, '')
+export const newId = (): string => crypto.randomUUID().replace(/-/g, '')
 
 export const folderName = (path: string): string => {
   const trimmed = path.replace(/\/+$/, '')
