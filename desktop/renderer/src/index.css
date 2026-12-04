@@ -217,6 +217,10 @@ select {
   outline: none;
 }
 
+[role='menu'] [role='menuitem']:focus-visible {
+  outline: none;
+}
+
 [data-workspace-filter]:focus-visible {
   outline: none;
 }
@@ -419,6 +423,20 @@ select {
     opacity: 0;
   }
   to {
+    opacity: 1;
+  }
+}
+
+@keyframes path-copied {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
     opacity: 1;
   }
 }

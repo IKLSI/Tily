@@ -8,6 +8,8 @@ import { copyPaneBranch, copyPanePath, gitSummary, openPaneFolder, queryContext 
 import { clearPaneScrollback, copyLastCommandOutput, copyPaneSelection, focusPane, hasPaneSelection, pasteIntoPane, selectAllInPane, setPaneTerminalTabbable } from '../terminalActions'
 import { movePaneToNewTab } from '../tabLifecycle'
 import { openDevServer } from '../../browser/browserActions'
+import { Icon } from '../../../components/Icon'
+import { IconName } from '../../../components/iconName'
 import { ActionMenu } from '../../../components/ActionMenu'
 import { REVEALED_ON_HOVER } from '../../../components/paneHeaderStyles'
 import { TerminalPane } from './TerminalPane'
@@ -44,27 +46,7 @@ interface PaneViewProps {
 const HEADER_BUTTON = 'flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-tily-sm hover:bg-tily-green-hover hover:text-tily-ink'
 const BUTTON_SELECTOR = 'button'
 const SINGLE_CLICK = 1
-const SECONDARY_BUTTON = `${HEADER_BUTTON} @max-[280px]:hidden`
-
-const CopyIcon = () => (
-  <svg {...PANE_ICON_PROPS} aria-hidden="true">
-    <rect x="4" y="4" width="6.5" height="6.5" rx="1" />
-    <path d="M8 4V2.5A1 1 0 0 0 7 1.5H2.5a1 1 0 0 0-1 1V7a1 1 0 0 0 1 1H4" />
-  </svg>
-)
-
-const EditorIcon = () => (
-  <svg {...PANE_ICON_PROPS} aria-hidden="true">
-    <path d="M4 3 1.5 6 4 9" />
-    <path d="M8 3l2.5 3L8 9" />
-  </svg>
-)
-
-const FolderIcon = () => (
-  <svg {...PANE_ICON_PROPS} aria-hidden="true">
-    <path d="M1.5 2.75h3l1 1h5v5.5h-9z" />
-  </svg>
-)
+const PATH_COPIED_DURATION_MS = 1400
 
 const DETACHED_LABEL = 'HEAD détachée'
 const HOME_PREFIX = /^\/Users\/[^/]+/
@@ -121,8 +103,19 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
   const devServers = usePaneStore((state) => state.devServers[pane.id]) ?? NO_DEV_SERVERS
   const searching = useUiStore((state) => state.paneSearchId === pane.id)
   const [devServerMenuOpen, setDevServerMenuOpen] = useState(false)
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false)
+  const moreButtonRef = useRef<HTMLButtonElement>(null)
+  const [pathCopied, setPathCopied] = useState(false)
   const devServerButtonRef = useRef<HTMLButtonElement>(null)
   const [menu, setMenu] = useState<TerminalMenuRequest | null>(null)
+
+  useEffect(() => {
+    if (!pathCopied) {
+      return
+    }
+    const timer = setTimeout(() => setPathCopied(false), PATH_COPIED_DURATION_MS)
+    return () => clearTimeout(timer)
+  }, [pathCopied])
 
   useEffect(() => {
     queryContext(pane.id)
@@ -182,9 +175,35 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
     },
   }))
   const devServerTip = devServers.length > 1 ? `${devServers.length} serveurs de dev détectés : choisir lequel ouvrir dans un navigateur à côté` : `Serveur de dev détecté : ouvrir ${singleDevServer ?? ''} dans un navigateur à côté`
-  const handleCopyPath = () => copyPanePath(pane.id)
+  const handleCopyPath = () => {
+    copyPanePath(pane.id)
+    setPathCopied(true)
+  }
+  const handleToggleMoreMenu = () => setMoreMenuOpen((open) => !open)
+  const handleCloseMoreMenu = useCallback(() => {
+    setMoreMenuOpen(false)
+    moreButtonRef.current?.focus()
+  }, [])
   const handleOpenEditor = () => openPaneFolder(pane.id, OpenTarget.Editor)
   const handleOpenExplorer = () => openPaneFolder(pane.id, OpenTarget.Explorer)
+  const moreItems = [
+    {
+      id: 'editor',
+      label: 'Ouvrir dans l’éditeur',
+      run: () => {
+        setMoreMenuOpen(false)
+        handleOpenEditor()
+      },
+    },
+    {
+      id: 'explorer',
+      label: 'Ouvrir dans l’explorateur',
+      run: () => {
+        setMoreMenuOpen(false)
+        handleOpenExplorer()
+      },
+    },
+  ]
   const handleSplitSideBySide = () => onSplit(pane.id, SplitAxis.Horizontal)
   const handleSplitTopBottom = () => onSplit(pane.id, SplitAxis.Vertical)
   const handleClose = () => onClose(pane.id)
@@ -233,8 +252,12 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
               <AgentOwnerMark owner={pane.owner} />
             </span>
           )}
-          <span className="min-w-0 flex-1 truncate whitespace-nowrap text-tily-ink-soft" data-tip={pane.path}>
-            {shortPath(pane.path)}
+          <span
+            className={`min-w-0 cursor-pointer truncate whitespace-nowrap transition-colors duration-200 ${pathCopied ? 'animate-[path-copied_1.4s_ease-out] text-tily-green-deep' : 'text-tily-ink-soft hover:text-tily-ink'}`}
+            data-tip={`Copier le chemin ${pane.path}`}
+            onClick={handleCopyPath}
+          >
+            {pathCopied ? 'Chemin copié ✓' : shortPath(pane.path)}
           </span>
         </span>
         {branchLabel && (
@@ -269,22 +292,18 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
             {devServerMenuOpen && devServers.length > 1 && <ActionMenu label="Serveurs de dev détectés" items={devServerItems} align="right" onClose={handleCloseDevServerMenu} />}
           </div>
         )}
-        <button type="button" className={`${SECONDARY_BUTTON} ${revealed}`} data-tip={`Copier le chemin ${pane.path}`} aria-label="Copier le chemin" onClick={handleCopyPath}>
-          <CopyIcon />
-        </button>
-        <button type="button" className={`${SECONDARY_BUTTON} ${revealed}`} data-tip="Ouvrir dans l’éditeur" aria-label="Ouvrir dans l’éditeur" onClick={handleOpenEditor}>
-          <EditorIcon />
-        </button>
-        <button type="button" className={`${SECONDARY_BUTTON} ${revealed}`} data-tip="Ouvrir dans l’explorateur" aria-label="Ouvrir dans l’explorateur" onClick={handleOpenExplorer}>
-          <FolderIcon />
-        </button>
-        <span className={`mx-1 h-3 w-px bg-tily-line @max-[280px]:hidden ${revealed}`} aria-hidden="true" />
-        <button type="button" className={`${HEADER_BUTTON} ${revealed}`} data-tip={tips.splitSideBySide} aria-label="Split côte à côte" onClick={ignoringRepeatedClicks(handleSplitSideBySide)}>
+        <button type="button" className={`${HEADER_BUTTON} ml-3 ${revealed}`} data-tip={tips.splitSideBySide} aria-label="Split côte à côte" onClick={ignoringRepeatedClicks(handleSplitSideBySide)}>
           <SplitIcon horizontal />
         </button>
         <button type="button" className={`${HEADER_BUTTON} ${revealed}`} data-tip={tips.splitTopBottom} aria-label="Split haut / bas" onClick={ignoringRepeatedClicks(handleSplitTopBottom)}>
           <SplitIcon horizontal={false} />
         </button>
+        <div className={`relative ml-3 flex @max-[280px]:hidden ${revealed}`}>
+          <button ref={moreButtonRef} type="button" className={HEADER_BUTTON} data-tip="Plus d’actions" aria-label="Plus d’actions" aria-haspopup="menu" aria-expanded={moreMenuOpen} onClick={handleToggleMoreMenu}>
+            <Icon name={IconName.More} size={16} />
+          </button>
+          {moreMenuOpen && <ActionMenu label="Plus d’actions" items={moreItems} align="right" onClose={handleCloseMoreMenu} />}
+        </div>
         {zoomed && (
           <button type="button" className={`${HEADER_BUTTON} text-tily-green`} data-tip={tips.reduce} aria-label="Réduire le pane" onClick={handleToggleZoom}>
             <UnzoomIcon />

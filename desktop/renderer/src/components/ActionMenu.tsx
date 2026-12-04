@@ -25,7 +25,7 @@ export function ActionMenu({ label, items, emptyMessage, header, align = 'left',
 
   useEffect(() => {
     const menu = menuRef.current
-    itemsOf(menu)[0]?.focus()
+    itemsOf(menu)[0]?.focus({ focusVisible: false } as FocusOptions)
     const handleOutside = (event: PointerEvent) => {
       if (!menu?.contains(event.target as Node)) {
         onClose()
@@ -68,7 +68,7 @@ export function ActionMenu({ label, items, emptyMessage, header, align = 'left',
           role="menuitem"
           tabIndex={-1}
           disabled={item.disabled}
-          className="flex w-full cursor-pointer items-baseline gap-3 rounded-tily-sm px-3 py-1.5 text-left text-tily-sm text-tily-ink hover:bg-tily-green-hover focus:bg-tily-green-soft focus:text-tily-green-deep focus:outline-none disabled:cursor-default disabled:text-tily-muted disabled:opacity-60 disabled:hover:bg-transparent"
+          className="flex w-full cursor-pointer items-baseline gap-3 rounded-tily-sm px-3 py-1.5 text-left text-tily-sm text-tily-ink hover:bg-tily-green-hover focus-visible:bg-tily-green-soft focus-visible:text-tily-green-deep disabled:cursor-default disabled:text-tily-muted disabled:opacity-60 disabled:hover:bg-transparent"
           onClick={item.run}
         >
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
