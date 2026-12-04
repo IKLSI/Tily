@@ -6,6 +6,7 @@ public sealed class SessionModel
 {
     public int Version { get; set; } = SessionLimits.CurrentVersion;
     public List<WorkspaceModel> Workspaces { get; set; } = new();
+    public List<WorkspaceGroupModel> Groups { get; set; } = new();
     public string Active { get; set; } = string.Empty;
     public int Sidebar { get; set; } = SessionLimits.DefaultSidebarWidth;
     public bool SidebarCollapsed { get; set; }
@@ -13,6 +14,14 @@ public sealed class SessionModel
     public GitGraphLayoutModel? GitGraph { get; set; }
     public List<ClosedTabModel> Closed { get; set; } = new();
     public List<string> Favorites { get; set; } = new();
+}
+
+public sealed class WorkspaceGroupModel
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Color { get; set; }
+    public bool? Collapsed { get; set; }
 }
 
 public sealed class GitGraphLayoutModel
@@ -34,6 +43,7 @@ public sealed class ClosedTabModel
     public int Index { get; set; }
     public TabModel Tab { get; set; } = new();
     public string? WorkspaceNote { get; set; }
+    public string? WorkspaceGroup { get; set; }
 }
 
 public sealed class WorkspaceModel
@@ -45,6 +55,7 @@ public sealed class WorkspaceModel
     public bool? Expanded { get; set; }
     public string? Note { get; set; }
     public string? Color { get; set; }
+    public string? Group { get; set; }
 }
 
 public sealed class TabModel
@@ -110,6 +121,8 @@ public static class SessionLimits
     public const int MaxFavoriteLength = 100;
     public const int MaxNoteChars = 100_000;
     public const int MaxOwnerLength = 64;
+    public const int MaxGroupNameLength = 200;
+    public const int MaxGroups = 200;
     public const string BrowserPaneKind = "browser";
     public static readonly string[] Panels = ["files", "git", "notes"];
 }

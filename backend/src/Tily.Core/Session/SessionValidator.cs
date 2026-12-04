@@ -28,6 +28,12 @@ public static class SessionValidator
             }
         }
 
+        var groupResult = ValidateGroups(session);
+        if (!groupResult.IsValid)
+        {
+            return groupResult;
+        }
+
         var activeIsValid = session.Workspaces.Count == 0 ? string.IsNullOrEmpty(session.Active) : session.Workspaces.Any(workspace => workspace.Id == session.Active);
         if (!activeIsValid)
         {
@@ -49,6 +55,44 @@ public static class SessionValidator
         session.Sidebar = Math.Clamp(session.Sidebar, SessionLimits.MinSidebarWidth, SessionLimits.MaxSidebarWidth);
         session.ExplorerWidth = Math.Clamp(session.ExplorerWidth, SessionLimits.MinExplorerWidth, SessionLimits.MaxExplorerWidth);
         session.GitGraph = ClampGitGraph(session.GitGraph ?? new GitGraphLayoutModel());
+        return ValidationResultModel.Ok();
+    }
+
+    private static ValidationResultModel ValidateGroups(SessionModel session)
+    {
+        if (session.Groups.Count > SessionLimits.MaxGroups
+            || session.Groups.Any(group => string.IsNullOrEmpty(group.Id) || group.Name is null || group.Name.Length > SessionLimits.MaxGroupNameLength)
+            || session.Groups.Select(group => group.Id).Distinct().Count() != session.Groups.Count)
+        {
+            return ValidationResultModel.Fail("Groupes de workspaces invalides.");
+        }
+
+        foreach (var group in session.Groups)
+        {
+            group.Color = HexColor.Normalize(group.Color);
+        }
+
+        var known = session.Groups.Select(group => group.Id).ToHashSet();
+        foreach (var workspace in session.Workspaces.Where(workspace => workspace.Group is not null && !known.Contains(workspace.Group)))
+        {
+            workspace.Group = null;
+        }
+
+        var used = session.Workspaces.Select(workspace => workspace.Group).OfType<string>().ToHashSet();
+        session.Groups = session.Groups.Where(group => used.Contains(group.Id)).ToList();
+
+        var placed = new HashSet<string>();
+        session.Workspaces = session.Workspaces
+            .SelectMany(workspace =>
+            {
+                if (workspace.Group is null)
+                {
+                    return new[] { workspace };
+                }
+
+                return placed.Add(workspace.Group) ? session.Workspaces.Where(member => member.Group == workspace.Group) : [];
+            })
+            .ToList();
         return ValidationResultModel.Ok();
     }
 
