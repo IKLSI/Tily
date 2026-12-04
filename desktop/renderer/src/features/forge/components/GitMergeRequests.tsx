@@ -66,7 +66,7 @@ export function GitMergeRequests({ root, branch }: GitMergeRequestsProps) {
         >
           <Icon name={IconName.Chevron} size={10} className={`shrink-0 translate-y-[0.5px] transition-transform ${expanded ? 'rotate-90' : ''}`} />
           <span className="truncate">{sectionTitle(forge?.kind)}</span>
-          <span className="shrink-0 text-tily-xs font-normal tracking-normal text-tily-muted normal-case">{count}</span>
+          <span className="ml-[4px] shrink-0 text-tily-xs font-normal tracking-normal text-tily-muted normal-case">{count}</span>
         </button>
         {current?.loading && <Spinner />}
         <span className="ml-auto" />

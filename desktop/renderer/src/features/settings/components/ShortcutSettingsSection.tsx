@@ -12,7 +12,7 @@ import { ShortcutCapture } from './ShortcutCapture'
 import { ShortcutNotice } from './ShortcutNotice'
 import { ShortcutRow } from './ShortcutRow'
 import { SettingsPanel } from './SettingsPanel'
-import { SETTINGS_HINT, SETTINGS_ICON_BUTTON, SETTINGS_INPUT, SETTINGS_LABEL } from './settingsStyles'
+import { SETTINGS_HINT, SETTINGS_INPUT, SETTINGS_LABEL } from './settingsStyles'
 
 interface ShortcutSettingsSectionProps {
   title: string
@@ -26,6 +26,7 @@ const FILTER_ID = 'settings-shortcut-filter'
 const TIMEOUT_ID = 'settings-leader-timeout'
 const COLUMN = 'text-tily-xs text-tily-muted'
 const GROUP_TITLE = 'mt-2 text-tily-xs font-semibold tracking-wide text-tily-muted uppercase'
+const RESET_ALL_BUTTON = 'flex size-5 cursor-pointer items-center justify-center rounded-tily-sm text-tily-muted hover:bg-tily-green-hover hover:text-tily-ink'
 const RESET_ALL = 'Remet tous les raccourcis, la touche Leader et son délai à leurs valeurs par défaut'
 
 const LEADER_TARGET = 'leader'
@@ -58,7 +59,7 @@ export function ShortcutSettingsSection({ title, shortcuts, defaults, onChange }
 
   return (
     <SettingsPanel title={title} grid={false} tip="Cliquez sur un raccourci puis appuyez sur la combinaison voulue ; Échap annule. Un raccourci déjà pris passe à la nouvelle commande. Un raccourci direct passe par Ctrl, Alt ou Cmd ; une combinaison qui sert au terminal est acceptée avec un avertissement qui dit ce qu’elle n’y fera plus ; après le Leader, une touche seule, avec Maj au besoin.">
-      <div className="grid grid-cols-[minmax(0,1fr)_150px_150px_20px] items-baseline gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_130px_130px_20px] items-baseline gap-2">
         <span className={SETTINGS_LABEL}>Touche Leader</span>
         <ShortcutCapture chord={shortcuts.leader} label="Touche Leader" read={chordOf} onCapture={handleLeader} />
         <select id={TIMEOUT_ID} className={SETTINGS_INPUT} aria-label="Délai du Leader" data-tip="Délai après lequel le Leader expire et la saisie revient au terminal" value={shortcuts.leaderTimeoutSeconds} onChange={handleTimeoutChange}>
@@ -71,14 +72,17 @@ export function ShortcutSettingsSection({ title, shortcuts, defaults, onChange }
         <span />
         {leaderFeedback && <ShortcutNotice feedback={leaderFeedback} className="col-span-4" />}
       </div>
-      <span className="flex gap-2">
-        <input id={FILTER_ID} type="search" className={SETTINGS_INPUT} value={filter} placeholder="Filtrer les commandes…" aria-label="Filtrer les commandes" spellCheck={false} onChange={handleFilterChange} />
-        <button type="button" className={SETTINGS_ICON_BUTTON} aria-label="Tout rétablir" data-tip={RESET_ALL} onClick={handleResetAll}>
+      <div className="grid grid-cols-[minmax(0,1fr)_130px_130px_20px] items-center gap-2">
+        <span className="relative col-span-3 flex items-center">
+          <Icon name={IconName.Search} className="pointer-events-none absolute left-2.5 text-tily-muted" />
+          <input id={FILTER_ID} type="search" className={`${SETTINGS_INPUT} pl-8`} value={filter} placeholder="Filtrer les commandes…" aria-label="Filtrer les commandes" spellCheck={false} onChange={handleFilterChange} />
+        </span>
+        <button type="button" className={RESET_ALL_BUTTON} aria-label="Tout rétablir" data-tip={RESET_ALL} onClick={handleResetAll}>
           <Icon name={IconName.Undo} />
         </button>
-      </span>
+      </div>
       {allFeedback && <ShortcutNotice feedback={allFeedback} />}
-      <div className="grid grid-cols-[minmax(0,1fr)_150px_150px_20px] gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_130px_130px_20px] gap-2">
         <span className={COLUMN}>Commande</span>
         <span className={COLUMN}>Raccourci direct</span>
         <span className={COLUMN}>Après le Leader</span>

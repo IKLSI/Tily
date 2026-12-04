@@ -107,6 +107,13 @@ const SHAPES: Record<IconName, ReactNode> = {
       <path d="M1 9.5h10" />
     </>
   ),
+  [IconName.Palette]: <path d="M4 4h4v4H4zM4 4V3a1 1 0 1 0-1 1M8 4V3a1 1 0 1 1 1 1M4 8v1a1 1 0 1 1-1-1M8 8v1a1 1 0 1 0 1-1" />,
+  [IconName.Smile]: (
+    <>
+      <circle cx="6" cy="6" r="4.6" />
+      <path d="M4.1 7.1a2.3 2.3 0 0 0 3.8 0M4.7 4.7h.01M7.3 4.7h.01" />
+    </>
+  ),
   [IconName.Menu]: <path d="M2 3h8M2 6h8M2 9h8" />,
   [IconName.MergeRequest]: (
     <>

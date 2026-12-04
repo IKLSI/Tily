@@ -17,10 +17,10 @@ interface RightPanelProps {
   onOpenTerminal: (path: string) => void
 }
 
-const VIEWS: { view: RightPanelView; label: string; command: Command }[] = [
-  { view: RightPanelView.Files, label: 'Fichiers', command: Command.ToggleExplorer },
-  { view: RightPanelView.Git, label: 'Git', command: Command.ToggleGit },
-  { view: RightPanelView.Notes, label: 'Notes', command: Command.ToggleNotes },
+const VIEWS: { view: RightPanelView; label: string; icon: IconName; command: Command }[] = [
+  { view: RightPanelView.Files, label: 'Fichiers', icon: IconName.Folder, command: Command.ToggleExplorer },
+  { view: RightPanelView.Git, label: 'Git', icon: IconName.Branch, command: Command.ToggleGit },
+  { view: RightPanelView.Notes, label: 'Notes', icon: IconName.Note, command: Command.ToggleNotes },
 ]
 
 const viewContent = (view: RightPanelView, root: string, onOpenTerminal: (path: string) => void) => {
@@ -33,7 +33,7 @@ const viewContent = (view: RightPanelView, root: string, onOpenTerminal: (path: 
 export const RightPanel = memo(function RightPanel({ view, root, width, onClose, onOpenTerminal }: RightPanelProps) {
   return (
     <aside data-right-panel="" aria-label="Panneau de droite" className="flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-tily-paper" style={{ width }}>
-      <div role="tablist" aria-label="Vue du panneau" className="flex h-[36px] shrink-0 items-center gap-[2px] pr-[6px] pl-[8px]">
+      <div role="tablist" aria-label="Vue du panneau" className="flex h-[38px] shrink-0 items-end gap-[2px] border-b border-tily-line pr-[6px] pl-[8px]">
         {VIEWS.map((entry) => {
           const selected = entry.view === view
           const handleSelect = () => showPanelView(entry.view)
@@ -44,15 +44,16 @@ export const RightPanel = memo(function RightPanel({ view, root, width, onClose,
               role="tab"
               aria-selected={selected}
               data-tip={withShortcut(entry.label, shortcutText(entry.command))}
-              className={`cursor-pointer rounded-tily px-[10px] py-[4px] text-tily-sm font-medium ${selected ? 'bg-tily-green-soft text-tily-green-deep' : 'text-tily-muted hover:bg-tily-green-hover hover:text-tily-ink'}`}
+              className={`relative flex h-[32px] cursor-pointer items-center gap-[6px] rounded-t-tily px-[10px] text-tily-sm font-medium ${selected ? 'bg-tily-green-soft text-tily-green-deep' : 'text-tily-muted hover:bg-tily-green-hover hover:text-tily-ink'}`}
               onClick={handleSelect}
             >
+              <Icon name={entry.icon} />
               {entry.label}
             </button>
           )
         })}
         <span className="flex-1" />
-        <button type="button" className={PANEL_HEADER_BUTTON} aria-label="Masquer le panneau" data-tip="Masquer le panneau" onClick={onClose}>
+        <button type="button" className={`${PANEL_HEADER_BUTTON} mb-[3px]`} aria-label="Masquer le panneau" data-tip="Masquer le panneau" onClick={onClose}>
           <Icon name={IconName.Close} />
         </button>
       </div>

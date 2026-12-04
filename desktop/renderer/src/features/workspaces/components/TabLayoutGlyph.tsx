@@ -23,7 +23,7 @@ const dividersOf = (node: SplitNode, left: number, top: number, width: number, h
 
 export function TabLayoutGlyph({ tree }: TabLayoutGlyphProps) {
   if (isLeaf(tree)) {
-    return null
+    return <span aria-hidden="true" className="size-[6px] rounded-full bg-current opacity-40" />
   }
   return (
     <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} fill="none" stroke="currentColor" strokeWidth={1} aria-hidden="true">

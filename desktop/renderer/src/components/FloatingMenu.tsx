@@ -6,12 +6,13 @@ interface FloatingMenuProps {
   y: number
   label: string
   items: ActionMenuItem[]
+  scrollable?: boolean
   onClose: () => void
 }
 
 const EDGE_MARGIN_PX = 8
 
-export function FloatingMenu({ x, y, label, items, onClose }: FloatingMenuProps) {
+export function FloatingMenu({ x, y, label, items, scrollable, onClose }: FloatingMenuProps) {
   const anchorRef = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
@@ -28,7 +29,7 @@ export function FloatingMenu({ x, y, label, items, onClose }: FloatingMenuProps)
   return (
     <div ref={anchorRef} className="fixed z-30" style={{ left: x, top: y }}>
       <div className="relative">
-        <ActionMenu label={label} items={items} onClose={onClose} />
+        <ActionMenu label={label} items={items} scrollable={scrollable} onClose={onClose} />
       </div>
     </div>
   )

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type MouseEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import type { GitContext } from '../../../bridge/messages'
 import type { Session } from '../../../model/session'
@@ -12,6 +12,9 @@ import { worktreesOfTabs } from '../../worktrees/worktreePaths'
 import { useUiStore } from '../../../stores/uiStore'
 import { Icon } from '../../../components/Icon'
 import { IconName } from '../../../components/iconName'
+import { FloatingMenu } from '../../../components/FloatingMenu'
+import type { ActionMenuItem } from '../../../components/ActionMenu'
+import { CommandShortcut } from '../../../components/MenuShortcut'
 import { WorkspaceContextMenu } from './WorkspaceContextMenu'
 import { filterWorkspaceTree, isFilterActive } from '../workspaceFilter'
 import { openWorkspaceFilter } from '../workspaceFilterActions'
@@ -41,8 +44,8 @@ const handleKeepFocus = (event: MouseEvent): void => event.preventDefault()
 const NO_CONTEXTS: Record<string, GitContext> = {}
 
 export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, actions }: WorkspaceTreeProps) {
-  const projectsTip = useShortcutTip('Ouvrir un projet', Command.Projects)
-  const worktreeTip = useShortcutTip('Créer un worktree', Command.CreateWorktree)
+  const moreButtonRef = useRef<HTMLButtonElement>(null)
+  const [moreAnchor, setMoreAnchor] = useState<{ x: number; y: number } | null>(null)
   const newWorkspaceTip = useShortcutTip('Nouveau workspace', Command.NewWorkspace)
   const hideSidebarTip = useShortcutTip('Masquer les workspaces', Command.ToggleSidebar)
   const sortTip = useShortcutTip('Trier par ordre alphabétique', Command.SortWorkspaces)
@@ -67,6 +70,23 @@ export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, act
   const namesKey = session.workspaces.map((workspace) => workspace.name).join(NAME_SEPARATOR)
   const workspaceNames = useMemo(() => namesKey.split(NAME_SEPARATOR), [namesKey])
 
+  const handleOpenMore = () => {
+    const rect = moreButtonRef.current?.getBoundingClientRect()
+    if (rect) {
+      setMoreAnchor({ x: rect.left, y: rect.bottom })
+    }
+  }
+  const handleCloseMore = () => setMoreAnchor(null)
+  const closingMore = (run: () => void) => () => {
+    handleCloseMore()
+    run()
+  }
+  const moreItems: ActionMenuItem[] = [
+    { id: 'projects', label: 'Ouvrir un projet', detail: <CommandShortcut command={Command.Projects} />, run: closingMore(actions.openProjects) },
+    { id: 'clone', label: 'Cloner un dépôt', run: closingMore(handleCloneRepository) },
+    { id: 'worktree', label: 'Créer un worktree', detail: <CommandShortcut command={Command.CreateWorktree} />, run: closingMore(handleCreateWorktree) },
+  ]
+
   const handleOpenMenu = useCallback((request: PanelMenuRequest) => setMenu(request), [])
   const handleRunMenu = useCallback(() => setMenu(null), [])
   const handleDismissMenu = useCallback(() => {
@@ -84,6 +104,9 @@ export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, act
           <Icon name={IconName.Sidebar} />
         </button>
         <span className="flex-1 pl-[6px] text-tily-xs font-semibold tracking-[0.08em] uppercase">Workspaces</span>
+        <button type="button" className={HEADER_BUTTON} aria-label="Filtrer workspaces et onglets" data-tip="Filtrer workspaces et onglets" onClick={openWorkspaceFilter}>
+          <Icon name={IconName.Search} />
+        </button>
         {altHeld ? (
           <>
             <button type="button" className={HEADER_BUTTON} aria-label="Trier par ordre alphabétique" data-tip={sortTip} onMouseDown={handleKeepFocus} onClick={sortWorkspaceTree}>
@@ -95,24 +118,16 @@ export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, act
           </>
         ) : (
           <>
-          <button type="button" className={HEADER_BUTTON} aria-label="Ouvrir un projet" data-tip={projectsTip} onClick={actions.openProjects}>
-            <Icon name={IconName.Project} />
-          </button>
-          <button type="button" className={HEADER_BUTTON} aria-label="Cloner un dépôt" data-tip="Cloner un dépôt" onClick={handleCloneRepository}>
-            <Icon name={IconName.Clone} />
-          </button>
-          <button type="button" className={HEADER_BUTTON} aria-label="Créer un worktree" data-tip={worktreeTip} onClick={handleCreateWorktree}>
-            <Icon name={IconName.Worktree} />
-          </button>
-          <button type="button" className={HEADER_BUTTON} aria-label="Nouveau workspace" data-tip={newWorkspaceTip} onClick={actions.newWorkspace}>
-            <Icon name={IconName.Plus} />
-          </button>
+            <button type="button" className={HEADER_BUTTON} aria-label="Nouveau workspace" data-tip={newWorkspaceTip} onClick={actions.newWorkspace}>
+              <Icon name={IconName.Plus} />
+            </button>
+            <button ref={moreButtonRef} type="button" className={HEADER_BUTTON} aria-label="Plus d’actions" aria-haspopup="menu" data-tip="Ouvrir un projet, cloner, créer un worktree" onClick={handleOpenMore}>
+              <Icon name={IconName.More} />
+            </button>
           </>
         )}
-        <button type="button" className={HEADER_BUTTON} aria-label="Filtrer workspaces et onglets" data-tip="Filtrer workspaces et onglets" onClick={openWorkspaceFilter}>
-          <Icon name={IconName.Search} />
-        </button>
       </div>
+      {moreAnchor && <FloatingMenu x={moreAnchor.x} y={moreAnchor.y} label="Plus d’actions" items={moreItems} onClose={handleCloseMore} />}
       {filterText !== null && <WorkspaceFilterField text={filterText} activeWorkspaceId={session.active} />}
       <nav className="min-h-0 flex-1 overflow-auto p-[8px]" data-workspace-list="" onKeyDown={handlePanelRowKeys}>
         {filter && filter.shownWorkspaces.size === 0 && <p className="px-[6px] py-[4px] text-tily-sm text-tily-muted">Aucun résultat.</p>}

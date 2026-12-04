@@ -189,7 +189,7 @@ export function GitChangesView({ state, busy, footer }: GitChangesViewProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div role="listbox" aria-label="Modifications du dépôt" aria-multiselectable="true" className="min-h-0 flex-1 overflow-auto py-[4px]" onKeyDown={handleKeyDown}>
-        {empty && <p className="px-[12px] py-[6px] text-tily-sm text-tily-muted italic">Aucune modification : l’arbre de travail est propre.</p>}
+        {empty && <p className="px-[12px] py-[6px] text-tily-sm text-tily-muted italic">Arbre de travail propre.</p>}
         {state.conflicts.length > 0 && (
           <>
             <GitGroupHeader title="Conflits" count={state.conflicts.length} tip="Ouvrez chaque fichier dans l’éditeur, résolvez-le puis marquez-le résolu" />

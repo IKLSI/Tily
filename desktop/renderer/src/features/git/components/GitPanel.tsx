@@ -106,7 +106,7 @@ export function GitPanel({ folder }: GitPanelProps) {
           <>
             <div className="mt-[6px] flex h-[30px] shrink-0 items-center gap-[8px] px-[12px]">
               <span className={SECTION_HEADING}>Modifications</span>
-              <span className="text-tily-xs text-tily-muted">{changeCount > 0 ? plural(changeCount, 'fichier', 'fichiers') : 'aucune'}</span>
+              {changeCount > 0 && <span className="text-tily-xs text-tily-muted">{plural(changeCount, 'fichier', 'fichiers')}</span>}
             </div>
             <GitChangesView state={state} busy={busy} footer={mergeRequests} />
           </>

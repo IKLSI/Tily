@@ -1,9 +1,8 @@
 import { memo, useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { OpenTarget, type ShellProfile } from '../../../bridge/messages'
-import { activeTab, activeWorkspace, DEFAULT_SHELL, panesOf, RightPanelView, SplitAxis, type Pane } from '../../../model/session'
+import { DEFAULT_SHELL, RightPanelView, SplitAxis, type Pane } from '../../../model/session'
 import { openPanelView } from '../../right-panel/rightPanel'
 import { useHostStore } from '../../../stores/hostStore'
-import { useSessionStore } from '../../../stores/sessionStore'
 import { usePaneStore } from '../paneStore'
 import { copyPaneBranch, copyPanePath, gitSummary, openPaneFolder, queryContext } from '../contextActions'
 import { clearPaneScrollback, copyLastCommandOutput, copyPaneSelection, focusPane, hasPaneSelection, pasteIntoPane, selectAllInPane, setPaneTerminalTabbable } from '../terminalActions'
@@ -68,9 +67,9 @@ const FolderIcon = () => (
 )
 
 const DETACHED_LABEL = 'HEAD détachée'
-const LAST_FOLDER = /([^/]+)\/*$/
+const HOME_PREFIX = /^\/Users\/[^/]+/
 
-const lastFolder = (path: string): string => LAST_FOLDER.exec(path)?.[1] ?? path
+const shortPath = (path: string): string => path.replace(HOME_PREFIX, '~')
 
 const BranchIcon = () => (
   <svg {...PANE_ICON_PROPS} aria-hidden="true">
@@ -124,11 +123,6 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
   const [devServerMenuOpen, setDevServerMenuOpen] = useState(false)
   const devServerButtonRef = useRef<HTMLButtonElement>(null)
   const [menu, setMenu] = useState<TerminalMenuRequest | null>(null)
-  const tabName = useSessionStore((state) => {
-    const workspace = state.session ? activeWorkspace(state.session) : undefined
-    const tab = workspace ? activeTab(workspace) : undefined
-    return tab && panesOf(tab.tree).length === 1 ? tab.name : null
-  })
 
   useEffect(() => {
     queryContext(pane.id)
@@ -217,7 +211,6 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
     close: handleClose,
   }
   const revealed = active ? '' : REVEALED_ON_HOVER
-  const folderName = lastFolder(pane.path)
   const branchLabel = context?.branch ?? (context?.detachedHead ? DETACHED_LABEL : null)
   const branchTip = context?.branch ? `Copier la branche « ${context.branch} » · ${gitTip}` : `${gitSummary(context)} · ${gitTip}`
 
@@ -240,8 +233,8 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
               <AgentOwnerMark owner={pane.owner} />
             </span>
           )}
-          <span className={`min-w-0 flex-1 truncate whitespace-nowrap ${active ? 'text-tily-green' : 'text-tily-ink-soft'}`} data-tip={pane.path}>
-            {folderName !== tabName && folderName}
+          <span className="min-w-0 flex-1 truncate whitespace-nowrap text-tily-ink-soft" data-tip={pane.path}>
+            {shortPath(pane.path)}
           </span>
         </span>
         {branchLabel && (

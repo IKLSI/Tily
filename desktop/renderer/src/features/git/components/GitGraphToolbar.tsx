@@ -1,5 +1,5 @@
 import { useShallow } from 'zustand/react/shallow'
-import { GitHistoryScope, type GitState } from '../../../bridge/gitMessages'
+import { GitHistoryScope } from '../../../bridge/gitMessages'
 import { canSearchCommits, openCommitPicker } from '../commitSearch'
 import { setHistoryScope } from '../gitRequests'
 import { hideGitGraph } from '../../right-panel/rightPanel'
@@ -9,7 +9,6 @@ import { IconName } from '../../../components/iconName'
 import { PANEL_HEADER_BUTTON } from '../../right-panel/components/rightPanelStyles'
 
 interface GitGraphToolbarProps {
-  state: GitState
   referencesShown: boolean
   onToggleReferences: () => void
 }
@@ -25,7 +24,7 @@ const SCOPES: { scope: GitHistoryScope; label: string; tip: string }[] = [
   { scope: GitHistoryScope.Current, label: 'Courante', tip: 'Branche courante et sa branche distante suivie' },
 ]
 
-export function GitGraphToolbar({ state, referencesShown, onToggleReferences }: GitGraphToolbarProps) {
+export function GitGraphToolbar({ referencesShown, onToggleReferences }: GitGraphToolbarProps) {
   const { history, scope } = useGitStore(useShallow((store) => ({ history: store.history, scope: store.scope })))
 
   const renderScope = (entry: (typeof SCOPES)[number]) => {
@@ -57,9 +56,6 @@ export function GitGraphToolbar({ state, referencesShown, onToggleReferences }: 
       >
         <Icon name={IconName.Sidebar} />
       </button>
-      <span className="min-w-0 truncate text-tily-sm font-semibold text-tily-ink" data-tip={state.root}>
-        {state.name}
-      </span>
       {!history && <span className="shrink-0 text-tily-xs text-tily-muted">Chargement de l’historique…</span>}
       <span className="flex-1" />
       <button type="button" className={PANEL_HEADER_BUTTON} aria-label="Rechercher un commit" data-tip="Rechercher un commit" aria-disabled={!history || history.commits.length === 0} onClick={handleSearch}>

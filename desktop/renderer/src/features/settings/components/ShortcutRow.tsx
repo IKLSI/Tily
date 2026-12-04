@@ -30,8 +30,8 @@ export function ShortcutRow({ entry, binding, isDefault, feedback, onAssign, onR
   const handleReset = () => onReset(entry)
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_150px_150px_20px] items-baseline gap-2">
-      <span className={`${SETTINGS_LABEL} truncate`} title={entry.label}>
+    <li className="grid grid-cols-[minmax(0,1fr)_130px_130px_20px] items-center gap-2">
+      <span className={SETTINGS_LABEL}>
         {entry.label}
       </span>
       <ShortcutCapture chord={binding.direct} label={`Raccourci direct de « ${entry.label} »`} read={chordOf} onCapture={handleDirect} onClear={handleClearDirect} />

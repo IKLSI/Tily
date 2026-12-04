@@ -213,6 +213,10 @@ select {
   outline: none;
 }
 
+[data-workspace-notes]:focus-visible {
+  outline: none;
+}
+
 [data-pane-search] input:focus-visible {
   outline: none;
 }

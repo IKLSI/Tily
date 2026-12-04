@@ -251,8 +251,8 @@ export function SettingsDialog({ snapshot, pickedPath, imported, onClose, onSave
   )
 
   return (
-    <div className="absolute inset-0 z-30 flex items-start justify-center bg-black/30 backdrop-blur-[3px] pt-[6vh]" onPointerDown={handleBackdropPointerDown} onMouseDown={handleBackdropMouseDown}>
-      <div ref={dialogRef} role="dialog" aria-label="Paramètres" className="flex h-[min(86vh,680px)] w-[780px] max-w-[94vw] flex-col rounded-tily-lg border border-tily-line bg-tily-raised shadow-tily-dialog" onKeyDown={handleKeyDown}>
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/30 backdrop-blur-[3px]" onPointerDown={handleBackdropPointerDown} onMouseDown={handleBackdropMouseDown}>
+      <div ref={dialogRef} role="dialog" aria-label="Paramètres" className="flex h-[min(86vh,540px)] w-[700px] max-w-[94vw] flex-col rounded-tily-lg border border-tily-line bg-tily-raised shadow-tily-dialog" onKeyDown={handleKeyDown}>
         <div className="flex items-baseline justify-between border-b border-tily-line px-4 py-3">
           <h2 className="text-tily-lg font-semibold text-tily-ink">
             Paramètres

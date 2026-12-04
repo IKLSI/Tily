@@ -45,7 +45,7 @@ export function WorkspaceNotes() {
   }
 
   return (
-    <section aria-label="Notes du workspace" className="relative flex min-h-0 flex-1 flex-col px-[12px] pt-[4px] pb-[12px]">
+    <section aria-label="Notes du workspace" className="relative flex min-h-0 flex-1 flex-col px-[12px] pt-[12px] pb-[12px]">
       <textarea
         data-workspace-note=""
         value={note}
@@ -53,12 +53,13 @@ export function WorkspaceNotes() {
         spellCheck={false}
         placeholder="Notes du workspace…"
         aria-label="Notes du workspace"
+        data-workspace-notes=""
         className="min-h-0 flex-1 resize-none rounded-tily-sm border border-tily-line bg-tily-panel py-[8px] pr-[28px] pl-[10px] text-tily-sm leading-[1.5] text-tily-ink outline-none placeholder:text-tily-muted focus:border-tily-focus"
         onChange={handleChange}
         onKeyDown={handleKeyDown}
         aria-describedby={NOTE_HINT_ID}
       />
-      <span className="absolute top-[12px] right-[20px] flex">
+      <span className="absolute top-[20px] right-[20px] flex">
         <InfoTip text={NOTE_HELP} />
       </span>
       <p id={NOTE_HINT_ID} className="sr-only">

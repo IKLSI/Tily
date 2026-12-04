@@ -4,6 +4,7 @@ import type { GitState } from '../../../bridge/gitMessages'
 import { plural } from '../gitLabels'
 import { commitChanges } from '../gitRequests'
 import { useGitStore } from '../gitStore'
+import { GitmojiButton } from './GitmojiButton'
 import { GIT_INPUT, GIT_PRIMARY, GIT_SECONDARY } from '../../right-panel/components/rightPanelStyles'
 
 interface GitCommitBoxProps {
@@ -94,6 +95,7 @@ export function GitCommitBox({ state, busy }: GitCommitBoxProps) {
           <input type="checkbox" checked={amend} disabled={state.head.unborn} onChange={handleAmendChange} />
           <span className="truncate" data-tip="Amend du dernier commit">Amend</span>
         </label>
+        <GitmojiButton />
         {subjectLength > 0 && (
           <span className={`shrink-0 text-tily-xs tabular-nums ${subjectLength > SUBJECT_MAX ? 'text-tily-warning' : 'text-tily-muted'}`} data-tip={subjectTip(subjectLength)}>
             {subjectLength}
