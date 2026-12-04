@@ -1,10 +1,14 @@
 using System.Text.Json;
+using Tily.Core.Appearance;
 using Tily.Core.Session;
 
 namespace Tily.Core.Agents;
 
 public sealed record NotificationSettingsModel(bool SystemNotification = true, string Sound = NotificationSettingsModel.DefaultSound, bool DockBounce = true, bool NotifyDone = true, string DoneSound = NotificationSettingsModel.DefaultDoneSound)
 {
+    public AttentionEffectModel DoneEffect { get; init; } = AttentionEffectModel.DefaultDone;
+    public AttentionEffectModel WaitingEffect { get; init; } = AttentionEffectModel.DefaultWaiting;
+
     public const string NoSound = "none";
     public const string DefaultSound = "Glass";
     public const string DefaultDoneSound = "Hero";
@@ -18,7 +22,13 @@ public sealed record NotificationSettingsModel(bool SystemNotification = true, s
     public static bool IsSoundFilePath(string sound) =>
         Path.IsPathFullyQualified(sound) && SoundFileExtensions.Contains(Path.GetExtension(sound), StringComparer.OrdinalIgnoreCase);
 
-    public NotificationSettingsModel Normalized() => this with { Sound = NormalizedSound(Sound, DefaultSound), DoneSound = NormalizedSound(DoneSound, DefaultDoneSound) };
+    public NotificationSettingsModel Normalized() => this with
+    {
+        Sound = NormalizedSound(Sound, DefaultSound),
+        DoneSound = NormalizedSound(DoneSound, DefaultDoneSound),
+        DoneEffect = (DoneEffect ?? AttentionEffectModel.DefaultDone).Normalized(AttentionEffectModel.DefaultDone),
+        WaitingEffect = (WaitingEffect ?? AttentionEffectModel.DefaultWaiting).Normalized(AttentionEffectModel.DefaultWaiting)
+    };
 
     private static string NormalizedSound(string? sound, string fallback)
     {
@@ -26,6 +36,19 @@ public sealed record NotificationSettingsModel(bool SystemNotification = true, s
         var alias = Sounds.FirstOrDefault(known => string.Equals(known, trimmed, StringComparison.OrdinalIgnoreCase));
         return alias ?? (IsSoundFilePath(trimmed) ? trimmed : fallback);
     }
+}
+
+public sealed record AttentionEffectModel(bool Enabled, string Effect, string Color)
+{
+    public static readonly IReadOnlyList<string> Effects = ["pulse", "wave", "banner", "rays", "orbit", "laser", "flash", "glitch", "shake", "confetti", "fireworks", "matrix", "warp", "ring", "pill"];
+    public static readonly AttentionEffectModel DefaultDone = new(false, "ring", "#63e6be");
+    public static readonly AttentionEffectModel DefaultWaiting = new(false, "pulse", "#ffb340");
+
+    public AttentionEffectModel Normalized(AttentionEffectModel fallback) => this with
+    {
+        Effect = Effects.FirstOrDefault(known => string.Equals(known, Effect?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? fallback.Effect,
+        Color = HexColor.Normalize(Color) ?? fallback.Color
+    };
 }
 
 public sealed class NotificationSettingsRepository

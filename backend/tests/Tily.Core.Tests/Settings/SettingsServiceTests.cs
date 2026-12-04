@@ -93,6 +93,45 @@ public sealed class SettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public void Load_WhenNotificationFileHasNoEffects_ThenUsesDisabledDefaultEffects()
+    {
+        var service = new SettingsService(_directory);
+        File.WriteAllText(Path.Combine(_directory, NotificationSettingsRepository.FileName), "{ \"systemNotification\": true }");
+
+        var settings = service.Load();
+
+        Assert.Equal(AttentionEffectModel.DefaultDone, settings.Notifications.DoneEffect);
+        Assert.Equal(AttentionEffectModel.DefaultWaiting, settings.Notifications.WaitingEffect);
+        Assert.False(settings.Notifications.DoneEffect.Enabled);
+    }
+
+    [Fact]
+    public void Save_WhenEffectsAreValid_ThenRoundTripsThemNormalized()
+    {
+        var service = new SettingsService(_directory);
+        var settings = service.Load();
+        settings.ProjectsRoot = _directory;
+        settings.Notifications = settings.Notifications with { DoneEffect = new AttentionEffectModel(true, "PILL", "#ABC"), WaitingEffect = new AttentionEffectModel(true, "confetti", "#112233") };
+
+        service.Save(settings);
+        var loaded = service.Load();
+
+        Assert.Equal(new AttentionEffectModel(true, "pill", "#aabbcc"), loaded.Notifications.DoneEffect);
+        Assert.Equal(new AttentionEffectModel(true, "confetti", "#112233"), loaded.Notifications.WaitingEffect);
+    }
+
+    [Fact]
+    public void Load_WhenEffectOrColorInvalid_ThenFallsBackToDefaults()
+    {
+        var service = new SettingsService(_directory);
+        File.WriteAllText(Path.Combine(_directory, NotificationSettingsRepository.FileName), "{ \"doneEffect\": { \"enabled\": true, \"effect\": \"inconnu\", \"color\": \"rouge\" } }");
+
+        var settings = service.Load();
+
+        Assert.Equal(new AttentionEffectModel(true, AttentionEffectModel.DefaultDone.Effect, AttentionEffectModel.DefaultDone.Color), settings.Notifications.DoneEffect);
+    }
+
+    [Fact]
     public void Load_WhenNotificationSoundIsWavPath_ThenKeepsItAndWarnsIfMissing()
     {
         var service = new SettingsService(_directory);

@@ -2,6 +2,7 @@ import { AgentState, AttentionKind, type PaneAgent } from '../../bridge/messages
 import { bridge } from '../../bridge/bridge'
 import { agentKey, useAgentStore } from './agentStore'
 import { useSessionStore } from '../../stores/sessionStore'
+import { playAgentEffect } from './effects/attentionEffects'
 import { attentionNotice, panesInState, waitingPanes, type WaitingPane } from './agentSummary'
 
 const seen: Record<string, string> = {}
@@ -35,4 +36,10 @@ export const startAttentionNotifier = (): (() => void) =>
     const raise = (pane: WaitingPane, kind: AttentionKind) => bridge.send({ type: 'attention.raise', pane: pane.paneId, kind, ...attentionNotice(pane) })
     fresh.forEach((pane) => raise(pane, AttentionKind.Waiting))
     justFinished.forEach((pane) => raise(pane, AttentionKind.Done))
+    if (fresh.length > 0) {
+      playAgentEffect(AttentionKind.Waiting)
+    }
+    if (justFinished.length > 0) {
+      playAgentEffect(AttentionKind.Done)
+    }
   })

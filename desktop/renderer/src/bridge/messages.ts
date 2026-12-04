@@ -114,12 +114,38 @@ export enum NotificationSound {
   Tink = 'Tink',
 }
 
+export enum AttentionEffect {
+  Pulse = 'pulse',
+  Wave = 'wave',
+  Banner = 'banner',
+  Rays = 'rays',
+  Orbit = 'orbit',
+  Laser = 'laser',
+  Flash = 'flash',
+  Glitch = 'glitch',
+  Shake = 'shake',
+  Confetti = 'confetti',
+  Fireworks = 'fireworks',
+  Matrix = 'matrix',
+  Warp = 'warp',
+  Ring = 'ring',
+  Pill = 'pill',
+}
+
+export interface AttentionEffectSettings {
+  enabled: boolean
+  effect: AttentionEffect
+  color: string
+}
+
 export interface NotificationSettings {
   systemNotification: boolean
   sound: NotificationSound | string
   dockBounce: boolean
   notifyDone: boolean
   doneSound: NotificationSound | string
+  doneEffect: AttentionEffectSettings
+  waitingEffect: AttentionEffectSettings
 }
 
 export enum AttentionKind {

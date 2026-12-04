@@ -485,3 +485,9 @@ select {
     scroll-behavior: auto !important;
   }
 }
+
+@property --tily-attention-orbit {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
