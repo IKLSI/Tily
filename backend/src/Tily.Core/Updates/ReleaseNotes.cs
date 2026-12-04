@@ -6,6 +6,8 @@ public static class ReleaseNotes
     private const int MaxLines = 40;
     private const int MaxHistoryLines = 200;
     private const string InstallationHeading = "installation";
+    private const string CodeFence = "```";
+    private const string FullChangelogMarker = "full changelog";
 
     public static IReadOnlyList<string> Highlights(string? body)
     {
@@ -35,12 +37,43 @@ public static class ReleaseNotes
         }
 
         return sections
-            .Where(section => section.Notes.Count > 0 && !string.Equals(section.Title, InstallationHeading, StringComparison.OrdinalIgnoreCase))
+            .Where(section => section.Notes.Count > 0)
             .Select(section => new ReleaseNoteSectionModel(section.Title, section.Notes))
             .ToList();
     }
 
-    private static List<string> LinesOf(string? body) => (body ?? string.Empty).Replace("\r\n", "\n").Split('\n').Select(line => line.Trim()).ToList();
+    private static List<string> LinesOf(string? body)
+    {
+        var lines = new List<string>();
+        var insideCode = false;
+        var installationLevel = 0;
+        foreach (var line in (body ?? string.Empty).Replace("\r\n", "\n").Split('\n').Select(line => line.Trim()))
+        {
+            if (line.StartsWith(CodeFence, StringComparison.Ordinal))
+            {
+                insideCode = !insideCode;
+                continue;
+            }
+
+            var level = HeadingLevel(line);
+            if (installationLevel > 0 && level > 0 && level <= installationLevel)
+            {
+                installationLevel = 0;
+            }
+
+            if (installationLevel == 0 && level > 0 && string.Equals(HeadingText(line), InstallationHeading, StringComparison.OrdinalIgnoreCase))
+            {
+                installationLevel = level;
+            }
+
+            if (!insideCode && installationLevel == 0 && !line.Contains(FullChangelogMarker, StringComparison.OrdinalIgnoreCase))
+            {
+                lines.Add(line);
+            }
+        }
+
+        return lines;
+    }
 
     private static IEnumerable<string> SectionAfter(List<string> lines, int start)
     {
