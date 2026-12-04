@@ -2,15 +2,13 @@ import type { Pane } from '../../../model/session'
 import { folderName } from '../../../model/session'
 import { joinPane } from '../../terminal/terminalActions'
 import { useAgentStore } from '../agentStore'
-import { companionLabel, companionSize, contextRatio, isContextHigh, shapeOf, visibleSubagents } from '../companion'
-import { useCompanionSubagents, useCompanionsEnabled, usePaneTint } from '../useCompanions'
+import { companionLabel, companionSize, contextRatio, isContextHigh, shapeOf } from '../companion'
+import { useCompanionsEnabled, usePaneTint } from '../useCompanions'
 import { Companion } from './Companion'
 
 interface CompanionDockProps {
   pane: Pane
 }
-
-const SUBAGENT_SIZE = 22
 
 export function CompanionDock({ pane }: CompanionDockProps) {
   const enabled = useCompanionsEnabled()
@@ -18,7 +16,6 @@ export function CompanionDock({ pane }: CompanionDockProps) {
 }
 
 function ActiveCompanionDock({ pane }: CompanionDockProps) {
-  const showSubagents = useCompanionSubagents()
   const agent = useAgentStore((state) => state.agents[pane.id])
   const tint = usePaneTint(pane.id, pane.path)
   if (!agent) {
@@ -30,13 +27,6 @@ function ActiveCompanionDock({ pane }: CompanionDockProps) {
   const label = companionLabel(agent, folderName(pane.path) || pane.shell)
   return (
     <div className="pointer-events-none absolute right-3 bottom-3 z-10 flex items-end gap-2.5">
-      {showSubagents && visibleSubagents(agent) > 0 && (
-        <div className="flex items-end gap-1 opacity-80">
-          {Array.from({ length: visibleSubagents(agent) }, (_, index) => (
-            <Companion key={index} shape={shape} state={agent.state} size={SUBAGENT_SIZE} tint={tint} />
-          ))}
-        </div>
-      )}
       <button
         type="button"
         className="group pointer-events-auto relative cursor-pointer p-1 opacity-70 transition-opacity hover:opacity-100"

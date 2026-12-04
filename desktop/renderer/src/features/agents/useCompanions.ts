@@ -9,8 +9,6 @@ const FALLBACK_TINT = 'var(--color-tily-green)'
 
 export const useCompanionsEnabled = (): boolean => useHostStore((state) => state.settingsSnapshot?.settings.notifications.companions ?? false)
 
-export const useCompanionSubagents = (): boolean => useHostStore((state) => state.settingsSnapshot?.settings.notifications.companionSubagents ?? true)
-
 export const usePaneTint = (paneId: string, path: string): string => {
   const workspaceColor = useSessionStore((state) => state.session?.workspaces.find((workspace) => workspace.tabs.some((tab) => panesOf(tab.tree).some((pane) => pane.id === paneId)))?.color)
   const projectColor = useAppearanceStore((state) => state.projects[projectKey(path)]?.color)

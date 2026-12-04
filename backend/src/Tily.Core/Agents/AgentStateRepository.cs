@@ -54,8 +54,7 @@ public sealed class AgentStateRepository
             UpdatedAtUtc = writtenAtUtc,
             Tool = string.IsNullOrWhiteSpace(file.Tool) ? null : file.Tool.Trim(),
             ContextTokens = file.ContextTokens is > 0 ? file.ContextTokens : null,
-            ContextWindow = file.ContextWindow is > 0 ? file.ContextWindow : null,
-            Subagents = file.Subagents?.Count ?? 0
+            ContextWindow = file.ContextWindow is > 0 ? file.ContextWindow : null
         };
     }
 

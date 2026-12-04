@@ -205,23 +205,6 @@ public sealed class AgentHookHandlerTests : IDisposable
     }
 
     [Fact]
-    public void Handle_WhenSubagentsStartAndStop_ThenTracksThemWithoutChangingState()
-    {
-        Run("{ \"hook_event_name\": \"UserPromptSubmit\" }");
-        Run("{ \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\" }");
-        var started = Run("{ \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a2\" }");
-        var stopped = Run("{ \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\" }");
-        var unknownStop = Run("{ \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"zz\" }");
-        var reset = Run("{ \"hook_event_name\": \"Stop\" }");
-
-        Assert.Equal(2, started["subagents"]!.AsArray().Count);
-        Assert.Equal("working", started["state"]!.GetValue<string>());
-        Assert.Equal(["a2"], stopped["subagents"]!.AsArray().Select(id => id!.GetValue<string>()).ToList());
-        Assert.Single(unknownStop["subagents"]!.AsArray());
-        Assert.Empty(reset["subagents"]!.AsArray());
-    }
-
-    [Fact]
     public void Handle_WhenStopped_ThenWritesContextTokensFromTranscriptUsage()
     {
         Directory.CreateDirectory(_directory);
@@ -244,18 +227,6 @@ public sealed class AgentHookHandlerTests : IDisposable
         var state = Run("{ \"hook_event_name\": \"UserPromptSubmit\" }");
 
         Assert.Equal(500, state["contextTokens"]!.GetValue<int>());
-    }
-
-    [Fact]
-    public void Handle_WhenSubagentEventArrivesWithoutLiveState_ThenWritesNothing()
-    {
-        _handler.Handle("{ \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\" }");
-        Assert.False(File.Exists(_handler.StateFile));
-
-        Run("{ \"hook_event_name\": \"Stop\" }");
-        _handler.Handle("{ \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\" }");
-
-        Assert.Equal("done", JsonNode.Parse(File.ReadAllText(_handler.StateFile))!["state"]!.GetValue<string>());
     }
 
     [Fact]

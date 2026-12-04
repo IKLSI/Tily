@@ -15,7 +15,6 @@ const SIZE_MAX = 58
 const SIZE_UNKNOWN = 44
 const HIGH_CONTEXT_RATIO = 0.8
 const TOKENS_PER_THOUSAND = 1000
-const SUBAGENT_DISPLAY_MAX = 4
 
 export const shapeOf = (paneId: string): CompanionShape => {
   let hash = 0
@@ -50,5 +49,3 @@ export const formatTokens = (tokens: number | undefined): string => {
 
 export const companionLabel = (agent: PaneAgent, name: string): string =>
   [name, agent.state === AgentState.Waiting ? '?' : agent.state === AgentState.Working ? agent.tool : '', formatTokens(agent.contextTokens)].filter(Boolean).join(' · ')
-
-export const visibleSubagents = (agent: PaneAgent): number => Math.min(agent.subagents ?? 0, SUBAGENT_DISPLAY_MAX)

@@ -32,8 +32,7 @@ public sealed class ClaudeCodeAdapter : IAgentAdapter
         {
             Tool = reported.Tool,
             ContextTokens = reported.ContextTokens,
-            ContextWindow = reported.ContextTokens is null ? null : reported.ContextWindow ?? AgentContextWindow.Standard,
-            Subagents = reported.Subagents
+            ContextWindow = reported.ContextTokens is null ? null : reported.ContextWindow ?? AgentContextWindow.Standard
         };
 
     private PaneAgentModel Reconcile(PaneAgentModel agent, AgentStateModel reported, ClaudeSessionModel? session)

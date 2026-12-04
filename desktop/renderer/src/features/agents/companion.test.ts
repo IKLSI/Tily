@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AgentState, type PaneAgent } from '../../bridge/messages'
-import { companionLabel, companionSize, contextRatio, formatTokens, isContextHigh, shapeOf, visibleSubagents } from './companion'
+import { companionLabel, companionSize, contextRatio, formatTokens, isContextHigh, shapeOf } from './companion'
 
 const agent = (patch: Partial<PaneAgent> = {}): PaneAgent => ({ paneId: 'p', agent: 'claude', state: AgentState.Working, ...patch })
 
@@ -38,10 +38,5 @@ describe('companion', () => {
     expect(companionLabel(agent({ tool: 'Edit', contextTokens: 142_000 }), 'tily')).toBe('tily · Edit · 142k')
     expect(companionLabel(agent({ state: AgentState.Waiting, tool: 'Edit' }), 'tily')).toBe('tily · ?')
     expect(companionLabel(agent({ state: AgentState.Done, tool: 'Edit' }), 'tily')).toBe('tily')
-  })
-
-  it('borne les sous-agents affichés', () => {
-    expect(visibleSubagents(agent({ subagents: 9 }))).toBe(4)
-    expect(visibleSubagents(agent())).toBe(0)
   })
 })

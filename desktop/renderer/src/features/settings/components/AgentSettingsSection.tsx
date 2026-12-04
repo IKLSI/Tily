@@ -20,7 +20,6 @@ const CHECKBOX_ROW = `${SETTINGS_ROW} min-h-[30px]`
 
 export function AgentSettingsSection({ title, agents, mcp, notifications, onNotificationsChange, onInstallHooks, onRemoveHooks }: AgentSettingsSectionProps) {
   const handleCompanionsChange = (event: ChangeEvent<HTMLInputElement>) => onNotificationsChange({ companions: event.target.checked })
-  const handleSubagentsChange = (event: ChangeEvent<HTMLInputElement>) => onNotificationsChange({ companionSubagents: event.target.checked })
 
   return (
     <SettingsPanel title={title}>
@@ -41,7 +40,7 @@ export function AgentSettingsSection({ title, agents, mcp, notifications, onNoti
           )}
         </span>
       </SettingsField>
-      <SettingsField label="Compagnons d’agents" tip="Une forme animée par agent Claude Code, posée dans le coin de son pane : anneau d’état, jauge du contexte, outil en cours, sous-agents. Les sous-agents et la jauge demandent les hooks à jour ; réinstallez-les si besoin.">
+      <SettingsField label="Compagnons d’agents" tip="Une forme animée par agent Claude Code, posée dans le coin de son pane : anneau d’état, jauge du contexte, outil en cours. La jauge demande les hooks à jour ; réinstallez-les si besoin.">
         <div className="flex flex-col">
           <span className={CHECKBOX_ROW}>
             <label className={SETTINGS_CHECKBOX}>
@@ -49,13 +48,6 @@ export function AgentSettingsSection({ title, agents, mcp, notifications, onNoti
               Afficher les compagnons
             </label>
             <InfoTip text="Une forme par agent Claude Code, dans le coin de son pane." />
-          </span>
-          <span className={`${CHECKBOX_ROW} pl-6 ${notifications.companions ? '' : 'opacity-50'}`}>
-            <label className={SETTINGS_CHECKBOX}>
-              <input type="checkbox" checked={notifications.companionSubagents} disabled={!notifications.companions} onChange={handleSubagentsChange} />
-              Afficher les sous-agents
-            </label>
-            <InfoTip text="Une petite forme par sous-agent en cours, à côté du compagnon." />
           </span>
         </div>
       </SettingsField>

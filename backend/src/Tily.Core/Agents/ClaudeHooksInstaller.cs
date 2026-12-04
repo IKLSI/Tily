@@ -10,7 +10,7 @@ public sealed record ClaudeHookGroupModel(string? Matcher, string? Condition);
 
 public sealed class ClaudeHooksInstaller
 {
-    public static readonly IReadOnlyList<string> Events = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Notification", "Stop", "StopFailure", "SessionEnd", "SubagentStart", "SubagentStop"];
+    public static readonly IReadOnlyList<string> Events = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Notification", "Stop", "StopFailure", "SessionEnd"];
     public const string PreviewCommandCondition = "Bash(open *)";
     public const string HookArgument = "hook";
     public const string ExecutableName = "tily-mcp";

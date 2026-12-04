@@ -62,7 +62,7 @@ public sealed class AgentHookHandler
         Directory.CreateDirectory(Path.GetDirectoryName(StateFile)!);
         using var stateLock = AcquireLock();
         var current = ReadCurrent();
-        var state = eventName is "SubagentStart" or "SubagentStop" ? CurrentState(current) : StateOf(eventName, toolName, hook);
+        var state = StateOf(eventName, toolName, hook);
         if (state is null)
         {
             return null;
@@ -92,12 +92,6 @@ public sealed class AgentHookHandler
         return null;
     }
 
-    private static (string State, string? Message, string? Detail)? CurrentState(JsonObject? current)
-    {
-        var state = AgentHookInput.Text(current?["state"]);
-        return state is null or "done" or "error" ? null : (state, AgentHookInput.Text(current?["message"]), AgentHookInput.Text(current?["detail"]));
-    }
-
     private void AddCompanionFields(JsonObject json, JsonObject? current, string? eventName, string? toolName, JsonObject hook)
     {
         var resetsTurn = eventName is "SessionStart" or "UserPromptSubmit";
@@ -106,18 +100,6 @@ public sealed class AgentHookHandler
         var usage = eventName is "PostToolUse" or "Stop" ? AgentHookInput.ContextUsageOf(hook) : null;
         json["contextTokens"] = usage?.Tokens ?? (current?["contextTokens"] is JsonValue previous && previous.TryGetValue<int>(out var kept) ? kept : null);
         json["contextWindow"] = usage is null ? current?["contextWindow"]?.DeepClone() : AgentContextWindow.ForModel(usage.Model ?? ConfiguredModel());
-        var subagents = resetsTurn || eventName == "Stop" ? [] : SubagentIds(current);
-        var agentId = AgentHookInput.Text(hook["agent_id"]);
-        if (eventName == "SubagentStart" && agentId is not null && !subagents.Contains(agentId))
-        {
-            subagents.Add(agentId);
-        }
-        else if (eventName == "SubagentStop" && agentId is not null)
-        {
-            subagents.Remove(agentId);
-        }
-
-        json["subagents"] = new JsonArray(subagents.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
     }
 
     private string? ConfiguredModel()
@@ -132,9 +114,6 @@ public sealed class AgentHookHandler
             return null;
         }
     }
-
-    private static List<string> SubagentIds(JsonObject? current) =>
-        current?["subagents"] is JsonArray ids ? ids.Select(AgentHookInput.Text).OfType<string>().ToList() : [];
 
     private JsonObject? ReadCurrent()
     {
