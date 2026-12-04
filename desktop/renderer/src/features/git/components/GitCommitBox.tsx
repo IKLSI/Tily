@@ -28,12 +28,6 @@ const commitBlocker = (state: GitState, busy: string | null, message: string, am
   return message.trim().length === 0 ? 'Saisissez un message de commit' : null
 }
 
-const SUBJECT_MAX = 72
-const GRAPHEMES = new Intl.Segmenter('fr', { granularity: 'grapheme' })
-const LINE_BREAK = '\n'
-
-const subjectTip = (length: number): string =>
-  length > SUBJECT_MAX ? `Première ligne trop longue : ${length} caractères sur ${SUBJECT_MAX} conseillés` : `Première ligne : ${length} caractères sur ${SUBJECT_MAX} conseillés`
 
 const pushBlocker = (state: GitState): string | null => {
   if (state.head.detached) {
@@ -47,7 +41,6 @@ export function GitCommitBox({ state, busy }: GitCommitBoxProps) {
   const blocker = commitBlocker(state, busy, message, amend)
   const pushBlocked = blocker ?? pushBlocker(state)
   const commitLabel = amend ? 'Amend' : 'Commit'
-  const subjectLength = [...GRAPHEMES.segment((message.split(LINE_BREAK)[0] ?? '').trim())].length
 
   const handleMessageChange = (event: ChangeEvent<HTMLTextAreaElement>) => useGitStore.getState().setMessage(event.target.value)
   const handleAmendChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -96,11 +89,6 @@ export function GitCommitBox({ state, busy }: GitCommitBoxProps) {
           <span className="truncate" data-tip="Amend du dernier commit">Amend</span>
         </label>
         <GitmojiButton />
-        {subjectLength > 0 && (
-          <span className={`shrink-0 text-tily-xs tabular-nums ${subjectLength > SUBJECT_MAX ? 'text-tily-warning' : 'text-tily-muted'}`} data-tip={subjectTip(subjectLength)}>
-            {subjectLength}
-          </span>
-        )}
       </div>
       <div className="flex gap-[6px]">
         <button type="button" className={`${GIT_PRIMARY} min-w-0 flex-1 truncate`} aria-disabled={blocker !== null} data-tip={blocker ?? `${commitLabel} ${amend ? 'du dernier commit' : `de ${plural(state.stagedTotal, 'fichier staged', 'fichiers staged')}`} (Ctrl+Entrée)`} onClick={handleCommit}>

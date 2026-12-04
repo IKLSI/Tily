@@ -42,6 +42,7 @@ export function ProjectPicker({ projects, root, error, onClose, onSelect, onClon
   return (
     <SearchDialog
       label="Ouvrir un projet"
+      centered
       placeholder={root ? `Dossier dans ${root}…` : 'Dossier de projet…'}
       emptyMessage={error ?? (root === '' ? PROJECTS_LOADING : projects.length === 0 ? `Aucun projet dans ${root} : le dossier des projets se change dans ${settingsText}.` : 'Aucun dossier ne correspond à la recherche.')}
       items={items}

@@ -270,16 +270,17 @@ export const TabBar = memo(function TabBar({ workspace, shells, renamingTabId, p
         </button>
         {menuOpen && <ShellMenu shells={shells} onSelect={handleSelectShell} onBrowser={handleNewBrowser} onClose={handleCloseMenu} />}
       </div>
-      <button
-        type="button"
-        aria-pressed={panelOpen}
-        aria-label={panelOpen ? 'Masquer le panneau de droite' : 'Afficher le panneau de droite'}
-        className={`mb-1 ml-auto flex size-[28px] shrink-0 cursor-pointer items-center justify-center rounded-tily text-xs hover:bg-tily-green-hover hover:text-tily-ink ${panelOpen ? 'text-tily-green-deep' : 'text-tily-muted'}`}
-        data-tip={withShortcut(`${panelOpen ? 'Masquer' : 'Afficher'} le panneau Fichiers / Git / Notes`, panelShortcuts)}
-        onClick={onTogglePanel}
-      >
-        <Icon name={IconName.Explorer} className="translate-y-px" />
-      </button>
+      {!panelOpen && (
+        <button
+          type="button"
+          aria-label="Afficher le panneau de droite"
+          className="mb-1 ml-auto flex size-[28px] shrink-0 cursor-pointer items-center justify-center rounded-tily text-xs text-tily-muted hover:bg-tily-green-hover hover:text-tily-ink"
+          data-tip={withShortcut('Afficher le panneau Fichiers / Git / Notes', panelShortcuts)}
+          onClick={onTogglePanel}
+        >
+          <Icon name={IconName.Explorer} className="translate-y-px" />
+        </button>
+      )}
       {tabMenu && (
         <TabContextMenu
           request={tabMenu}

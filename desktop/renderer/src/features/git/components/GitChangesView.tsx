@@ -12,7 +12,7 @@ import { GitFileRow } from './GitFileRow'
 import { GitGroupHeader } from './GitGroupHeader'
 import { Icon } from '../../../components/Icon'
 import { IconName } from '../../../components/iconName'
-import { ROW_ACTION, ROW_STAGE_BUTTON, ROW_UNSTAGE_BUTTON } from '../../right-panel/components/rightPanelStyles'
+import { ROW_ACTION } from '../../right-panel/components/rightPanelStyles'
 
 interface GitChangesViewProps {
   state: GitState
@@ -202,7 +202,7 @@ export function GitChangesView({ state, busy, footer }: GitChangesViewProps) {
               <button type="button" className={`${ROW_ACTION} hover:text-tily-error`} aria-label="Tout abandonner" data-tip="Abandonner toutes les modifications unstaged" onClick={handleDiscardAll}>
                 <Icon name={IconName.Discard} />
               </button>
-              <button type="button" className={ROW_STAGE_BUTTON} aria-label="Stage de tout" data-tip="Stage de tout" onClick={handleStageAll}>
+              <button type="button" className={ROW_ACTION} aria-label="Stage de tout" data-tip="Stage de tout" onClick={handleStageAll}>
                 <Icon name={IconName.Plus} />
               </button>
             </GitGroupHeader>
@@ -213,7 +213,7 @@ export function GitChangesView({ state, busy, footer }: GitChangesViewProps) {
         {state.stagedTotal > 0 && (
           <>
             <GitGroupHeader title="Staged" count={state.stagedTotal} tip={KEYBOARD_TIP}>
-              <button type="button" className={ROW_UNSTAGE_BUTTON} aria-label="Unstage de tout" data-tip="Unstage de tout" onClick={handleUnstageAll}>
+              <button type="button" className={ROW_ACTION} aria-label="Unstage de tout" data-tip="Unstage de tout" onClick={handleUnstageAll}>
                 <Icon name={IconName.Minus} />
               </button>
             </GitGroupHeader>

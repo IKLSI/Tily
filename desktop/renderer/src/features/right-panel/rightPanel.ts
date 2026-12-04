@@ -156,14 +156,7 @@ export const openWorkspaceNotes = (workspaceId: string): void => {
   showPanelView(RightPanelView.Notes)
 }
 
-const showGitGraph = (): void => {
-  useGitStore.getState().setGraphOpen(true)
-  requestAnimationFrame(requestGraphFocus)
-}
-
 export const hideGitGraph = (): void => {
   useGitStore.getState().setGraphOpen(false)
   focusActivePane()
 }
-
-export const toggleGitGraph = (): void => (useGitStore.getState().graphOpen ? hideGitGraph() : showGitGraph())

@@ -64,7 +64,7 @@ export function CloneDialog({ draft, plan, planPending, roots, busy, progress, f
   }, [])
 
   return (
-    <div className="absolute inset-0 z-30 flex items-start justify-center bg-black/30 backdrop-blur-[3px] pt-[10vh]" onPointerDown={handleBackdropPointerDown}>
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/30 backdrop-blur-[3px]" onPointerDown={handleBackdropPointerDown}>
       <form role="dialog" aria-label="Cloner un dépôt" className="flex max-h-[80vh] w-[560px] max-w-[94vw] flex-col rounded-tily-lg border border-tily-line bg-tily-raised shadow-tily-dialog" onKeyDown={handleFormKeyDown} onSubmit={handleSubmit}>
         <div className="flex items-center gap-2 border-b border-tily-line px-4 py-3">
           <h2 className="text-tily-lg font-semibold text-tily-ink">Cloner un dépôt</h2>

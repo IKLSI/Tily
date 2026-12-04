@@ -7,7 +7,8 @@ import { IconName } from '../../../components/iconName'
 import { Spinner } from '../../../components/Spinner'
 import { SettingsField } from './SettingsField'
 import { SettingsPanel } from './SettingsPanel'
-import { SETTINGS_CHECKBOX, SETTINGS_ICON_BUTTON, SETTINGS_PRIMARY } from './settingsStyles'
+import { BUTTON_FILLED, ICON_BUTTON } from '../../../components/controlStyles'
+import { SETTINGS_CHECKBOX } from './settingsStyles'
 
 interface UpdateSettingsSectionProps {
   title: string
@@ -56,13 +57,13 @@ export function UpdateSettingsSection({ title, autoCheck, onAutoCheckChange }: U
       <SettingsField label="État">
         <span className="flex items-center gap-2">
           {busy && <Spinner size={11} className="text-tily-green" />}
-          <span className={`min-w-0 flex-1 text-tily-sm ${tone}`}>{text}</span>
+          <span className={`min-w-0 text-tily-sm ${tone}`}>{text}</span>
           {info?.release && (
-            <button type="button" className={SETTINGS_PRIMARY} onClick={showUpdateDialog}>
+            <button type="button" className={BUTTON_FILLED} onClick={showUpdateDialog}>
               Voir la mise à jour
             </button>
           )}
-          <button type="button" className={SETTINGS_ICON_BUTTON} aria-label={CHECK_NOW} aria-disabled={busy} data-tip={CHECK_NOW} onClick={busy ? undefined : checkForUpdates}>
+          <button type="button" className={`${ICON_BUTTON} size-[30px]`} aria-label={CHECK_NOW} aria-disabled={busy} data-tip={CHECK_NOW} onClick={busy ? undefined : checkForUpdates}>
             <Icon name={IconName.Refresh} />
           </button>
         </span>

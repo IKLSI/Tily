@@ -16,6 +16,7 @@ interface SearchDialogProps<T extends SearchItem> {
   onRunControl?: (item: T) => void
   onRunAlt?: (item: T) => void
   footer?: string
+  centered?: boolean
   onToggleFavorite?: (item: T) => void
   notice?: string | null
   maxResults?: number
@@ -25,7 +26,7 @@ interface SearchDialogProps<T extends SearchItem> {
 const RESULT_ID_PREFIX = 'search-result-'
 const LISTBOX_ID = 'search-results'
 
-export function SearchDialog<T extends SearchItem>({ label, placeholder, emptyMessage, items, onClose, onRun, onRunAlternate, onRunControl, onRunAlt, footer, onToggleFavorite, notice, maxResults, lastItems }: SearchDialogProps<T>) {
+export function SearchDialog<T extends SearchItem>({ label, placeholder, emptyMessage, items, onClose, onRun, onRunAlternate, onRunControl, onRunAlt, footer, onToggleFavorite, notice, maxResults, lastItems, centered }: SearchDialogProps<T>) {
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -88,7 +89,7 @@ export function SearchDialog<T extends SearchItem>({ label, placeholder, emptyMe
   const handleResultPointerDown = (event: PointerEvent<HTMLButtonElement>) => event.preventDefault()
 
   return (
-    <div className="absolute inset-0 z-30 flex items-start justify-center bg-black/30 backdrop-blur-[3px] pt-[12vh]" onPointerDown={handleBackdropPointerDown}>
+    <div className={`absolute inset-0 z-30 flex justify-center bg-black/30 backdrop-blur-[3px] ${centered ? 'items-center' : 'items-start pt-[12vh]'}`} onPointerDown={handleBackdropPointerDown}>
       <div role="dialog" aria-label={label} className="flex max-h-[70vh] w-[560px] max-w-[92vw] flex-col rounded-tily-lg border border-tily-line bg-tily-raised p-2 shadow-tily-dialog" onKeyDown={keepTabInside}>
         <div className="relative flex flex-col">
           <input

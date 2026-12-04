@@ -33,7 +33,7 @@ const viewContent = (view: RightPanelView, root: string, onOpenTerminal: (path: 
 export const RightPanel = memo(function RightPanel({ view, root, width, onClose, onOpenTerminal }: RightPanelProps) {
   return (
     <aside data-right-panel="" aria-label="Panneau de droite" className="flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-tily-paper" style={{ width }}>
-      <div role="tablist" aria-label="Vue du panneau" className="flex h-[38px] shrink-0 items-end gap-[2px] border-b border-tily-line pr-[6px] pl-[8px]">
+      <div role="tablist" aria-label="Vue du panneau" className="flex h-[44px] shrink-0 items-end gap-[2px] border-b border-tily-line-soft bg-tily-panel pr-[6px] pl-[8px]">
         {VIEWS.map((entry) => {
           const selected = entry.view === view
           const handleSelect = () => showPanelView(entry.view)

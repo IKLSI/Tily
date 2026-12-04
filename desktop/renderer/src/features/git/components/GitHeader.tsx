@@ -1,8 +1,6 @@
 import type { GitState } from '../../../bridge/gitMessages'
 import { plural } from '../gitLabels'
 import { fetchRemote, pullBranch, pushBranch, refreshRepository, undoLastOperation } from '../gitRequests'
-import { toggleGitGraph } from '../../right-panel/rightPanel'
-import { useGitStore } from '../gitStore'
 import { GitAheadBehind } from './GitAheadBehind'
 import { GitToolButton } from './GitToolButton'
 import { Icon } from '../../../components/Icon'
@@ -22,7 +20,6 @@ const undoTip = ({ undo }: GitState): string => {
 
 export function GitHeader({ state, busy }: GitHeaderProps) {
   const { head, remotes } = state
-  const graphOpen = useGitStore((store) => store.graphOpen)
   const working = busy !== null
   const showTracking = head.upstream ? head.ahead > 0 || head.behind > 0 : Boolean(head.branch) && !head.unborn
   const noRemote = remotes.length === 0
@@ -36,7 +33,7 @@ export function GitHeader({ state, busy }: GitHeaderProps) {
         : `Push de « ${head.branch ?? ''} »`
 
   return (
-    <div className="flex shrink-0 flex-col gap-[4px] border-y border-tily-line bg-tily-panel px-[10px] pt-[8px] pb-[6px]">
+    <div className="flex min-h-[36px] shrink-0 flex-col justify-center gap-[4px] border-b border-tily-line bg-tily-panel px-[10px] py-[4px]">
       {showTracking && (
         <div className="flex min-w-0 items-center gap-[8px] pl-[2px] text-tily-sm">
           <span className="flex min-w-0 items-baseline gap-[8px]">
@@ -56,8 +53,7 @@ export function GitHeader({ state, busy }: GitHeaderProps) {
         <GitToolButton icon={IconName.Pull} label={head.behind > 0 ? `Pull ${head.behind}` : 'Pull'} tip={head.upstream ? `Pull depuis ${head.upstream}` : 'Aucune branche distante suivie'} disabled={working || !head.upstream} onClick={pullBranch} />
         <GitToolButton icon={IconName.Push} label={head.ahead > 0 ? `Push ${head.ahead}` : 'Push'} tip={pushTip} disabled={working || head.detached || head.unborn || noRemote} onClick={pushBranch} />
         <span className="flex-1" />
-        <GitToolButton icon={IconName.Graph} label="Graphe" tip={graphOpen ? 'Masquer le graphe' : 'Afficher le graphe'} pressed={graphOpen} onClick={toggleGitGraph} />
-        <GitToolButton icon={IconName.Undo} label="Annuler" labelClassName="@max-[300px]:hidden" tip={undoTip(state)} disabled={working || !state.undo?.available} onClick={undoLastOperation} />
+        <GitToolButton icon={IconName.Undo} label="Annuler" labelClassName="@max-[380px]:hidden" tip={undoTip(state)} disabled={working || !state.undo?.available} onClick={undoLastOperation} />
         <GitToolButton icon={IconName.Refresh} tip="Actualiser (F5)" onClick={refreshRepository} />
       </div>
     </div>

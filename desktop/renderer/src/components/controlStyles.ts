@@ -10,6 +10,14 @@ const SECONDARY_COLORS = 'border-tily-line text-tily-ink hover:border-tily-muted
 
 const DANGER_COLORS = 'border-tily-error/70 text-tily-error hover:border-tily-error hover:bg-tily-error/10 aria-disabled:hover:bg-transparent disabled:hover:bg-transparent'
 
+const FILLED_COLORS = 'border-tily-green bg-tily-green text-white hover:brightness-110 aria-disabled:hover:brightness-100 disabled:hover:brightness-100'
+
+const GHOST_COLORS = 'border-transparent text-tily-muted hover:bg-tily-green-hover hover:text-tily-ink aria-disabled:hover:bg-transparent disabled:hover:bg-transparent'
+
+export const BUTTON_FILLED = `${CONTROL_MD} ${FILLED_COLORS}`
+
+export const BUTTON_GHOST = `${CONTROL_MD} ${GHOST_COLORS}`
+
 export const BUTTON_PRIMARY = `${CONTROL_MD} ${PRIMARY_COLORS}`
 
 export const BUTTON_SECONDARY = `${CONTROL_MD} ${SECONDARY_COLORS}`

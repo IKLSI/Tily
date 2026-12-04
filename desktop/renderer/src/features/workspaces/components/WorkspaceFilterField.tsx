@@ -10,7 +10,7 @@ interface WorkspaceFilterFieldProps {
   activeWorkspaceId: string
 }
 
-const FILTER_HELP = 'Cherche dans les noms des workspaces et des onglets, les dossiers et branches des onglets et le texte des notes.\n↓ parcourt les résultats, Entrée ouvre le premier, Échap vide puis ferme le filtre.'
+const FILTER_HELP = 'Cherche dans les noms, dossiers, branches et notes.\n↓ parcourt les résultats · Entrée ouvre le premier'
 
 export function WorkspaceFilterField({ text, activeWorkspaceId }: WorkspaceFilterFieldProps) {
   const handleClose = () => {
@@ -39,16 +39,16 @@ export function WorkspaceFilterField({ text, activeWorkspaceId }: WorkspaceFilte
   }
 
   return (
-    <div className="relative mx-[8px] mb-[6px] flex shrink-0 items-center">
-      <Icon name={IconName.Search} size={12} className="pointer-events-none absolute left-[8px] text-tily-muted" />
+    <div className="relative mx-[8px] mt-[10px] mb-0 flex shrink-0 items-center">
+      <Icon name={IconName.Search} size={13} className="pointer-events-none absolute left-[10px] text-tily-muted" />
       <input
         type="text"
         value={text}
         data-workspace-filter=""
         aria-label="Filtrer workspaces et onglets"
-        placeholder="Filtrer…"
+        placeholder="Nom, dossier, branche, note…"
         spellCheck={false}
-        className="h-[28px] w-full rounded-md border border-tily-line bg-tily-paper pr-[48px] pl-[26px] text-tily-base text-tily-ink outline-none placeholder:text-tily-muted focus:border-tily-focus"
+        className="h-[32px] w-full rounded-tily border border-transparent bg-tily-panel pr-[52px] pl-[30px] text-tily-sm text-tily-ink outline-none placeholder:text-tily-muted focus:border-tily-focus focus:bg-tily-paper"
         onChange={handleChange}
         onKeyDown={handleKeyDown}
       />

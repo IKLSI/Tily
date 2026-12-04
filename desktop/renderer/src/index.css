@@ -217,6 +217,10 @@ select {
   outline: none;
 }
 
+[data-workspace-filter]:focus-visible {
+  outline: none;
+}
+
 [data-pane-search] input:focus-visible {
   outline: none;
 }

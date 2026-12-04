@@ -4,14 +4,13 @@ import { cancelUpdateDownload, closeUpdateDialog, downloadPercent, formatDate, f
 import { keepTabInside } from '../../../components/focusTrap'
 import { ReleaseHistoryItem } from '../../settings/components/ReleaseHistoryItem'
 import { ReleaseNote } from './ReleaseNote'
-import { SETTINGS_BUTTON, SETTINGS_HINT, SETTINGS_SECONDARY } from '../../settings/components/settingsStyles'
+import { BUTTON_DANGER, BUTTON_FILLED, BUTTON_GHOST } from '../../../components/controlStyles'
+import { SETTINGS_HINT, SETTINGS_SECONDARY } from '../../settings/components/settingsStyles'
 
 interface UpdateDialogProps {
   info: UpdateInfo
   release: UpdateRelease
 }
-
-const PRIMARY = `${SETTINGS_BUTTON} border-tily-green text-tily-green-deep hover:bg-tily-green-soft`
 
 const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {
   if (event.target === event.currentTarget) {
@@ -41,20 +40,20 @@ export function UpdateDialog({ info, release }: UpdateDialogProps) {
   const renderPrimary = () => {
     if (info.blocked) {
       return (
-        <button ref={primaryRef} type="button" className={PRIMARY} onClick={handleOpenPage}>
+        <button ref={primaryRef} type="button" className={BUTTON_FILLED} onClick={handleOpenPage}>
           Télécharger depuis GitHub
         </button>
       )
     }
     if (downloading) {
       return (
-        <button ref={primaryRef} type="button" className={SETTINGS_SECONDARY} onClick={cancelUpdateDownload}>
+        <button ref={primaryRef} type="button" className={BUTTON_DANGER} onClick={cancelUpdateDownload}>
           Annuler le téléchargement
         </button>
       )
     }
     return (
-      <button ref={primaryRef} type="button" className={PRIMARY} data-tip="Installer la mise à jour" onClick={installUpdate}>
+      <button ref={primaryRef} type="button" className={BUTTON_FILLED} data-tip="Installer la mise à jour" onClick={installUpdate}>
         {info.status === UpdateStatus.Failed ? 'Réessayer' : 'Installer et redémarrer'}
       </button>
     )
@@ -102,7 +101,7 @@ export function UpdateDialog({ info, release }: UpdateDialogProps) {
               Voir sur GitHub
             </button>
           )}
-          <button type="button" className={`${SETTINGS_SECONDARY} ml-auto`} onClick={closeUpdateDialog}>
+          <button type="button" className={`${BUTTON_GHOST} ml-auto`} onClick={closeUpdateDialog}>
             Plus tard
           </button>
           {renderPrimary()}

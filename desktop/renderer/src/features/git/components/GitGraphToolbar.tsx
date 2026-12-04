@@ -36,7 +36,7 @@ export function GitGraphToolbar({ referencesShown, onToggleReferences }: GitGrap
         role="radio"
         aria-checked={entry.scope === scope}
         data-tip={entry.tip}
-        className={`rounded-tily-sm px-[7px] py-[1px] text-tily-xs ${entry.scope === scope ? 'bg-tily-green-soft text-tily-green-deep' : 'text-tily-muted hover:text-tily-ink'}`}
+        className={`rounded-tily-sm px-[10px] py-[2px] text-tily-xs font-medium ${entry.scope === scope ? 'bg-tily-green-soft text-tily-green-deep' : 'text-tily-muted hover:text-tily-ink'}`}
         onClick={handleScope}
       >
         {entry.label}
@@ -56,12 +56,13 @@ export function GitGraphToolbar({ referencesShown, onToggleReferences }: GitGrap
       >
         <Icon name={IconName.Sidebar} />
       </button>
-      {!history && <span className="shrink-0 text-tily-xs text-tily-muted">Chargement de l’historique…</span>}
+      <span className="shrink-0 text-tily-xs font-semibold tracking-[0.06em] text-tily-muted uppercase">Historique</span>
+      {!history && <span className="shrink-0 text-tily-xs text-tily-muted">Chargement…</span>}
       <span className="flex-1" />
       <button type="button" className={PANEL_HEADER_BUTTON} aria-label="Rechercher un commit" data-tip="Rechercher un commit" aria-disabled={!history || history.commits.length === 0} onClick={handleSearch}>
         <Icon name={IconName.Search} />
       </button>
-      <div role="radiogroup" aria-label="Branches affichées" className="flex shrink-0 rounded-tily bg-tily-paper p-[2px]">
+      <div role="radiogroup" aria-label="Branches affichées" className="flex shrink-0 gap-[2px] rounded-tily border border-tily-line bg-tily-paper p-[2px]">
         {SCOPES.map(renderScope)}
       </div>
       <button type="button" className={PANEL_HEADER_BUTTON} aria-label="Fermer le graphe" data-tip="Fermer le graphe (Échap)" onClick={hideGitGraph}>
