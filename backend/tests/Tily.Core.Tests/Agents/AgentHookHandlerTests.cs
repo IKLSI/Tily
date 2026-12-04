@@ -193,6 +193,83 @@ public sealed class AgentHookHandlerTests : IDisposable
             ? Directory.EnumerateFiles(_handler.PreviewDirectory, "*.json").Select(file => JsonNode.Parse(File.ReadAllText(file, Encoding.UTF8))!["path"]!.GetValue<string>()).ToList()
             : [];
 
+    [Fact]
+    public void Handle_WhenToolFinished_ThenKeepsToolUntilStop()
+    {
+        Run("{ \"hook_event_name\": \"UserPromptSubmit\" }");
+        var afterTool = Run("{ \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Edit\" }");
+        var afterStop = Run("{ \"hook_event_name\": \"Stop\" }");
+
+        Assert.Equal("Edit", afterTool["tool"]!.GetValue<string>());
+        Assert.Null(afterStop["tool"]);
+    }
+
+    [Fact]
+    public void Handle_WhenSubagentsStartAndStop_ThenTracksThemWithoutChangingState()
+    {
+        Run("{ \"hook_event_name\": \"UserPromptSubmit\" }");
+        Run("{ \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\" }");
+        var started = Run("{ \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a2\" }");
+        var stopped = Run("{ \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\" }");
+        var unknownStop = Run("{ \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"zz\" }");
+        var reset = Run("{ \"hook_event_name\": \"Stop\" }");
+
+        Assert.Equal(2, started["subagents"]!.AsArray().Count);
+        Assert.Equal("working", started["state"]!.GetValue<string>());
+        Assert.Equal(["a2"], stopped["subagents"]!.AsArray().Select(id => id!.GetValue<string>()).ToList());
+        Assert.Single(unknownStop["subagents"]!.AsArray());
+        Assert.Empty(reset["subagents"]!.AsArray());
+    }
+
+    [Fact]
+    public void Handle_WhenStopped_ThenWritesContextTokensFromTranscriptUsage()
+    {
+        Directory.CreateDirectory(_directory);
+        var transcript = Path.Combine(_directory, "usage.jsonl");
+        File.WriteAllText(transcript, "{\"type\":\"assistant\",\"message\":{\"usage\":{\"input_tokens\":10,\"cache_read_input_tokens\":1000,\"cache_creation_input_tokens\":90},\"content\":[]}}\n");
+
+        var state = Run(JsonSerializer.Serialize(new { hook_event_name = "Stop", transcript_path = transcript }));
+
+        Assert.Equal(1100, state["contextTokens"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void Handle_WhenOtherEventFollows_ThenKeepsContextTokens()
+    {
+        Directory.CreateDirectory(_directory);
+        var transcript = Path.Combine(_directory, "usage.jsonl");
+        File.WriteAllText(transcript, "{\"type\":\"assistant\",\"message\":{\"usage\":{\"input_tokens\":500},\"content\":[]}}\n");
+        Run(JsonSerializer.Serialize(new { hook_event_name = "Stop", transcript_path = transcript }));
+
+        var state = Run("{ \"hook_event_name\": \"UserPromptSubmit\" }");
+
+        Assert.Equal(500, state["contextTokens"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void Handle_WhenSubagentEventArrivesWithoutLiveState_ThenWritesNothing()
+    {
+        _handler.Handle("{ \"hook_event_name\": \"SubagentStop\", \"agent_id\": \"a1\" }");
+        Assert.False(File.Exists(_handler.StateFile));
+
+        Run("{ \"hook_event_name\": \"Stop\" }");
+        _handler.Handle("{ \"hook_event_name\": \"SubagentStart\", \"agent_id\": \"a1\" }");
+
+        Assert.Equal("done", JsonNode.Parse(File.ReadAllText(_handler.StateFile))!["state"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Handle_WhenTranscriptModelIsExtended_ThenWritesMillionTokenWindow()
+    {
+        Directory.CreateDirectory(_directory);
+        var transcript = Path.Combine(_directory, "extended.jsonl");
+        File.WriteAllText(transcript, "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-opus[1m]\",\"usage\":{\"input_tokens\":300000},\"content\":[]}}\n");
+
+        var state = Run(JsonSerializer.Serialize(new { hook_event_name = "Stop", transcript_path = transcript }));
+
+        Assert.Equal(1_000_000, state["contextWindow"]!.GetValue<int>());
+    }
+
     private JsonNode Run(string payload)
     {
         _handler.Handle(payload);

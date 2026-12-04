@@ -5,9 +5,12 @@ using Tily.Core.Session;
 
 namespace Tily.Core.Agents;
 
+public sealed record ContextUsage(int Tokens, string? Model);
+
 public static class AgentHookInput
 {
     public const int TranscriptTailLines = 200;
+    public const int ContextTailLines = 40;
 
     private const string AssistantMarker = "\"type\":\"assistant\"";
     private const int ChunkSize = 64 * 1024;
@@ -44,6 +47,59 @@ public static class AgentHookInput
 
         return toolInput.ToJsonString(CompactOptions);
     }
+
+    public static ContextUsage? ContextUsageOf(JsonObject hook)
+    {
+        var transcript = Text(hook["transcript_path"]);
+        if (string.IsNullOrWhiteSpace(transcript) || !File.Exists(transcript))
+        {
+            return null;
+        }
+
+        IReadOnlyList<string> lines;
+        try
+        {
+            lines = TailLines(transcript, ContextTailLines);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        foreach (var line in lines.Where(line => line.Contains(AssistantMarker, StringComparison.Ordinal)).Reverse())
+        {
+            var usage = UsageOf(line);
+            if (usage is not null)
+            {
+                return usage;
+            }
+        }
+
+        return null;
+    }
+
+    private static ContextUsage? UsageOf(string line)
+    {
+        JsonObject? entry;
+        try
+        {
+            entry = JsonNode.Parse(line) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        if (entry is null || Text(entry["type"]) != "assistant" || entry["isSidechain"] is JsonValue sidechain && sidechain.TryGetValue<bool>(out var isSidechain) && isSidechain || entry["message"]?["usage"] is not JsonObject usage)
+        {
+            return null;
+        }
+
+        var total = Count(usage["input_tokens"]) + Count(usage["cache_read_input_tokens"]) + Count(usage["cache_creation_input_tokens"]);
+        return total > 0 ? new ContextUsage(total, Text(entry["message"]?["model"])) : null;
+    }
+
+    private static int Count(JsonNode? node) => node is JsonValue value && value.TryGetValue<int>(out var count) ? count : 0;
 
     public static string? LastAssistantText(JsonObject hook)
     {

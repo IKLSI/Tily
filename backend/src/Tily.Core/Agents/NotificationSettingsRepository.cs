@@ -8,6 +8,8 @@ public sealed record NotificationSettingsModel(bool SystemNotification = true, s
 {
     public AttentionEffectModel DoneEffect { get; init; } = AttentionEffectModel.DefaultDone;
     public AttentionEffectModel WaitingEffect { get; init; } = AttentionEffectModel.DefaultWaiting;
+    public bool Companions { get; init; }
+    public bool CompanionSubagents { get; init; } = true;
 
     public const string NoSound = "none";
     public const string DefaultSound = "Glass";

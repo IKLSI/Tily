@@ -49,7 +49,14 @@ public sealed class AgentStateRepository
             return null;
         }
 
-        return new AgentStateModel(file.Agent.Trim().ToLowerInvariant(), state, SingleLine(file.Message), SingleLine(file.Detail)) { UpdatedAtUtc = writtenAtUtc };
+        return new AgentStateModel(file.Agent.Trim().ToLowerInvariant(), state, SingleLine(file.Message), SingleLine(file.Detail))
+        {
+            UpdatedAtUtc = writtenAtUtc,
+            Tool = string.IsNullOrWhiteSpace(file.Tool) ? null : file.Tool.Trim(),
+            ContextTokens = file.ContextTokens is > 0 ? file.ContextTokens : null,
+            ContextWindow = file.ContextWindow is > 0 ? file.ContextWindow : null,
+            Subagents = file.Subagents?.Count ?? 0
+        };
     }
 
     private static string? SingleLine(string? detail)
