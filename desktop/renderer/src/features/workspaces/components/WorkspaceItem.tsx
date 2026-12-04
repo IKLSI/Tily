@@ -13,6 +13,7 @@ import { CommandNoticeIcon } from '../../terminal/components/CommandNoticeIcon'
 import { useCommandStore } from '../../terminal/commandStore'
 import { workspaceCommandNotice } from '../../terminal/commandNotices'
 import { WorkspaceTabRow } from './WorkspaceTabRow'
+import { WorkspaceNewTabButton } from './WorkspaceNewTabButton'
 import { COLLAPSE_KEY, EXPAND_KEY, isMenuKey, menuRequestFor, MOVE_KEYS, PANEL_CLOSE_BUTTON, PANEL_DROP_LINE, PANEL_NOTE_BUTTON, panelFiltered, type PanelMenuRequest, type WorkspacePanelActions } from './workspacePanel'
 
 interface WorkspaceItemProps {
@@ -157,6 +158,7 @@ export const WorkspaceItem = memo(function WorkspaceItem({ workspace, workspaceN
           </button>
         )}
         {!expanded && commandNotice && <CommandNoticeIcon notice={commandNotice} />}
+        <WorkspaceNewTabButton workspaceId={id} name={name} actions={actions} />
         <span className="relative flex shrink-0">
           <button type="button" className={`peer ${PANEL_CLOSE_BUTTON}`} data-tip="Fermer le workspace" aria-label={`Fermer le workspace ${name}`} onClick={handleClose}>
             <Icon name={IconName.Close} size={10} />
