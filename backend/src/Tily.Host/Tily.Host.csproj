@@ -15,7 +15,7 @@
   </ItemGroup>
   <Target Name="RemoveDebuggerLibraries" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
-      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'libmscordbi' Or '%(Filename)' == 'libmscordaccore'" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'libmscordbi' Or '%(Filename)' == 'libmscordaccore' Or '%(Filename)' == 'libclrgc' Or '%(Filename)' == 'libclrgcexp' Or '%(Filename)' == 'createdump' Or '%(Filename)' == 'ModelContextProtocol.Core' Or '%(Filename)' == 'Microsoft.Extensions.AI.Abstractions' Or '%(Filename)' == 'Microsoft.Extensions.Logging.Abstractions' Or '%(Filename)' == 'Microsoft.Extensions.DependencyInjection.Abstractions'" />
     </ItemGroup>
   </Target>
 </Project>
