@@ -17,8 +17,6 @@ interface ShellSettingsSectionProps {
 }
 
 const EDITOR_ID = 'settings-editor'
-const AVAILABLE = 'Disponible'
-const MISSING = 'Introuvable'
 
 export function ShellSettingsSection({ title, shellSettings, shells, editor, onShellChange, onEditorChange, onPickShell, onPickEditor }: ShellSettingsSectionProps) {
   const handleEditorChange = (event: ChangeEvent<HTMLInputElement>) => onEditorChange(event.target.value)
@@ -29,10 +27,8 @@ export function ShellSettingsSection({ title, shellSettings, shells, editor, onS
         const id = `settings-shell-${shell.id}`
         const handleChange = (event: ChangeEvent<HTMLInputElement>) => onShellChange(shell.id, event.target.value)
         const handlePick = () => onPickShell(shell.id)
-        const status = shell.available ? AVAILABLE : MISSING
-        const marker = <span className={`size-1.5 shrink-0 rounded-full ${shell.available ? 'bg-tily-green' : 'bg-tily-warning'}`} role="img" aria-label={status} data-tip={status} />
         return (
-          <SettingsField key={shell.id} label={shell.name} htmlFor={id} marker={marker}>
+          <SettingsField key={shell.id} label={shell.name} htmlFor={id}>
             <span className="flex gap-1">
               <input id={id} type="text" className={SETTINGS_INPUT} value={shells[shell.id] ?? ''} placeholder={shell.defaultExecutable} spellCheck={false} onChange={handleChange} />
               <BrowseButton tip={`Choisir l’exécutable de ${shell.name}`} onClick={handlePick} />
