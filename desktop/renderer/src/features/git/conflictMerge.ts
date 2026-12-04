@@ -14,7 +14,7 @@ import { pickBlocks, resultBlocksField, resultHistory, unresolvedCount, type Blo
 import { blockOffsets, syncScroll } from './conflictScroll'
 import { at } from './conflictAccess'
 
-export interface ConflictMergeParents {
+interface ConflictMergeParents {
   ours: HTMLElement
   result: HTMLElement
   theirs: HTMLElement
@@ -22,7 +22,7 @@ export interface ConflictMergeParents {
 
 export type SideChecks = Record<ConflictSide, PickCheck>
 
-export interface ConflictMergeHandlers {
+interface ConflictMergeHandlers {
   onStatus: (unresolved: number) => void
   onSides: (checks: SideChecks) => void
   onChange: () => void

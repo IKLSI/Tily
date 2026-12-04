@@ -1,7 +1,7 @@
 import type { IMarker, Terminal } from '@xterm/xterm'
 import { PaneStateKind, usePaneStore } from '../terminal/paneStore'
 import { formatCommandDuration } from '../terminal/commandNotices'
-import { commandTracking, nextOutputRow, onCommandFinished, type FinishedCommand } from '../terminal/commandOutput'
+import { ALTERNATE_BUFFER, commandTracking, nextOutputRow, onCommandFinished, type FinishedCommand } from '../terminal/commandOutput'
 import { terminalRegistry } from '../terminal/terminalRegistry'
 import { lastContentRow, logicalLinesBetween, recentText } from '../terminal/terminalText'
 import { flagArgument, numberArgument, textArgument, type McpArguments } from './mcpArguments'
@@ -15,7 +15,6 @@ const SETTLE_POLL_MS = 50
 const SETTLE_QUIET_MS = 250
 const SETTLE_MAX_MS = 1500
 const TAIL_LINES = 20
-const ALTERNATE_BUFFER = 'alternate'
 const REGEX_SPECIALS = /[.*+?^${}()|[\]\\]/g
 const UNTRACKED_END =
   'Ce shell ne signale pas la fin de ses commandes à Tily (seuls zsh et bash le font) : attendez plutôt un texte avec pattern.'

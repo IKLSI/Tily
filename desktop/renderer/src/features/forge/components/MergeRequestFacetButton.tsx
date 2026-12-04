@@ -3,7 +3,7 @@ import { ActionMenu, type ActionMenuItem } from '../../../components/ActionMenu'
 import { Icon } from '../../../components/Icon'
 import { IconName } from '../../../components/iconName'
 
-export interface FacetOption {
+interface FacetOption {
   id: string
   label: string
 }

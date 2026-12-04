@@ -1,14 +1,14 @@
-export const hexToRgb = (hex: string): [number, number, number] => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16)) as [number, number, number]
+const hexToRgb = (hex: string): [number, number, number] => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16)) as [number, number, number]
 
 export const EFFECT_MS = 2000
 export const EASE_OUT = 'cubic-bezier(.16, 1, .3, 1)'
 
 const LAYER_ID = 'tily-attention-effects'
 const MAX_STEP = 4
-const FRAME_MS = 16.67
+export const FRAME_MS = 16.67
 const FADE_SHARE = 0.25
 
-export type CanvasDraw = (progress: number, step: number, fade: number) => void
+type CanvasDraw = (progress: number, step: number, fade: number) => void
 
 export const easeOut = (progress: number): number => 1 - (1 - progress) ** 4
 

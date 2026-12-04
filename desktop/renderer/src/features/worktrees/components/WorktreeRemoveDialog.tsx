@@ -3,7 +3,7 @@ import type { WorktreeRemoval } from '../worktreeStore'
 import { cancelWorktreeRemoval, changeWorktreeRemoval, confirmWorktreeRemoval } from '../worktreeActions'
 import { keepTabInside } from '../../../components/focusTrap'
 import { InfoTip } from '../../../components/InfoTip'
-import { SETTINGS_BUTTON, SETTINGS_SECONDARY } from '../../settings/components/settingsStyles'
+import { SETTINGS_BUTTON, SETTINGS_CHECKBOX, SETTINGS_SECONDARY } from '../../settings/components/settingsStyles'
 import { WorktreeFailureDetails } from './WorktreeFailureDetails'
 import { WorktreePathLabel } from './WorktreePathLabel'
 
@@ -13,7 +13,6 @@ interface WorktreeRemoveDialogProps {
 
 const DANGER = `${SETTINGS_BUTTON} border-tily-error text-tily-error hover:bg-tily-green-hover aria-disabled:cursor-default aria-disabled:opacity-50`
 const ARM_DELAY_MS = 600
-const CHECK_LABEL = 'flex items-center gap-2 text-tily-sm text-tily-ink'
 const ROW_LABEL = 'flex min-h-[28px] items-center text-tily-sm text-tily-muted'
 const ROW_VALUE = 'flex min-h-[28px] min-w-0 items-center'
 
@@ -85,7 +84,7 @@ export function WorktreeRemoveDialog({ removal }: WorktreeRemoveDialogProps) {
               <span className={ROW_LABEL}>Branche</span>
               <span className={`${ROW_VALUE} gap-4`}>
                 <span className="min-w-0 truncate text-tily-sm text-tily-ink">{branch}</span>
-                <label className={`${CHECK_LABEL} shrink-0`}>
+                <label className={`${SETTINGS_CHECKBOX} shrink-0`}>
                   <input type="checkbox" checked={keepBranch} onChange={handleKeepBranchChange} />
                   Garder
                 </label>
@@ -105,7 +104,7 @@ export function WorktreeRemoveDialog({ removal }: WorktreeRemoveDialogProps) {
                   ))}
                 </ul>
                 <span className="flex items-center gap-1.5">
-                  <label className={CHECK_LABEL}>
+                  <label className={SETTINGS_CHECKBOX}>
                     <input type="checkbox" checked={closePanes} onChange={handleClosePanesChange} />
                     Fermer ces onglets et panes
                   </label>
@@ -117,7 +116,7 @@ export function WorktreeRemoveDialog({ removal }: WorktreeRemoveDialogProps) {
           )}
           <span className={ROW_LABEL}>Base</span>
           <span className={`${ROW_VALUE} gap-1.5`}>
-            <label className={CHECK_LABEL}>
+            <label className={SETTINGS_CHECKBOX}>
               <input type="checkbox" checked={dropDatabase} onChange={handleDropDatabaseChange} />
               Supprimer la réplique
             </label>

@@ -6,11 +6,11 @@ namespace Tily.Core.Tests.Activity;
 public sealed class MacProcessProbeTests
 {
     [Fact]
-    public void Counters_WhenCurrentProcess_ThenReportsResidentMemory()
+    public void Counters_WhenCurrentProcess_ThenReportsPhysicalFootprint()
     {
         var counters = new MacProcessProbe().Counters(Environment.ProcessId);
 
-        Assert.True(counters!.ResidentBytes > 1024 * 1024, "La mémoire résidente du processus courant doit dépasser 1 Mo.");
+        Assert.True(counters!.PhysicalFootprintBytes > 1024 * 1024, "L'empreinte mémoire du processus courant doit dépasser 1 Mo.");
     }
 
     [Fact]

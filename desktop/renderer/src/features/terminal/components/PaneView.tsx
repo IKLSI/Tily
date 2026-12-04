@@ -24,6 +24,7 @@ import { useShortcutTip } from '../../keyboard/shortcutLabels'
 import { usePaneHeaderTips } from '../paneHeaderTips'
 import { beginPaneDrag } from '../paneDrag'
 import { TerminalContextMenu, type TerminalMenuActions, type TerminalMenuRequest } from './TerminalContextMenu'
+import { PANE_ICON_PROPS } from '../../../components/paneIconProps'
 
 interface PaneViewProps {
   pane: Pane
@@ -45,25 +46,23 @@ const HEADER_BUTTON = 'flex h-5 w-5 shrink-0 cursor-pointer items-center justify
 const BUTTON_SELECTOR = 'button'
 const SINGLE_CLICK = 1
 const SECONDARY_BUTTON = `${HEADER_BUTTON} @max-[280px]:hidden`
-const ICON_SIZE = 12
-const ICON_PROPS = { width: ICON_SIZE, height: ICON_SIZE, viewBox: '0 0 12 12', fill: 'none', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
 const CopyIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <rect x="4" y="4" width="6.5" height="6.5" rx="1" />
     <path d="M8 4V2.5A1 1 0 0 0 7 1.5H2.5a1 1 0 0 0-1 1V7a1 1 0 0 0 1 1H4" />
   </svg>
 )
 
 const EditorIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <path d="M4 3 1.5 6 4 9" />
     <path d="M8 3l2.5 3L8 9" />
   </svg>
 )
 
 const FolderIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <path d="M1.5 2.75h3l1 1h5v5.5h-9z" />
   </svg>
 )
@@ -74,7 +73,7 @@ const LAST_FOLDER = /([^/]+)\/*$/
 const lastFolder = (path: string): string => LAST_FOLDER.exec(path)?.[1] ?? path
 
 const BranchIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <circle cx="3" cy="2.5" r="1.2" />
     <circle cx="3" cy="9.5" r="1.2" />
     <circle cx="9" cy="4" r="1.2" />
@@ -83,14 +82,14 @@ const BranchIcon = () => (
 )
 
 const SplitIcon = ({ horizontal }: { horizontal: boolean }) => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <rect x="1.5" y="1.5" width="9" height="9" rx="1.5" />
     {horizontal ? <line x1="6" y1="1.5" x2="6" y2="10.5" /> : <line x1="1.5" y1="6" x2="10.5" y2="6" />}
   </svg>
 )
 
 const UnzoomIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <path d="M4.5 1.5v3h-3M7.5 1.5v3h3M4.5 10.5v-3h-3M7.5 10.5v-3h3" />
   </svg>
 )
@@ -102,14 +101,14 @@ const TRAILING_SLASH = /\/$/
 const addressOf = (url: string): string => url.replace(TRAILING_SLASH, '')
 
 const GlobeIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <circle cx="6" cy="6" r="4.5" />
     <path d="M1.5 6h9M6 1.5c-1.6 1.6-1.6 7.4 0 9M6 1.5c1.6 1.6 1.6 7.4 0 9" />
   </svg>
 )
 
 const CloseIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <line x1="3" y1="3" x2="9" y2="9" />
     <line x1="9" y1="3" x2="3" y2="9" />
   </svg>

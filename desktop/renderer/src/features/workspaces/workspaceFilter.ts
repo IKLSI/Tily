@@ -2,14 +2,14 @@ import type { GitContext } from '../../bridge/messages'
 import { panesOf, type Session, type Tab } from '../../model/session'
 import { filterSearchItems, type SearchItem } from '../palette/searchFilter'
 
-export interface WorkspaceFilter {
+interface WorkspaceFilter {
   matched: Set<string>
   context: Set<string>
   shownWorkspaces: Set<string>
   shownTabs: Set<string>
 }
 
-export interface FilterTarget {
+interface FilterTarget {
   workspaceId: string
   tabId?: string
 }

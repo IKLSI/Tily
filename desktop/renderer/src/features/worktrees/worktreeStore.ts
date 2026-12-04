@@ -39,7 +39,7 @@ export interface WorktreeTask {
   removal?: WorktreeRemoval
 }
 
-export interface WorktreePurge {
+interface WorktreePurge {
   name: string
   files: number
   elapsedMs: number

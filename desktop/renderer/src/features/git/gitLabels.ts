@@ -68,13 +68,6 @@ export const plural = (count: number, singular: string, several: string): string
 
 export const currentName = (head: GitHead): string => head.branch ?? 'HEAD'
 
-export const headSummary = (head: GitHead): string => {
-  if (head.detached) {
-    return `HEAD détachée sur ${shortSha(head.sha)}`
-  }
-  return head.unborn ? `${head.branch ?? 'main'} · aucun commit` : (head.branch ?? 'HEAD')
-}
-
 export const relativeDate = (unixSeconds: number, short = false): string => {
   const format = short ? shortRelativeFormat : relativeFormat
   const now = Date.now() / 1000

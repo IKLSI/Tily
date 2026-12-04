@@ -1,6 +1,6 @@
 import { PaneStateKind, usePaneStore } from '../terminal/paneStore'
 import { formatCommandDuration } from '../terminal/commandNotices'
-import { commandTracking } from '../terminal/commandOutput'
+import { ALTERNATE_BUFFER, ENTER, commandTracking } from '../terminal/commandOutput'
 import { textArgument, type McpArguments } from './mcpArguments'
 import { describeCommand, type McpCommand } from './mcpCommands'
 import { paneLabel, requireConsent } from './mcpConsent'
@@ -10,10 +10,7 @@ import { outputSettled } from './mcpWaitFor'
 const START_TIMEOUT_MS = 3000
 const STOP_TIMEOUT_MS = 3000
 const POLL_MS = 50
-const ENTER = '\r'
 const CTRL_C = '\x03'
-const ALTERNATE_BUFFER = 'alternate'
-
 enum RunOutcome {
   Running = 'running',
   Finished = 'finished',

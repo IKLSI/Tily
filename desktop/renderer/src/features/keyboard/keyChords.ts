@@ -56,7 +56,7 @@ const keyOf = (event: KeyboardEvent): string | null => {
 
 export const isLetterKey = (key: string): boolean => LETTER.test(key)
 
-export const isCharacterKey = (key: string): boolean => (key.length === 1 && !isLetterKey(key)) || key === PLUS
+const isCharacterKey = (key: string): boolean => (key.length === 1 && !isLetterKey(key)) || key === PLUS
 
 export const isPrintableKey = (key: string): boolean => key.length === 1 || key === PLUS || key === SPACE
 
@@ -64,7 +64,7 @@ export const isFunctionKey = (key: string): boolean => FUNCTION_KEY.test(key)
 
 export const chordKey = (chord: string): string => chord.slice(chord.lastIndexOf(SEPARATOR) + 1)
 
-export const chordHas = (chord: string, modifier: string): boolean => chord.split(SEPARATOR).slice(0, -1).includes(modifier)
+const chordHas = (chord: string, modifier: string): boolean => chord.split(SEPARATOR).slice(0, -1).includes(modifier)
 
 export const hasCtrl = (chord: string): boolean => chordHas(chord, CTRL)
 

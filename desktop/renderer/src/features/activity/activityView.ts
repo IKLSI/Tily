@@ -7,7 +7,7 @@ export interface Usage {
   count: number
 }
 
-export interface TabUsage {
+interface TabUsage {
   id: string
   workspaceName: string
   tabName: string
@@ -15,12 +15,12 @@ export interface TabUsage {
   processes: ProcessUsage[]
 }
 
-export interface NamedUsage {
+interface NamedUsage {
   name: string
   usage: Usage
 }
 
-export interface CategoryUsage {
+interface CategoryUsage {
   category: ProcessCategory
   usage: Usage
   names: NamedUsage[]

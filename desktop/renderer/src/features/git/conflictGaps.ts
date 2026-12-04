@@ -24,7 +24,7 @@ export interface GapHandlers {
   toggleBlock: (conflict: number, side: ConflictSide) => void
 }
 
-export interface AlignmentInput {
+interface AlignmentInput {
   bounds: number[]
   counts: number[]
   targets: number[]

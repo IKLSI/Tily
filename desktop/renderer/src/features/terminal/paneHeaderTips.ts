@@ -1,7 +1,7 @@
 import { Command } from '../keyboard/commands'
 import { useShortcutTip } from '../keyboard/shortcutLabels'
 
-export interface PaneHeaderTips {
+interface PaneHeaderTips {
   splitSideBySide: string
   splitTopBottom: string
   reduce: string

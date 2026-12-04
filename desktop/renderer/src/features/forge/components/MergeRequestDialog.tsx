@@ -19,12 +19,10 @@ import { MergeRequestFormMode, useMergeRequestFormStore } from '../mergeRequestF
 import { keepTabInside } from '../../../components/focusTrap'
 import { ForgeChoicePicker } from './ForgeChoicePicker'
 import { MergeRequestBranchFields } from './MergeRequestBranchFields'
-import { SETTINGS_BUTTON, SETTINGS_HINT, SETTINGS_INPUT, SETTINGS_LABEL, SETTINGS_SECONDARY } from '../../settings/components/settingsStyles'
+import { SETTINGS_BUTTON, SETTINGS_CHECKBOX, SETTINGS_HINT, SETTINGS_INPUT, SETTINGS_LABEL, SETTINGS_SECONDARY } from '../../settings/components/settingsStyles'
 import { Spinner } from '../../../components/Spinner'
 
 const PRIMARY = `${SETTINGS_BUTTON} flex items-center gap-2 border-tily-green text-tily-green-deep hover:bg-tily-green-soft disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent`
-const CHECK_LABEL = 'flex items-center gap-2 text-tily-sm text-tily-ink'
-
 const DANGER = `${SETTINGS_BUTTON} mr-auto border-tily-error text-tily-error hover:bg-tily-green-hover disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent`
 
 const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -120,7 +118,7 @@ export function MergeRequestDialog() {
                   </div>
                 </div>
                 <ForgeChoicePicker label="Labels" options={labels} selected={fields.labels} multiple emptyMessage="Aucun label dans ce projet." disabled={submitting} onToggle={toggleMergeRequestFormLabel} />
-                <label className={CHECK_LABEL}>
+                <label className={SETTINGS_CHECKBOX}>
                   <input type="checkbox" checked={fields.draft} onChange={handleDraftChange} />
                   {editing ? 'Brouillon' : 'Créer en brouillon'}
                 </label>

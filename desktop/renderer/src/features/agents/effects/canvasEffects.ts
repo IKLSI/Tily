@@ -1,4 +1,4 @@
-import { EFFECT_MS, animateCanvas, easeOut, pick, randomBetween, shadesOf, spawnOverlay } from './effectKit'
+import { EFFECT_MS, FRAME_MS, animateCanvas, easeOut, pick, randomBetween, shadesOf, spawnOverlay } from './effectKit'
 
 const CONFETTI_MS = 2600
 const CONFETTI_PIECES = 160
@@ -9,8 +9,6 @@ const MATRIX_MS = 2400
 const MATRIX_GLYPHS = 'アイウエオカキクケコサシスセソタチツテト0123456789ABCDEF<>/{}=*+'
 const MATRIX_SIZE = 16
 const WARP_STARS = 260
-const FRAME_MS = 16.67
-
 interface ConfettiPiece {
   x: number
   y: number

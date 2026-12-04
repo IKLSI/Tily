@@ -6,10 +6,7 @@ namespace Tily.Core.Appearance;
 
 public sealed record AppearanceStateModel(AccentThemeModel Theme, string DefaultColor, string ColorScheme);
 
-public sealed record FolderProjectModel(string Path, string? Project, string? Color)
-{
-    public string? ProjectName => Project is null ? null : System.IO.Path.GetFileName(Project);
-}
+public sealed record FolderProjectModel(string Path, string? Project, string? Color);
 
 public static class AccentResolver
 {

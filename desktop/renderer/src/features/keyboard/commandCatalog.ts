@@ -6,7 +6,7 @@ export interface CommandEntry {
   hint?: string
 }
 
-export interface CommandGroup {
+interface CommandGroup {
   title: string
   entries: CommandEntry[]
 }

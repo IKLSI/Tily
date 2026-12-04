@@ -8,7 +8,7 @@ export interface SideLine {
   line: number
 }
 
-export interface PickGutterInput {
+interface PickGutterInput {
   lineAt: (lineNumber: number) => SideLine | null
   isPicked: (state: EditorState, target: SideLine) => boolean
   changed: (update: ViewUpdate) => boolean

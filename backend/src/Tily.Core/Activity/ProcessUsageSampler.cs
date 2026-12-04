@@ -58,7 +58,7 @@ public sealed class ProcessUsageSampler
                 ? (counters.CpuTime - previous).TotalMilliseconds / elapsedMilliseconds * 100
                 : 0;
             _previousCpu[process.Id] = counters.CpuTime;
-            usages.Add(new ProcessUsageModel(process.Id, process.Name, depth, category, Math.Round(Math.Max(0, cpu), 1), Math.Round(counters.ResidentBytes / BytesPerMegabyte, 1)));
+            usages.Add(new ProcessUsageModel(process.Id, process.Name, depth, category, Math.Round(Math.Max(0, cpu), 1), Math.Round(counters.PhysicalFootprintBytes / BytesPerMegabyte, 1)));
         }
 
         return usages;

@@ -22,7 +22,16 @@ public sealed class MacProcessProbe : IProcessProbe
         var span = buffer.AsSpan();
         var machTicks = BinaryPrimitives.ReadUInt64LittleEndian(span[LibProcApi.TotalUserTimeOffset..]) + BinaryPrimitives.ReadUInt64LittleEndian(span[LibProcApi.TotalSystemTimeOffset..]);
         var cpuTime = TimeSpan.FromTicks((long)(machTicks * _nanosecondsPerMachTick / NanosecondsPerTick));
-        return new ProcessCountersModel(cpuTime, (long)BinaryPrimitives.ReadUInt64LittleEndian(span[LibProcApi.ResidentSizeOffset..]));
+        var residentBytes = (long)BinaryPrimitives.ReadUInt64LittleEndian(span[LibProcApi.ResidentSizeOffset..]);
+        return new ProcessCountersModel(cpuTime, PhysicalFootprint(processId) ?? residentBytes);
+    }
+
+    private static long? PhysicalFootprint(int processId)
+    {
+        var buffer = new byte[LibProcApi.ResourceUsageSize];
+        return LibProcApi.proc_pid_rusage(processId, LibProcApi.ResourceUsageFlavor, buffer) == 0
+            ? (long)BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan()[LibProcApi.PhysicalFootprintOffset..])
+            : null;
     }
 
     private static double ReadTimebase()

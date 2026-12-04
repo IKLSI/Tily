@@ -1,8 +1,8 @@
 const CONTROL = 'inline-flex shrink-0 cursor-pointer items-center justify-center gap-[6px] rounded-tily-sm border text-tily-sm font-medium select-none active:translate-y-px aria-disabled:cursor-default aria-disabled:opacity-60 aria-disabled:active:translate-y-0 disabled:cursor-default disabled:opacity-60 disabled:active:translate-y-0'
 
-export const CONTROL_MD = `${CONTROL} h-[30px] px-[12px]`
+const CONTROL_MD = `${CONTROL} h-[30px] px-[12px]`
 
-export const CONTROL_SM = `${CONTROL} h-[24px] px-[10px]`
+const CONTROL_SM = `${CONTROL} h-[24px] px-[10px]`
 
 const PRIMARY_COLORS = 'border-tily-green/60 bg-tily-green-soft text-tily-green-deep hover:border-tily-green aria-disabled:hover:border-tily-green/60 disabled:hover:border-tily-green/60'
 

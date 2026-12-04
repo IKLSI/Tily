@@ -9,6 +9,7 @@ import { AgentOwnerMark } from '../../agents/components/AgentOwnerMark'
 import { BrowserAddressBar } from './BrowserAddressBar'
 import { usePaneHeaderTips } from '../../terminal/paneHeaderTips'
 import { REVEALED_ON_HOVER } from '../../../components/paneHeaderStyles'
+import { PANE_ICON_PROPS } from '../../../components/paneIconProps'
 
 interface BrowserPaneViewProps {
   pane: Pane
@@ -24,71 +25,69 @@ const HEADER_BUTTON = 'flex h-5 w-5 shrink-0 cursor-pointer items-center justify
 const SECONDARY_BUTTON = `${HEADER_BUTTON} @max-[280px]:hidden`
 const BUTTON_SELECTOR = 'button, input'
 const SINGLE_CLICK = 1
-const ICON_SIZE = 12
-const ICON_PROPS = { width: ICON_SIZE, height: ICON_SIZE, viewBox: '0 0 12 12', fill: 'none', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
 const GlobeIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <circle cx="6" cy="6" r="4.5" />
     <path d="M1.5 6h9M6 1.5c1.4 1.3 2 2.8 2 4.5s-.6 3.2-2 4.5C4.6 9.2 4 7.7 4 6s.6-3.2 2-4.5z" />
   </svg>
 )
 
 const BackIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <path d="M7.5 2.5 4 6l3.5 3.5" />
   </svg>
 )
 
 const ReloadIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <path d="M9.8 5A4 4 0 1 0 10 7" />
     <path d="M10 2v3H7" />
   </svg>
 )
 
 const MobileIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <rect x="3.5" y="1.5" width="5" height="9" rx="1" />
     <path d="M5.5 9h1" />
   </svg>
 )
 
 const DesktopIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <rect x="1.5" y="2" width="9" height="6" rx="1" />
     <path d="M4.5 10h3M6 8v2" />
   </svg>
 )
 
 const DevToolsIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <path d="M4 3 1.5 6 4 9M8 3l2.5 3L8 9M6.8 2.5l-1.6 7" />
   </svg>
 )
 
 const SplitIcon = ({ horizontal }: { horizontal: boolean }) => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <rect x="1.5" y="1.5" width="9" height="9" rx="1.5" />
     {horizontal ? <line x1="6" y1="1.5" x2="6" y2="10.5" /> : <line x1="1.5" y1="6" x2="10.5" y2="6" />}
   </svg>
 )
 
 const UnzoomIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <path d="M4.5 1.5v3h-3M7.5 1.5v3h3M4.5 10.5v-3h-3M7.5 10.5v-3h3" />
   </svg>
 )
 
 const CloseIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <line x1="3" y1="3" x2="9" y2="9" />
     <line x1="9" y1="3" x2="3" y2="9" />
   </svg>
 )
 
 const ErrorIcon = () => (
-  <svg {...ICON_PROPS} aria-hidden="true">
+  <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <circle cx="6" cy="6" r="4.5" />
     <path d="M6 3.5v3M6 8.5v.01" />
   </svg>

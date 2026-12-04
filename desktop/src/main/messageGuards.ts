@@ -1,7 +1,7 @@
 import type { BrowserCall } from './browserPanes'
 import type { NotifyRequest } from './notifications'
 
-export interface ResourceResult {
+interface ResourceResult {
   id: string
   path: string | null
   contentType: string | null

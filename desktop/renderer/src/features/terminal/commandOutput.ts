@@ -2,7 +2,7 @@ import type { IBuffer, IMarker, Terminal } from '@xterm/xterm'
 import { COMMAND_DONE_OSC, decodeCommandText, parseCommandDone } from './commandNotices'
 
 const CWD_OSC = 7
-const ENTER = '\r'
+export const ENTER = '\r'
 const EXEC_KIND = 'exec'
 const DONE_KIND = 'done'
 const PROMPT_KIND = 'prompt'
@@ -14,7 +14,7 @@ const MAX_FINISHED_COMMANDS = 100
 const CONTEXT_ROWS = 2
 const COMMAND_TAIL_CHARS = 24
 const MIN_SEARCH_TAIL_CHARS = 6
-const ALTERNATE_BUFFER = 'alternate'
+export const ALTERNATE_BUFFER = 'alternate'
 const ROW_SEARCH_OFFSETS = [0, -1, 1, -2, 2, -3, 3]
 const LINE_BREAK = /\r?\n/
 

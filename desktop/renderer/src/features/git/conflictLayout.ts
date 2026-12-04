@@ -13,7 +13,7 @@ export interface ConflictChunk {
   conflict: number | null
 }
 
-export interface ConflictLayout {
+interface ConflictLayout {
   chunks: ConflictChunk[]
   conflictCount: number
   oursText: string

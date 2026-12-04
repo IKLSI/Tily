@@ -170,7 +170,7 @@ const sameSet = (left: string[], right: string[]): boolean => left.length === ri
 
 const pushRequested = (form: MergeRequestForm): boolean => form.push && Boolean(form.branch?.publication.needsPush)
 
-export const mergeRequestChanged = (form: MergeRequestForm): boolean => {
+const mergeRequestChanged = (form: MergeRequestForm): boolean => {
   const original = form.data?.edit?.input
   if (!original) {
     return true

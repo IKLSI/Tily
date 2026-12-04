@@ -3,7 +3,7 @@ export interface AccentPreset {
   color: string
 }
 
-export interface TerminalTheme {
+interface TerminalTheme {
   background: string
   foreground: string
   cursor: string
@@ -15,7 +15,7 @@ export interface AccentScheme {
   terminal: TerminalTheme
 }
 
-export interface AccentTheme extends AccentScheme {
+interface AccentTheme extends AccentScheme {
   accent: string
   light: AccentScheme
 }

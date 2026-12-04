@@ -4,7 +4,7 @@ import { openMergeRequest } from '../mergeRequestActions'
 import { changeMergeRequestBranches, setMergeRequestPush } from '../mergeRequestFormActions'
 import { commitsNotice, publicationNotice } from '../mergeRequestFormOptions'
 import { kindNoun, MERGE_REQUEST_LINK_HINT } from '../mergeRequestLabels'
-import { SETTINGS_HINT, SETTINGS_INPUT, SETTINGS_LABEL } from '../../settings/components/settingsStyles'
+import { SETTINGS_CHECKBOX, SETTINGS_HINT, SETTINGS_INPUT, SETTINGS_LABEL } from '../../settings/components/settingsStyles'
 import { InfoTip } from '../../../components/InfoTip'
 import { Spinner } from '../../../components/Spinner'
 
@@ -18,8 +18,6 @@ interface MergeRequestBranchFieldsProps {
   disabled: boolean
   editing: boolean
 }
-
-const CHECK_LABEL = 'flex items-center gap-2 text-tily-sm text-tily-ink'
 
 const withValue = (branches: string[], value: string): string[] => (value && !branches.includes(value) ? [value, ...branches] : branches)
 
@@ -85,7 +83,7 @@ export function MergeRequestBranchFields({ data, fields, branch, push, comparing
         )}
         {pushNotice && (
           <>
-            <label className={CHECK_LABEL}>
+            <label className={SETTINGS_CHECKBOX}>
               <input type="checkbox" checked={push} onChange={handlePushChange} />
               {editing ? 'Pousser la branche avant d’enregistrer' : 'Pousser la branche avant de créer'}
               <InfoTip text={pushNotice} />

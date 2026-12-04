@@ -8,17 +8,17 @@ export interface TerminalLine {
   location: string
 }
 
-export interface TerminalLineMatch extends TerminalLine {
+interface TerminalLineMatch extends TerminalLine {
   match: TextMatch
 }
 
-export interface TerminalLineResults {
+interface TerminalLineResults {
   matches: TerminalLineMatch[]
   total: number
   panes: number
 }
 
-export interface MatchParts {
+interface MatchParts {
   before: string
   matched: string
   after: string

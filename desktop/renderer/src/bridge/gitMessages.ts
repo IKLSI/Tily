@@ -259,7 +259,7 @@ export interface GitDiff {
   patch?: string | null
 }
 
-export interface GitMergeChunk {
+interface GitMergeChunk {
   kind: GitMergeChunkKind
   ours: string[]
   theirs: string[]

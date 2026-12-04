@@ -84,7 +84,7 @@ export interface MergeRequestCreated {
   warnings: string[]
 }
 
-export interface BranchPublication {
+interface BranchPublication {
   local: boolean
   published: boolean
   ahead: number

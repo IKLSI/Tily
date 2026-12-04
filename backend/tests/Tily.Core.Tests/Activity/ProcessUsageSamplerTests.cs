@@ -42,7 +42,7 @@ public sealed class ProcessUsageSamplerTests
     }
 
     [Fact]
-    public void Sample_WhenResidentBytesKnown_ThenReportsMegabytes()
+    public void Sample_WhenFootprintKnown_ThenReportsMegabytes()
     {
         var process = SecondSample(TimeSpan.FromSeconds(1));
 

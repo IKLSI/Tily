@@ -30,7 +30,7 @@ export interface UpdateInfo {
   releasesPage: string
 }
 
-export interface ReleaseNoteSection {
+interface ReleaseNoteSection {
   title?: string
   notes: string[]
 }

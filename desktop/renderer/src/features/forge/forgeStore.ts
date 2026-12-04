@@ -7,7 +7,7 @@ export interface MergeRequestFilter {
   text: string
 }
 
-export interface MergeRequestListing {
+interface MergeRequestListing {
   path: string
   request: number
   loading: boolean

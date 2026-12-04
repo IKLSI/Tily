@@ -140,7 +140,7 @@ Au renommage d’un fichier, seul son nom avant la dernière extension est séle
 | WS-07 | Mémoriser les états déplié/replié, la largeur et la visibilité du panneau. |
 | WS-08 | Permettre de masquer entièrement le panneau et de le réafficher via le bouton toujours accessible dans l’en-tête ou la palette. |
 | WS-09 | Redimensionner le panneau en faisant glisser son séparateur ; conserver sa largeur après masquage. |
-| WS-10 | Afficher en bas du panneau une section « Activité » repliée par défaut, qui mesure toutes les 2 s, repliée ou dépliée, tant que la fenêtre est visible, le CPU (100 % = un cœur, comme le Moniteur d’activité) et la mémoire résidente des processus de Tily. Une ligne « Interface Tily » (application, interface, pages des panes navigateur, autres processus Electron) et une ligne par onglet (« workspace › onglet », pastille de couleur, barre de part de mémoire) se déplient par catégorie (Agent, Serveurs MCP, Terminal) avec les cinq processus les plus lourds. |
+| WS-10 | Afficher en bas du panneau une section « Activité » repliée par défaut, qui mesure toutes les 2 s, repliée ou dépliée, tant que la fenêtre est visible, le CPU (100 % = un cœur, comme le Moniteur d’activité) et la mémoire (empreinte physique, comme la colonne « Mémoire » du Moniteur d’activité) des processus de Tily. Une ligne « Interface Tily » (application, interface, pages des panes navigateur, autres processus Electron) et une ligne par onglet (« workspace › onglet », pastille de couleur, barre de part de mémoire) se déplient par catégorie (Agent, Serveurs MCP, Terminal) avec les cinq processus les plus lourds. |
 
 ### Notes du workspace
 

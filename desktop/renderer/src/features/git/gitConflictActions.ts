@@ -23,7 +23,7 @@ const requestConflict = (file: string): void => {
   }
 }
 
-export const guardConflictEdits = (run: () => void): void => {
+const guardConflictEdits = (run: () => void): void => {
   if (!dirty || useGitStore.getState().conflictPath === null) {
     run()
     return

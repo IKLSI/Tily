@@ -2,7 +2,7 @@ import type { ShortcutSettings } from '../../bridge/messages'
 import { COMMAND_ENTRIES } from './commandCatalog'
 import { formatChord } from './keyChords'
 
-export interface LeaderHint {
+interface LeaderHint {
   keys: string
   label: string
 }

@@ -168,7 +168,7 @@ export interface Settings {
   terminal: TerminalSettings
 }
 
-export interface TerminalSettings {
+interface TerminalSettings {
   nonPersistentBuildServers: boolean
 }
 

@@ -15,7 +15,7 @@ export interface CloneFailure {
   output?: string
 }
 
-export interface CloneTask {
+interface CloneTask {
   request: number
   inActiveWorkspace: boolean
   fromDialog: boolean

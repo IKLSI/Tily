@@ -33,12 +33,12 @@ export type AgentMap = Record<string, PaneAgent>
 
 export const agentLabel = (agent: PaneAgent): string => AGENT_LABELS[agent.agent] ?? agent.agent
 
-export const describeAgent = (agent: PaneAgent): string => {
+const describeAgent = (agent: PaneAgent): string => {
   const base = `${agentLabel(agent)} : ${STATE_LABELS[agent.state]}`
   return [base, agent.message, agent.detail].filter(Boolean).join(' — ')
 }
 
-export const attentionReason = (agent: PaneAgent): string =>
+const attentionReason = (agent: PaneAgent): string =>
   agent.state === AgentState.Done ? STATE_LABELS[agent.state] : (agent.message ?? STATE_LABELS[agent.state])
 
 export const attentionNotice = (pane: WaitingPane): AttentionNotice => ({
@@ -48,7 +48,7 @@ export const attentionNotice = (pane: WaitingPane): AttentionNotice => ({
 
 const STATE_PRIORITY: AgentState[] = [AgentState.Waiting, AgentState.Error, AgentState.Working, AgentState.Unknown, AgentState.Done]
 
-export type StateCounts = Partial<Record<AgentState, number>>
+type StateCounts = Partial<Record<AgentState, number>>
 
 const countStates = (panes: { id: string }[], agents: AgentMap): StateCounts => {
   const counts: StateCounts = {}

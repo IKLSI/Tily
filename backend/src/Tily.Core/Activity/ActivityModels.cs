@@ -11,7 +11,7 @@ public static class ProcessCategory
     public const string Other = "other";
 }
 
-public sealed record ProcessCountersModel(TimeSpan CpuTime, long ResidentBytes);
+public sealed record ProcessCountersModel(TimeSpan CpuTime, long PhysicalFootprintBytes);
 
 public sealed record ProcessUsageModel(int Id, string Name, int Depth, string Category, double Cpu, double Ram);
 

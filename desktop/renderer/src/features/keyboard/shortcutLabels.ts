@@ -3,9 +3,9 @@ import { useShortcutStore } from '../../stores/shortcutStore'
 import { Command } from './commands'
 import { formatChord } from './keyChords'
 
-export const leaderKeyText = (key: string): string => `Leader puis ${formatChord(key)}`
+const leaderKeyText = (key: string): string => `Leader puis ${formatChord(key)}`
 
-export const shortcutTextIn = (settings: ShortcutSettings, command: Command): string | undefined => {
+const shortcutTextIn = (settings: ShortcutSettings, command: Command): string | undefined => {
   const binding = settings.bindings[command]
   if (binding?.direct) {
     return formatChord(binding.direct)

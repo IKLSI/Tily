@@ -1,7 +1,7 @@
 import type { EditorView } from '@codemirror/view'
 import { at } from './conflictAccess'
 
-export interface ScrollPane {
+interface ScrollPane {
   view: EditorView
   offsets: () => number[]
 }

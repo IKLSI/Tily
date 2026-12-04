@@ -3,7 +3,7 @@ const PANE_MARKER = '"pane":"'
 const BROADCAST_TYPES = new Set(['appearance.theme', 'appearance.changed'])
 const DETACHED_PREFIXES = ['terminal.', 'link.', 'context.', 'attention.', 'agents.']
 
-export interface HostLineSinks {
+interface HostLineSinks {
   toMain: (line: string) => void
   toWindow: (windowId: number, line: string) => void
   toAll: (line: string) => void
