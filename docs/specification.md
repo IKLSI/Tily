@@ -501,6 +501,15 @@ Leader puis A, Ctrl + Maj + A ou « Rejoindre l’agent en attente suivant » da
 
 **Périmètre.** L’architecture permet des adaptateurs Claude Code et Codex CLI. Claude Code est suivi par ses hooks, que Tily installe depuis les Paramètres ; Codex CLI n’est reconnu que par son processus. Tant qu’un adaptateur ne peut pas établir un état, afficher « État inconnu » plutôt que d’inférer une activité depuis le seul processus.
 
+### Compagnons d’agents
+
+Désactivés par défaut ; Paramètres, section « Agents et MCP », champ « Compagnons d’agents » : « Afficher les compagnons » et « Afficher les sous-agents » (actif par défaut). Chaque pane dont un agent est suivi reçoit un compagnon : une forme géométrique (rond, triangle, carré, hexagone ou pentagone, fixée par l’identifiant du pane) teintée de la couleur du workspace ou du projet, sinon de l’accent.
+
+- Anneau d’état : en cours (arc qui tourne, léger rebond, clignement rare, pastille « ⌨ »), en attente (onde ambre, pastille « ? »), terminé (un seul tassement, coche), en erreur (deux secousses, croix, pastille « ! »), état inconnu (respiration lente). Les animations s’arrêtent si macOS demande de réduire les animations.
+- Jauge de contexte (Claude Code) : l’anneau se remplit de 0 à 100 % de la fenêtre de contexte, 200 000 jetons (1 000 000 si le modèle contient `[1m]`), et passe à l’ambre au-delà de 80 % ; la forme grandit de 36 à 58 px. Le nombre de jetons figure dans l’étiquette du survol. Les jetons viennent du dernier message de l’assistant du transcript (`usage`), relu aux événements `PostToolUse` et `Stop`.
+- Dock : en bas à droite de la zone terminal du pane, forme translucide hors survol ; au survol, une étiquette au style des infobulles de Tily au-dessus de la forme donne « dossier · outil · jetons » (« tily · Edit · 142k » ; « ? » à la place de l’outil quand l’agent attend), et un clic rejoint le pane. Jusqu’à quatre sous-agents en cours (hooks `SubagentStart` et `SubagentStop`) s’affichent en petit à côté.
+- Les hooks installés avant cette version n’ont pas `SubagentStart` ni `SubagentStop` : Paramètres affiche « Non installés » et « Installer » les met à jour.
+
 ### Vue Agents
 
 Le panneau de gauche porte deux vues : « Workspaces », l’arborescence des sections 3 et 4, et « Agents », un tableau de bord des agents de tous les workspaces, trié par urgence, où l’agent du pane actif est mis en avant. Pour chaque agent, la vue donne un résumé : le dernier message en entier, la question ou la permission en attente et l’action en cours, sans fil d’événements ni conversation complète. Elle permet aussi de répondre à un agent, d’en lancer un sur une tâche et de reprendre une session terminée. Seul Claude Code fournit ces informations ; Codex CLI garde « État inconnu » jusqu’à une évolution dédiée. Décisions de l’utilisateur :

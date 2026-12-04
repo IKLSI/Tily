@@ -1,18 +1,27 @@
-import type { SettingsSnapshot } from '../../../bridge/messages'
+import type { ChangeEvent } from 'react'
+import type { NotificationSettings, SettingsSnapshot } from '../../../bridge/messages'
+import { InfoTip } from '../../../components/InfoTip'
 import { McpSettingsField } from './McpSettingsField'
 import { SettingsField } from './SettingsField'
 import { SettingsPanel } from './SettingsPanel'
-import { SETTINGS_PRIMARY, SETTINGS_SECONDARY } from './settingsStyles'
+import { SETTINGS_CHECKBOX, SETTINGS_PRIMARY, SETTINGS_ROW, SETTINGS_SECONDARY } from './settingsStyles'
 
 interface AgentSettingsSectionProps {
   title: string
   agents: SettingsSnapshot['agents']
   mcp: SettingsSnapshot['mcp']
+  notifications: NotificationSettings
+  onNotificationsChange: (patch: Partial<NotificationSettings>) => void
   onInstallHooks: () => void
   onRemoveHooks: () => void
 }
 
-export function AgentSettingsSection({ title, agents, mcp, onInstallHooks, onRemoveHooks }: AgentSettingsSectionProps) {
+const CHECKBOX_ROW = `${SETTINGS_ROW} min-h-[30px]`
+
+export function AgentSettingsSection({ title, agents, mcp, notifications, onNotificationsChange, onInstallHooks, onRemoveHooks }: AgentSettingsSectionProps) {
+  const handleCompanionsChange = (event: ChangeEvent<HTMLInputElement>) => onNotificationsChange({ companions: event.target.checked })
+  const handleSubagentsChange = (event: ChangeEvent<HTMLInputElement>) => onNotificationsChange({ companionSubagents: event.target.checked })
+
   return (
     <SettingsPanel title={title}>
       <SettingsField
@@ -31,6 +40,24 @@ export function AgentSettingsSection({ title, agents, mcp, onInstallHooks, onRem
             </button>
           )}
         </span>
+      </SettingsField>
+      <SettingsField label="Compagnons d’agents" tip="Une forme animée par agent Claude Code, posée dans le coin de son pane : anneau d’état, jauge du contexte, outil en cours, sous-agents. Les sous-agents et la jauge demandent les hooks à jour ; réinstallez-les si besoin.">
+        <div className="flex flex-col">
+          <span className={CHECKBOX_ROW}>
+            <label className={SETTINGS_CHECKBOX}>
+              <input type="checkbox" checked={notifications.companions} onChange={handleCompanionsChange} />
+              Afficher les compagnons
+            </label>
+            <InfoTip text="Une forme par agent Claude Code, dans le coin de son pane." />
+          </span>
+          <span className={`${CHECKBOX_ROW} pl-6 ${notifications.companions ? '' : 'opacity-50'}`}>
+            <label className={SETTINGS_CHECKBOX}>
+              <input type="checkbox" checked={notifications.companionSubagents} disabled={!notifications.companions} onChange={handleSubagentsChange} />
+              Afficher les sous-agents
+            </label>
+            <InfoTip text="Une petite forme par sous-agent en cours, à côté du compagnon." />
+          </span>
+        </div>
       </SettingsField>
       <McpSettingsField mcp={mcp} />
     </SettingsPanel>

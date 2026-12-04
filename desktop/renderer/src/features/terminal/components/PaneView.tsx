@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { OpenTarget, type ShellProfile } from '../../../bridge/messages'
-import { DEFAULT_SHELL, RightPanelView, SplitAxis, type Pane } from '../../../model/session'
+import { DEFAULT_SHELL, isBrowserPane, RightPanelView, SplitAxis, type Pane } from '../../../model/session'
 import { openPanelView } from '../../right-panel/rightPanel'
 import { useHostStore } from '../../../stores/hostStore'
 import { usePaneStore } from '../paneStore'
@@ -17,6 +17,7 @@ import { AgentOwnerMark } from '../../agents/components/AgentOwnerMark'
 import { BranchEditMergeRequestButton } from '../../forge/components/BranchEditMergeRequestButton'
 import { CreateMergeRequestButton } from '../../forge/components/CreateMergeRequestButton'
 import { MergeRequestPill } from '../../forge/components/MergeRequestPill'
+import { CompanionDock } from '../../agents/components/CompanionDock'
 import { PaneOverlay } from './PaneOverlay'
 import { PaneSearchBar } from './PaneSearchBar'
 import { useUiStore } from '../../../stores/uiStore'
@@ -315,6 +316,7 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
       </header>
       <div className="relative min-h-0">
         <TerminalPane pane={pane} active={active} onFocus={onFocus} onContextMenu={handleContextMenu} />
+        {!isBrowserPane(pane) && <CompanionDock pane={pane} />}
         {searching && <PaneSearchBar paneId={pane.id} />}
         {paneState && <PaneOverlay state={paneState} active={active} shells={shells} onRestart={handleRestart} onRestartIn={handleRestartIn} onChangeShell={handleChangeShell} onDismiss={handleDismissState} onClose={handleClose} />}
       </div>

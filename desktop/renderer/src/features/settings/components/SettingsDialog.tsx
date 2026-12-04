@@ -221,7 +221,7 @@ export function SettingsDialog({ snapshot, pickedPath, imported, onClose, onSave
       case SettingsSection.Notifications:
         return <NotificationSettingsSection title={title} notifications={settings.notifications} onChange={updateNotifications} onPickSound={handlePickSound} onPickDoneSound={handlePickDoneSound} onTest={handleTestNotification} />
       case SettingsSection.Agents:
-        return <AgentSettingsSection title={title} agents={current.agents} mcp={current.mcp} onInstallHooks={onInstallHooks} onRemoveHooks={onRemoveHooks} />
+        return <AgentSettingsSection title={title} agents={current.agents} mcp={current.mcp} notifications={settings.notifications} onNotificationsChange={updateNotifications} onInstallHooks={onInstallHooks} onRemoveHooks={onRemoveHooks} />
       case SettingsSection.Updates:
         return <UpdateSettingsSection title={title} autoCheck={settings.updates.autoCheck} onAutoCheckChange={handleAutoCheckChange} />
       case SettingsSection.ReleaseNotes:

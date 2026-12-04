@@ -146,6 +146,8 @@ export interface NotificationSettings {
   doneSound: NotificationSound | string
   doneEffect: AttentionEffectSettings
   waitingEffect: AttentionEffectSettings
+  companions: boolean
+  companionSubagents: boolean
 }
 
 export enum AttentionKind {
@@ -229,6 +231,10 @@ export interface PaneAgent {
   message?: string
   detail?: string
   interrupted?: boolean
+  tool?: string
+  contextTokens?: number
+  contextWindow?: number
+  subagents?: number
 }
 
 export type HostToWebMessage =

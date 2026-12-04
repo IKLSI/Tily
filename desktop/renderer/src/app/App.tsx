@@ -77,6 +77,7 @@ export default function App() {
     const subscriptions = [
       bridge.on('app.hello', (message) => {
         setHello(message.version, message.shells, message.home, message.persistence)
+        bridge.send({ type: 'settings.get' })
         receiveAppearanceCatalog(message.theme)
         useShortcutStore.getState().setShortcuts(message.shortcuts)
         terminalRegistry.configure(message.persistence.linesPerPane)
