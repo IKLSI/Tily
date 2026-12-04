@@ -2,6 +2,7 @@ import { useEffect, useRef, type PointerEvent } from 'react'
 import { UpdateStatus, type UpdateInfo, type UpdateRelease } from '../../../bridge/updateMessages'
 import { cancelUpdateDownload, closeUpdateDialog, downloadPercent, formatDate, formatMebibytes, installUpdate, openReleasePage } from '../updateActions'
 import { keepTabInside } from '../../../components/focusTrap'
+import { ReleaseHistoryItem } from '../../settings/components/ReleaseHistoryItem'
 import { ReleaseNote } from './ReleaseNote'
 import { SETTINGS_BUTTON, SETTINGS_HINT, SETTINGS_SECONDARY } from '../../settings/components/settingsStyles'
 
@@ -67,7 +68,9 @@ export function UpdateDialog({ info, release }: UpdateDialogProps) {
           <span className={SETTINGS_HINT}>{release.publishedAt ? `Publiée le ${formatDate(release.publishedAt)} · version actuelle ${info.current}` : `Version actuelle ${info.current}`}</span>
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
-          {release.notes.length > 0 ? (
+          {release.releases.length > 0 ? (
+            release.releases.map((entry, index) => <ReleaseHistoryItem key={entry.version} entry={entry} installed={false} initiallyOpen={index === 0} />)
+          ) : release.notes.length > 0 ? (
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-tily-sm text-tily-ink marker:text-tily-green">
               {release.notes.map((note) => (
                 <li key={note}>
