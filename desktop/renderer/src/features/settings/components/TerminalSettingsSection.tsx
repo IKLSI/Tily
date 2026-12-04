@@ -76,7 +76,7 @@ export function TerminalSettingsSection({ title, fontSize, fontFamily, nonPersis
           </SettingsField>
         )
       })}
-      <SettingsField label="Serveurs de build .NET" tip="Par défaut, dotnet build laisse des processus résidents (nœuds MSBuild, serveur MSBuild, serveur de compilation Roslyn) qui occupent de la mémoire après le build. Cocher cette case les arrête à la fin de chaque build, au prix de builds suivants un peu plus lents. S’applique aux terminaux ouverts ensuite (MSBUILDDISABLENODEREUSE=1, DOTNET_CLI_USE_MSBUILD_SERVER=0, UseSharedCompilation=false).">
+      <SettingsField label="Serveurs .NET" tip="Par défaut, dotnet build laisse des processus résidents (nœuds MSBuild, serveur MSBuild, serveur de compilation Roslyn) qui occupent de la mémoire après le build. Cocher cette case les arrête à la fin de chaque build, au prix de builds suivants un peu plus lents. S’applique aux terminaux ouverts ensuite (MSBUILDDISABLENODEREUSE=1, DOTNET_CLI_USE_MSBUILD_SERVER=0, UseSharedCompilation=false).">
         <label className={SETTINGS_CHECKBOX}>
           <input type="checkbox" checked={nonPersistentBuildServers} onChange={handleBuildServersChange} />
           Non persistants

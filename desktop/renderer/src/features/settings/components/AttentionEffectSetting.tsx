@@ -1,10 +1,8 @@
 import type { ChangeEvent } from 'react'
 import { AttentionEffect, AttentionKind, type AttentionEffectSettings } from '../../../bridge/messages'
-import { Icon } from '../../../components/Icon'
-import { IconName } from '../../../components/iconName'
 import { ATTENTION_EFFECT_LABELS, playAttentionEffect } from '../../agents/effects/attentionEffects'
 import { ColorInput } from '../../appearance/components/ColorInput'
-import { SETTINGS_CHECKBOX, SETTINGS_ICON_BUTTON, SETTINGS_INPUT } from './settingsStyles'
+import { SETTINGS_CHECKBOX, SETTINGS_INPUT, SETTINGS_SECONDARY } from './settingsStyles'
 
 interface AttentionEffectSettingProps {
   label: string
@@ -21,13 +19,13 @@ export function AttentionEffectSetting({ label, kind, effect, onChange }: Attent
   const testLabel = `Tester l’effet : ${label}`
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <label className={SETTINGS_CHECKBOX}>
+    <>
+      <label className={`${SETTINGS_CHECKBOX} min-h-[30px]`}>
         <input type="checkbox" checked={effect.enabled} onChange={handleEnabledChange} />
         Effet visuel
       </label>
       {effect.enabled && (
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-2">
           <select className={SETTINGS_INPUT} aria-label={`Effet : ${label}`} value={effect.effect} onChange={handleEffectChange}>
             {ATTENTION_EFFECT_LABELS.map(([value, effectLabel]) => (
               <option key={value} value={value}>
@@ -36,11 +34,11 @@ export function AttentionEffectSetting({ label, kind, effect, onChange }: Attent
             ))}
           </select>
           <ColorInput value={effect.color} label={`Couleur : ${label}`} onChange={handleColorChange} />
-          <button type="button" className={SETTINGS_ICON_BUTTON} aria-label={testLabel} data-tip={testLabel} onClick={handleTest}>
-            <Icon name={IconName.Play} />
+          <button type="button" className={`${SETTINGS_SECONDARY} shrink-0`} data-tip={testLabel} onClick={handleTest}>
+            Tester
           </button>
         </span>
       )}
-    </div>
+    </>
   )
 }
