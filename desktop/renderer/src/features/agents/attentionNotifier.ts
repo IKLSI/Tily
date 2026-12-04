@@ -1,4 +1,4 @@
-import { AgentState, AttentionKind } from '../../bridge/messages'
+import { AgentState, AttentionKind, type PaneAgent } from '../../bridge/messages'
 import { bridge } from '../../bridge/bridge'
 import { agentKey, useAgentStore } from './agentStore'
 import { useSessionStore } from '../../stores/sessionStore'
@@ -6,23 +6,32 @@ import { attentionNotice, panesInState, waitingPanes, type WaitingPane } from '.
 
 const seen: Record<string, string> = {}
 let finished = new Set<string>()
+let known = new Set<string>()
+
+const isCompleted = (agent: PaneAgent): boolean => agent.state === AgentState.Done && !agent.interrupted
 
 export const startAttentionNotifier = (): (() => void) =>
   useAgentStore.subscribe((state) => {
+    const agents = Object.values(state.agents)
+    const previouslyKnown = known
+    const previouslyFinished = finished
+    const previouslySeen = { ...seen }
+    known = new Set(agents.map((agent) => agent.paneId))
+    finished = new Set(agents.filter(isCompleted).map((agent) => agent.paneId))
+    agents.filter((agent) => agent.state === AgentState.Waiting).forEach((agent) => {
+      seen[agent.paneId] = agentKey(agent)
+    })
     const { session } = useSessionStore.getState()
     if (!session) {
       return
     }
     const fresh = waitingPanes(session, state.agents).filter((pane) => {
       const key = agentKey(pane.agent)
-      const isNew = seen[pane.paneId] !== key && state.acknowledged[pane.paneId] !== key
-      seen[pane.paneId] = key
-      return isNew
+      return previouslyKnown.has(pane.paneId) && previouslySeen[pane.paneId] !== key && state.acknowledged[pane.paneId] !== key
     })
-    const done = panesInState(session, state.agents, AgentState.Done)
-    const completed = done.filter((pane) => !pane.agent.interrupted)
-    const justFinished = completed.filter((pane) => !finished.has(pane.paneId))
-    finished = new Set(completed.map((pane) => pane.paneId))
+    const justFinished = panesInState(session, state.agents, AgentState.Done).filter(
+      (pane) => previouslyKnown.has(pane.paneId) && isCompleted(pane.agent) && !previouslyFinished.has(pane.paneId),
+    )
     const raise = (pane: WaitingPane, kind: AttentionKind) => bridge.send({ type: 'attention.raise', pane: pane.paneId, kind, ...attentionNotice(pane) })
     fresh.forEach((pane) => raise(pane, AttentionKind.Waiting))
     justFinished.forEach((pane) => raise(pane, AttentionKind.Done))
