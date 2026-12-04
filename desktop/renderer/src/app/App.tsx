@@ -26,7 +26,7 @@ import { receiveBranchMergeRequests, receiveMergeRequestList } from '../features
 import { startExternalDrops } from '../features/terminal/externalDrop'
 import { receiveCreated, receiveDeleted, receiveGitMarks, receiveListing, receiveRenamed } from '../features/explorer/fileExplorerActions'
 import { receiveProjectFiles } from '../features/explorer/projectFileActions'
-import { receivePreview, receivePreviewRequest, startDeferredPreviews } from '../features/preview/previewActions'
+import { receivePreview, receivePreviewRequest, startTabPreviews } from '../features/preview/previewActions'
 import { receivePreviewSaved, receivePreviewSaveFailed } from '../features/preview/previewEdit'
 import { receiveGitConflict } from '../features/git/gitConflictActions'
 import { receiveGitAutoFetchEnded, receiveGitAutoFetchStarted, receiveGitChanged, receiveGitDetails, receiveGitDiff, receiveGitDone, receiveGitFailed, receiveGitHistory, receiveGitPushRejected, receiveGitState } from '../features/git/gitReceivers'
@@ -69,7 +69,7 @@ export default function App() {
     let stopAutosave: (() => void) | undefined
     const stopNotifier = startAttentionNotifier()
     const stopExternalDrops = startExternalDrops()
-    const stopDeferredPreviews = startDeferredPreviews()
+    const stopTabPreviews = startTabPreviews()
     const stopBrowserLayer = startBrowserLayer()
     const stopAppearanceProjects = detached ? () => {} : startAppearanceProjects()
     const stopPreload = preloadViews()
@@ -248,7 +248,7 @@ export default function App() {
     return () => {
       stopNotifier()
       stopExternalDrops()
-      stopDeferredPreviews()
+      stopTabPreviews()
       stopBrowserLayer()
       stopAppearanceProjects()
       stopPreload()

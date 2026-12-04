@@ -95,7 +95,7 @@ Aperçu des fichiers Markdown et texte : dans l’arbre, un simple clic ou Entr�
 
 Le bouton « Source » de l’en-tête d’un aperçu Markdown affiche son texte brut, coloré, au lieu du rendu, et un second clic revient au rendu ; le choix tient tant que le même fichier reste ouvert, même quand il est rechargé après une modification.
 
-Aperçu limité aux 2 premiers Mo du fichier, avec un avertissement ; fichier binaire refusé avec un message ; Échap ferme l’aperçu et rend le focus à l’arbre.
+Aperçu limité aux 2 premiers Mo du fichier, avec un avertissement ; fichier binaire refusé avec un message ; Échap ferme l’aperçu et rend le focus à l’arbre. Chaque onglet a son propre aperçu : changer d’onglet, dans le même workspace ou dans un autre, masque celui de l’onglet quitté, modifications non enregistrées comprises et sans confirmation, et rouvre celui de l’onglet affiché, relu depuis le disque ; il n’est pas conservé à la fermeture de Tily ni quand l’onglet change de fenêtre.
 
 Les images courantes (`.png`, `.jpg`, `.gif`, `.webp`, `.svg`, `.bmp`, `.ico`, `.avif`) s’ouvrent aussi dans l’aperçu par un simple clic ou Entrée, ajustées à la place disponible, avec leurs dimensions en pixels à côté du badge « Image » ; un clic sur l’image bascule entre la taille ajustée et la taille réelle, avec défilement ; elles sont servies par l’hôte comme les images d’un Markdown et rechargées quand le fichier change. « Ouvrir dans l’éditeur » reste disponible.
 
@@ -775,3 +775,4 @@ Ces scénarios définissent les vérifications à effectuer sur l’application 
 | R79 | Cocher « Non persistants » dans Paramètres → Terminaux, enregistrer, ouvrir un nouveau terminal et lancer `dotnet build` puis `ps aux \| grep -E 'MSBuild\|VBCSCompiler'` | Aucun processus MSBuild ni VBCSCompiler ne reste après le build ; `echo $MSBUILDDISABLENODEREUSE` affiche 1 dans le nouveau terminal ; décochée, les processus restent résidents. |
 | R80 | Cloner un dépôt, cocher « Claude Code », saisir un message, valider par Ctrl + Entrée | Le dépôt est cloné, `claude` démarre dans son terminal avec ce message ; sans message, `claude` démarre seul. |
 | R81 | Avec un Tily installé deux versions derrière la dernière release, ouvrir « Mise à jour x.y.z » dans l’en-tête | La fenêtre liste les versions publiées depuis l’installée, de la plus récente à la plus ancienne, la plus récente dépliée et les autres repliables. |
+| R82 | Ouvrir un fichier dans l’aperçu de l’onglet A, y saisir une modification sans l’enregistrer, passer à l’onglet B puis revenir à A | L’onglet B n’a aucun aperçu ; au retour dans A, l’aperçu revient avec la modification non enregistrée. |
