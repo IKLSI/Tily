@@ -10,7 +10,7 @@
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="ModelContextProtocol.Core" Version="2.4.0" />
+    <PackageReference Include="ModelContextProtocol.Core" Version="2.4.1" />
   </ItemGroup>
   <ItemGroup>
     <TrimmerRootAssembly Include="tily-mcp" />
