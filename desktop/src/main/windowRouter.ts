@@ -1,7 +1,8 @@
+import { BROADCAST_TYPES, isDetachedMessageAllowed } from './bridgeManifest'
+
 const OUTPUT_PREFIX = '{"type":"terminal.output","pane":"'
 const PANE_MARKER = '"pane":"'
-const BROADCAST_TYPES = new Set(['appearance.theme', 'appearance.changed'])
-const DETACHED_PREFIXES = ['terminal.', 'link.', 'context.', 'attention.', 'agents.']
+const MAX_HELD_LINES_PER_PANE = 5_000
 
 interface HostLineSinks {
   toMain: (line: string) => void
@@ -15,8 +16,21 @@ const paneOfLine = (line: string): string | null => {
     return end < 0 ? null : line.slice(OUTPUT_PREFIX.length, end)
   }
 
-  if (!line.includes(PANE_MARKER)) {
+  const markerIndex = line.indexOf(PANE_MARKER)
+  if (markerIndex < 0) {
     return null
+  }
+
+  if (line.lastIndexOf(PANE_MARKER) === markerIndex) {
+    const head = line.slice(1, markerIndex)
+    if (!head.includes('{') && !head.includes('[')) {
+      const valueStart = markerIndex + PANE_MARKER.length
+      const valueEnd = line.indexOf('"', valueStart)
+      const value = valueEnd < 0 ? '' : line.slice(valueStart, valueEnd)
+      if (valueEnd >= 0 && !value.includes('\\')) {
+        return value
+      }
+    }
   }
 
   try {
@@ -41,7 +55,7 @@ export class WindowRouter {
   private readonly held = new Map<string, string[]>()
 
   isDetachedMessageAllowed(type: string): boolean {
-    return DETACHED_PREFIXES.some((prefix) => type.startsWith(prefix))
+    return isDetachedMessageAllowed(type)
   }
 
   route(line: string, sinks: HostLineSinks): void {
@@ -64,6 +78,9 @@ export class WindowRouter {
 
     const buffered = this.held.get(pane)
     if (buffered) {
+      if (buffered.length >= MAX_HELD_LINES_PER_PANE) {
+        buffered.shift()
+      }
       buffered.push(line)
       return
     }

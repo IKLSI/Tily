@@ -16,6 +16,7 @@ const round = (value: number): number => Math.round(value * 10) / 10
 
 export class ElectronActivity {
   private timer: NodeJS.Timeout | null = null
+  private lastSerialized: string | null = null
 
   constructor(
     private readonly interfacePid: () => number,
@@ -30,15 +31,18 @@ export class ElectronActivity {
     }
 
     if (!this.timer) {
-      this.sample()
       this.timer = setInterval(() => this.sample(), SAMPLE_INTERVAL_MS)
     }
+
+    this.lastSerialized = null
+    this.sample()
   }
 
   stop(): void {
     if (this.timer) {
       clearInterval(this.timer)
       this.timer = null
+      this.lastSerialized = null
     }
   }
 
@@ -53,6 +57,10 @@ export class ElectronActivity {
       cpu: round(metric.cpu.percentCPUUsage),
       ram: round(metric.memory.workingSetSize / KILOBYTES_PER_MEGABYTE),
     }))
-    this.emit(JSON.stringify({ type: 'activity.electron', processes }))
+    const serialized = JSON.stringify({ type: 'activity.electron', processes })
+    if (serialized !== this.lastSerialized) {
+      this.lastSerialized = serialized
+      this.emit(serialized)
+    }
   }
 }
