@@ -108,20 +108,22 @@ jobs:
         run: |
           PREVIOUS=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2>/dev/null || true)
           RANGE=${PREVIOUS:+$PREVIOUS..}$GITHUB_REF_NAME
-          CHANGES=$(git log --no-merges --pretty='- %s' "$RANGE" | grep -v 'Augmentation du numéro de version' || true)
-          NOTES=$(printf '%s\n' \
-            '## Nouveautés' \
-            '' \
-            "$CHANGES" \
-            '' \
-            '## Installation' \
-            '' \
-            'Glisser Tily dans Applications, puis retirer la quarantaine avant le premier lancement (application signée ad hoc, sans notarisation) :' \
-            '' \
-            '```bash' \
-            'xattr -cr /Applications/Tily.app' \
-            '```')
-          gh release create "$GITHUB_REF_NAME" desktop/release/*.dmg --notes "$NOTES" || gh release upload "$GITHUB_REF_NAME" desktop/release/*.dmg --clobber
+          CHANGES=$(git log --no-merges --pretty='- %s' "$RANGE" | grep -v 'Augmentation du numéro de version' | perl -CSD -pe 's/^- \p{Extended_Pictographic}[\x{FE0F}\x{200D}\p{Extended_Pictographic}]*\s+/- /' || true)
+          NOTES_FILE="$RUNNER_TEMP/notes.md"
+          {
+            if [ -n "$CHANGES" ]; then
+              printf '%s\n' '## Nouveautés' '' "$CHANGES" ''
+            fi
+            printf '%s\n' \
+              '## Installation' \
+              '' \
+              'Glisser Tily dans Applications, puis retirer la quarantaine avant le premier lancement (application signée ad hoc, sans notarisation) :' \
+              '' \
+              '```bash' \
+              'xattr -cr /Applications/Tily.app' \
+              '```'
+          } > "$NOTES_FILE"
+          gh release create "$GITHUB_REF_NAME" desktop/release/*.dmg --notes-file "$NOTES_FILE" || gh release upload "$GITHUB_REF_NAME" desktop/release/*.dmg --clobber
       - uses: actions/upload-artifact@v7
         with:
           name: Tily-dmg
