@@ -4,7 +4,7 @@ import { InfoTip } from '../../../components/InfoTip'
 import { McpSettingsField } from './McpSettingsField'
 import { SettingsField } from './SettingsField'
 import { SettingsPanel } from './SettingsPanel'
-import { SETTINGS_CHECKBOX, SETTINGS_PRIMARY, SETTINGS_ROW, SETTINGS_SECONDARY } from './settingsStyles'
+import { SETTINGS_CHECKBOX, SETTINGS_ACTION, SETTINGS_PRIMARY, SETTINGS_ROW, SETTINGS_SECONDARY, SETTINGS_STATUS } from './settingsStyles'
 
 interface AgentSettingsSectionProps {
   title: string
@@ -27,14 +27,14 @@ export function AgentSettingsSection({ title, agents, mcp, notifications, onNoti
         label="Hooks Claude Code"
         tip={`Claude Code signale ses états (en cours, en attente, terminé, en erreur) par des hooks qui exécutent ${agents.script}. Sans hooks, un processus claude ou codex est affiché « État inconnu ». Les états sont écrits dans ${agents.stateDirectory} et purgés à chaque nouveau terminal.`}
       >
-        <span className="flex items-center gap-3">
-          <span className={`min-w-0 flex-1 text-tily-sm ${agents.hooksInstalled ? 'text-tily-green' : 'text-tily-warning'}`}>{agents.hooksInstalled ? 'Installés' : 'Non installés'}</span>
+        <span className="flex items-center gap-2">
+          <span className={`${SETTINGS_STATUS} ${agents.hooksInstalled ? 'text-tily-green' : 'text-tily-warning'}`}>{agents.hooksInstalled ? 'Installés' : 'Non installés'}</span>
           {agents.hooksInstalled ? (
-            <button type="button" className={`${SETTINGS_SECONDARY} min-w-[120px]`} data-tip={`Retire les hooks Tily de ${agents.settingsFile}, sans toucher au reste`} onClick={onRemoveHooks}>
+            <button type="button" className={`${SETTINGS_SECONDARY} ${SETTINGS_ACTION}`} data-tip={`Retire les hooks Tily de ${agents.settingsFile}, sans toucher au reste`} onClick={onRemoveHooks}>
               Retirer
             </button>
           ) : (
-            <button type="button" className={`${SETTINGS_PRIMARY} min-w-[120px]`} data-tip={`Ajoute les hooks Tily dans ${agents.settingsFile} en gardant ses autres réglages et hooks ; effet aux prochaines sessions claude`} onClick={onInstallHooks}>
+            <button type="button" className={`${SETTINGS_PRIMARY} ${SETTINGS_ACTION}`} data-tip={`Ajoute les hooks Tily dans ${agents.settingsFile} en gardant ses autres réglages et hooks ; effet aux prochaines sessions claude`} onClick={onInstallHooks}>
               Installer
             </button>
           )}

@@ -13,3 +13,5 @@ export const SETTINGS_FIELD_LABEL = 'flex min-h-[30px] items-center gap-1.5 text
 export const SETTINGS_CHECKBOX = 'flex items-center gap-2 text-tily-sm text-tily-ink'
 export const SETTINGS_ICON_BUTTON = `${SETTINGS_BROWSE} size-[30px]`
 export const SETTINGS_PRIMARY = BUTTON_PRIMARY
+export const SETTINGS_STATUS = 'min-w-[88px] text-tily-sm'
+export const SETTINGS_ACTION = 'min-w-[96px]'
