@@ -1,30 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import { AgentState, type PaneAgent } from '../../bridge/messages'
-import { companionLabel, companionSize, contextRatio, formatTokens, isContextHigh, shapeOf } from './companion'
+import { companionTip, contextRatio, formatTokens, hueOf, spriteState } from './companion'
 
 const agent = (patch: Partial<PaneAgent> = {}): PaneAgent => ({ paneId: 'p', agent: 'claude', state: AgentState.Working, ...patch })
 
 describe('companion', () => {
-  it('garde la même forme pour un même pane', () => {
-    expect(shapeOf('pane-a')).toBe(shapeOf('pane-a'))
-  })
-
   it('calcule le ratio de contexte borné', () => {
     expect(contextRatio(agent({ contextTokens: 100_000, contextWindow: 200_000 }))).toBe(0.5)
     expect(contextRatio(agent({ contextTokens: 300_000, contextWindow: 200_000 }))).toBe(1)
     expect(contextRatio(agent())).toBeNull()
   })
 
-  it('borne la taille entre 36 et 58 px', () => {
-    expect(companionSize(0)).toBe(36)
-    expect(companionSize(1)).toBe(58)
-    expect(companionSize(null)).toBe(44)
+  it('déduit la teinte d’une couleur hexadécimale', () => {
+    expect(hueOf('#ff0000')).toBe(0)
+    expect(hueOf('#00ff00')).toBe(120)
+    expect(hueOf('#0000ff')).toBe(240)
+    expect(hueOf('#808080')).toBe(0)
   })
 
-  it('signale un contexte élevé au-delà de 80 %', () => {
-    expect(isContextHigh(0.8)).toBe(false)
-    expect(isContextHigh(0.81)).toBe(true)
-    expect(isContextHigh(null)).toBe(false)
+  it('prend la teinte verte par défaut pour une couleur illisible', () => {
+    expect(hueOf('var(--color-tily-green)')).toBe(145)
+  })
+
+  it('traduit l’état de l’agent en état de mascotte', () => {
+    expect(spriteState(agent({ state: AgentState.Working }))).toBe('working')
+    expect(spriteState(agent({ state: AgentState.Waiting }))).toBe('waiting')
+    expect(spriteState(agent({ state: AgentState.Error }))).toBe('error')
+    expect(spriteState(agent({ state: AgentState.Unknown }))).toBe('idle')
+    expect(spriteState(agent({ state: AgentState.Done }))).toBe('done')
+    expect(spriteState(agent({ state: AgentState.Done, interrupted: true }))).toBe('interrupted')
   })
 
   it('formate les jetons', () => {
@@ -34,9 +38,12 @@ describe('companion', () => {
     expect(formatTokens(1_250_000)).toBe('1.3M')
   })
 
-  it('compose l’étiquette du compagnon', () => {
-    expect(companionLabel(agent({ tool: 'Edit', contextTokens: 142_000 }), 'tily')).toBe('tily · Edit · 142k')
-    expect(companionLabel(agent({ state: AgentState.Waiting, tool: 'Edit' }), 'tily')).toBe('tily · ?')
-    expect(companionLabel(agent({ state: AgentState.Done, tool: 'Edit' }), 'tily')).toBe('tily')
+  it('compose la carte de survol avec les jetons et l’onglet', () => {
+    expect(companionTip(agent({ contextTokens: 110_000 }), 'api')).toBe('110k tokens · api')
+    expect(companionTip(agent({ contextTokens: 850 }), 'api')).toBe('850 tokens · api')
+  })
+
+  it('signale un contexte inconnu', () => {
+    expect(companionTip(agent(), 'api')).toBe('Contexte inconnu')
   })
 })

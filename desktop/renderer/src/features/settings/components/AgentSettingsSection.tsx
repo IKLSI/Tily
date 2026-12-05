@@ -1,6 +1,5 @@
 import type { ChangeEvent } from 'react'
 import type { NotificationSettings, SettingsSnapshot } from '../../../bridge/messages'
-import { InfoTip } from '../../../components/InfoTip'
 import { McpSettingsField } from './McpSettingsField'
 import { SettingsField } from './SettingsField'
 import { SettingsPanel } from './SettingsPanel'
@@ -40,14 +39,13 @@ export function AgentSettingsSection({ title, agents, mcp, notifications, onNoti
           )}
         </span>
       </SettingsField>
-      <SettingsField label="Compagnons d’agents" tip="Une forme animée par agent Claude Code, posée dans le coin de son pane : anneau d’état, jauge du contexte, outil en cours. La jauge demande les hooks à jour ; réinstallez-les si besoin.">
+      <SettingsField label="Compagnons d’agents" tip="Une mascotte pixel par agent Claude Code, posée dans le coin de son pane : expression selon l’état, accessoire selon l’outil, taille selon le contexte. Le contexte demande les hooks à jour ; réinstallez-les si besoin.">
         <div className="flex flex-col">
           <span className={CHECKBOX_ROW}>
             <label className={SETTINGS_CHECKBOX}>
               <input type="checkbox" checked={notifications.companions} onChange={handleCompanionsChange} />
               Afficher les compagnons
             </label>
-            <InfoTip text="Une forme par agent Claude Code, dans le coin de son pane." />
           </span>
         </div>
       </SettingsField>

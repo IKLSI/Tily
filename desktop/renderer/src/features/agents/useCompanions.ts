@@ -1,4 +1,4 @@
-import { panesOf, type Session } from '../../model/session'
+import { panesOf, tabNameFor, type Session } from '../../model/session'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { projectKey, useAppearanceStore } from '../../stores/appearanceStore'
@@ -30,3 +30,17 @@ export const usePaneTint = (paneId: string, path: string): string => {
   const projectColor = useAppearanceStore((state) => state.projects[projectKey(path)]?.color)
   return workspaceColor ?? projectColor ?? FALLBACK_TINT
 }
+
+const tabNameOfPane = (session: Session | null, paneId: string): string => {
+  for (const workspace of session?.workspaces ?? []) {
+    for (const tab of workspace.tabs) {
+      const pane = panesOf(tab.tree).find((candidate) => candidate.id === paneId)
+      if (pane) {
+        return tabNameFor(tab, paneId, pane.path)
+      }
+    }
+  }
+  return ''
+}
+
+export const usePaneTabName = (paneId: string): string => useSessionStore((state) => tabNameOfPane(state.session, paneId))
