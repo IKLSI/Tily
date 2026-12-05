@@ -98,16 +98,11 @@ public sealed class AgentHookHandler
         var resetsTurn = eventName is "SessionStart" or "UserPromptSubmit";
         var tool = eventName == "PostToolUse" ? toolName : resetsTurn || eventName == "Stop" ? null : AgentHookInput.Text(current?["tool"]);
         json["tool"] = tool;
-        if (eventName == "SessionStart")
-        {
-            json["contextTokens"] = null;
-            json["contextWindow"] = null;
-            return;
-        }
-
-        var usage = eventName is "PostToolUse" or "Stop" ? AgentHookInput.ContextUsageOf(transcriptLines.Value) : null;
-        json["contextTokens"] = usage?.Tokens ?? (current?["contextTokens"] is JsonValue previous && previous.TryGetValue<int>(out var kept) ? kept : null);
-        json["contextWindow"] = usage is null ? current?["contextWindow"]?.DeepClone() : ContextWindowOf(usage.Model);
+        var readsUsage = eventName is "SessionStart" or "UserPromptSubmit" or "PostToolUse" or "Stop";
+        var usage = readsUsage ? AgentHookInput.ContextUsageOf(transcriptLines.Value) : null;
+        var kept = eventName != "SessionStart" && current?["contextTokens"] is JsonValue previous && previous.TryGetValue<int>(out var previousTokens) ? previousTokens : (int?)null;
+        json["contextTokens"] = usage?.Tokens ?? kept;
+        json["contextWindow"] = usage is not null ? ContextWindowOf(usage.Model) : eventName == "SessionStart" ? null : current?["contextWindow"]?.DeepClone();
     }
 
     private int ContextWindowOf(string? transcriptModel) =>

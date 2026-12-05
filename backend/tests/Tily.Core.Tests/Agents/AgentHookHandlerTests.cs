@@ -269,6 +269,19 @@ public sealed class AgentHookHandlerTests : IDisposable
     }
 
     [Fact]
+    public void Handle_WhenSessionResumesWithTranscript_ThenReadsContext()
+    {
+        Directory.CreateDirectory(_directory);
+        var transcript = Path.Combine(_directory, "resume.jsonl");
+        File.WriteAllText(transcript, "{\"type\":\"assistant\",\"message\":{\"usage\":{\"input_tokens\":500,\"cache_read_input_tokens\":1500},\"content\":[]}}\n");
+
+        var state = Run(JsonSerializer.Serialize(new { hook_event_name = "SessionStart", transcript_path = transcript }));
+
+        Assert.Equal(2000, (int?)state["contextTokens"]);
+        Assert.NotNull(state["contextWindow"]);
+    }
+
+    [Fact]
     public void TailLines_WhenLineExceedsChunkSize_ThenReturnsItWhole()
     {
         Directory.CreateDirectory(_directory);
