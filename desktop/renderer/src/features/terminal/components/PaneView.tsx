@@ -1,10 +1,9 @@
 import { memo, useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { OpenTarget, type ShellProfile } from '../../../bridge/messages'
-import { DEFAULT_SHELL, isBrowserPane, RightPanelView, SplitAxis, type Pane } from '../../../model/session'
-import { openPanelView } from '../../right-panel/rightPanel'
+import { DEFAULT_SHELL, isBrowserPane, SplitAxis, type Pane } from '../../../model/session'
 import { useHostStore } from '../../../stores/hostStore'
 import { usePaneStore } from '../paneStore'
-import { copyPaneBranch, copyPanePath, gitSummary, openPaneFolder, queryContext } from '../contextActions'
+import { copyPanePath, openPaneFolder, queryContext } from '../contextActions'
 import { clearPaneScrollback, copyLastCommandOutput, copyPaneSelection, focusPane, hasPaneSelection, pasteIntoPane, selectAllInPane, setPaneTerminalTabbable } from '../terminalActions'
 import { movePaneToNewTab } from '../tabLifecycle'
 import { openDevServer } from '../../browser/browserActions'
@@ -21,8 +20,6 @@ import { CompanionDock } from '../../agents/components/CompanionDock'
 import { PaneOverlay } from './PaneOverlay'
 import { PaneSearchBar } from './PaneSearchBar'
 import { useUiStore } from '../../../stores/uiStore'
-import { Command } from '../../keyboard/commands'
-import { useShortcutTip } from '../../keyboard/shortcutLabels'
 import { usePaneHeaderTips } from '../paneHeaderTips'
 import { beginPaneDrag } from '../paneDrag'
 import { TerminalContextMenu, type TerminalMenuActions, type TerminalMenuRequest } from './TerminalContextMenu'
@@ -49,19 +46,9 @@ const BUTTON_SELECTOR = 'button'
 const SINGLE_CLICK = 1
 const PATH_COPIED_DURATION_MS = 1400
 
-const DETACHED_LABEL = 'HEAD détachée'
 const HOME_PREFIX = /^\/Users\/[^/]+/
 
 const shortPath = (path: string): string => path.replace(HOME_PREFIX, '~')
-
-const BranchIcon = () => (
-  <svg {...PANE_ICON_PROPS} aria-hidden="true">
-    <circle cx="3" cy="2.5" r="1.2" />
-    <circle cx="3" cy="9.5" r="1.2" />
-    <circle cx="9" cy="4" r="1.2" />
-    <path d="M3 3.7v4.6M9 5.2c0 2-6 1.5-6 3.5" />
-  </svg>
-)
 
 const SplitIcon = ({ horizontal }: { horizontal: boolean }) => (
   <svg {...PANE_ICON_PROPS} aria-hidden="true">
@@ -100,7 +87,6 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
   const paneState = usePaneStore((state) => state.states[pane.id])
   const tips = usePaneHeaderTips()
   const context = useHostStore((state) => state.contexts[pane.id])
-  const gitTip = useShortcutTip(context?.branch ? 'Ctrl+clic : vue Git' : 'Clic : vue Git', Command.ToggleGit)
   const devServers = usePaneStore((state) => state.devServers[pane.id]) ?? NO_DEV_SERVERS
   const searching = useUiStore((state) => state.paneSearchId === pane.id)
   const [devServerMenuOpen, setDevServerMenuOpen] = useState(false)
@@ -131,13 +117,6 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
   const handleHeaderPointerDown = (event: PointerEvent<HTMLElement>) => {
     if (!(event.target instanceof Element && event.target.closest(BUTTON_SELECTOR))) {
       beginPaneDrag(event, pane.id)
-    }
-  }
-  const handleBranchClick = (event: MouseEvent) => {
-    if (event.ctrlKey || !context?.branch) {
-      openPanelView(RightPanelView.Git)
-    } else {
-      copyPaneBranch(pane.id)
     }
   }
   const handleHeaderDoubleClick = (event: MouseEvent) => {
@@ -231,8 +210,6 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
     close: handleClose,
   }
   const revealed = active ? '' : REVEALED_ON_HOVER
-  const branchLabel = context?.branch ?? (context?.detachedHead ? DETACHED_LABEL : null)
-  const branchTip = context?.branch ? `Copier la branche « ${context.branch} » · ${gitTip}` : `${gitSummary(context)} · ${gitTip}`
 
   return (
     <section
@@ -261,18 +238,6 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
             {pathCopied ? 'Chemin copié ✓' : shortPath(pane.path)}
           </span>
         </span>
-        {branchLabel && (
-          <button
-            type="button"
-            className="flex max-w-[35%] min-w-0 shrink cursor-pointer items-center gap-1 rounded-tily-sm text-tily-muted hover:text-tily-ink @max-[520px]:hidden"
-            data-tip={branchTip}
-            aria-label={context?.branch ? `Copier la branche ${context.branch}` : `${branchLabel} : ouvrir la vue Git`}
-            onClick={handleBranchClick}
-          >
-            <BranchIcon />
-            <span className="truncate py-1 [text-box:trim-both_cap_alphabetic]">{branchLabel}</span>
-          </button>
-        )}
         {context?.branch && <MergeRequestPill path={pane.path} branch={context.branch} className="@max-[520px]:hidden" />}
         {context?.branch && <BranchEditMergeRequestButton path={pane.path} branch={context.branch} className="@max-[520px]:hidden" />}
         {context?.branch && <CreateMergeRequestButton path={pane.path} branch={context.branch} className="@max-[520px]:hidden" />}
