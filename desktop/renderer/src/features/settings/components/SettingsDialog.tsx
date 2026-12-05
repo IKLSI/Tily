@@ -21,6 +21,7 @@ import { ShellSettingsSection } from './ShellSettingsSection'
 import { ShortcutSettingsSection } from './ShortcutSettingsSection'
 import { TerminalSettingsSection } from './TerminalSettingsSection'
 import { UpdateSettingsSection } from './UpdateSettingsSection'
+import { useEscapeKey } from '../../../components/useEscapeKey'
 
 interface SettingsDialogProps {
   snapshot: SettingsSnapshot | null
@@ -91,16 +92,7 @@ export function SettingsDialog({ snapshot, pickedPath, imported, onClose, onSave
     }
   }
 
-  useEffect(() => {
-    const handleDocumentKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
-      }
-    }
-    document.addEventListener('keydown', handleDocumentKeyDown)
-    return () => document.removeEventListener('keydown', handleDocumentKeyDown)
-  }, [onClose])
+  useEscapeKey(onClose)
 
   const loaded = draft !== null
   useEffect(() => {

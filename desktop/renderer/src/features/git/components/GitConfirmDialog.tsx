@@ -2,6 +2,7 @@ import { useEffect, useRef, type PointerEvent } from 'react'
 import type { GitConfirmation } from '../gitStore'
 import { keepTabInside } from '../../../components/focusTrap'
 import { GIT_DANGER, GIT_SECONDARY } from '../../right-panel/components/rightPanelStyles'
+import { useEscapeKey } from '../../../components/useEscapeKey'
 
 interface GitConfirmDialogProps {
   confirmation: GitConfirmation
@@ -12,17 +13,11 @@ interface GitConfirmDialogProps {
 export function GitConfirmDialog({ confirmation, onConfirm, onCancel }: GitConfirmDialogProps) {
   const confirmRef = useRef<HTMLButtonElement>(null)
 
+  useEscapeKey(onCancel)
+
   useEffect(() => {
     confirmRef.current?.focus()
-    const handleDocumentKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onCancel()
-      }
-    }
-    document.addEventListener('keydown', handleDocumentKeyDown)
-    return () => document.removeEventListener('keydown', handleDocumentKeyDown)
-  }, [onCancel])
+  }, [])
 
   const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget) {

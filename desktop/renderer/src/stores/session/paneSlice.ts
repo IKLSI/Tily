@@ -1,7 +1,7 @@
 import { insertPaneBesideIn, setBrowserPageIn, setPaneViewportIn } from '../browserPanes'
 import { movePaneBeside, movePaneInto, movePaneOut, movePaneToTabAt } from '../paneMoves'
 import { activePane, createPane, tabNameFor, firstPane, panesOf, pruneNode, setRatioAt, equalizeNode, swapPanes, splitLeaf, updatePane } from '../../model/session'
-import { mutateSession, mutateTab, pathChanges } from './helpers'
+import { mutateContent, mutateSession, mutateTab, pathChanges } from './helpers'
 import type { SessionSlice, PaneSlice } from './types'
 
 export const createPaneSlice: SessionSlice<PaneSlice> = (set, get) => ({
@@ -17,13 +17,13 @@ export const createPaneSlice: SessionSlice<PaneSlice> = (set, get) => ({
 
   insertPaneBeside: (paneId, axis, pane) => set((state) => ({ session: mutateSession(state.session, (draft) => insertPaneBesideIn(draft, paneId, axis, pane)) })),
 
-  setBrowserPage: (paneId, url, title) => set((state) => ({ session: mutateSession(state.session, (draft) => setBrowserPageIn(draft, paneId, url, title)) })),
+  setBrowserPage: (paneId, url, title) => set((state) => ({ session: mutateContent(state.session, (draft) => setBrowserPageIn(draft, paneId, url, title)) })),
 
-  setPaneViewport: (paneId, viewport) => set((state) => ({ session: mutateSession(state.session, (draft) => setPaneViewportIn(draft, paneId, viewport)) })),
+  setPaneViewport: (paneId, viewport) => set((state) => ({ session: mutateContent(state.session, (draft) => setPaneViewportIn(draft, paneId, viewport)) })),
 
   setSplitRatio: (tabId, path, ratio) =>
     set((state) => ({
-      session: mutateSession(state.session, (draft) => {
+      session: mutateContent(state.session, (draft) => {
         const tab = draft.workspaces.flatMap((workspace) => workspace.tabs).find((candidate) => candidate.id === tabId)
         if (tab) {
           tab.tree = setRatioAt(tab.tree, path, ratio)
@@ -33,7 +33,7 @@ export const createPaneSlice: SessionSlice<PaneSlice> = (set, get) => ({
 
   equalizeSplits: (tabId) =>
     set((state) => ({
-      session: mutateSession(state.session, (draft) => {
+      session: mutateContent(state.session, (draft) => {
         const tab = draft.workspaces.flatMap((workspace) => workspace.tabs).find((candidate) => candidate.id === tabId)
         if (tab) {
           tab.tree = equalizeNode(tab.tree)
@@ -97,7 +97,7 @@ export const createPaneSlice: SessionSlice<PaneSlice> = (set, get) => ({
 
   setPaneShell: (paneId, shell) =>
     set((state) => ({
-      session: mutateSession(state.session, (draft) => {
+      session: mutateContent(state.session, (draft) => {
         for (const workspace of draft.workspaces) {
           for (const tab of workspace.tabs) {
             tab.tree = updatePane(tab.tree, paneId, { shell })
@@ -110,7 +110,7 @@ export const createPaneSlice: SessionSlice<PaneSlice> = (set, get) => ({
     set((state) =>
       pathChanges(state.session, paneId, path)
         ? {
-            session: mutateSession(state.session, (draft) => {
+            session: mutateContent(state.session, (draft) => {
               for (const workspace of draft.workspaces) {
                 for (const tab of workspace.tabs) {
                   tab.tree = updatePane(tab.tree, paneId, { path })

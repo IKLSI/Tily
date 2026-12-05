@@ -1,26 +1,19 @@
 import { current, produce } from 'immer'
 import type { TransferredTab } from '../bridge/windowMessages'
-import { DEFAULT_GIT_GRAPH, EXPLORER_DEFAULT, SIDEBAR_DEFAULT, tabAt, type Session } from '../model/session'
+import { emptySession, tabAt, type Session, type Tab, type Workspace } from '../model/session'
 
-const SESSION_VERSION = 2
+export const findTabWorkspace = (session: Pick<Session, 'workspaces'>, tabId: string): Workspace | undefined =>
+  session.workspaces.find((workspace) => workspace.tabs.some((tab) => tab.id === tabId))
 
-export const emptySession = (): Session => ({
-  version: SESSION_VERSION,
-  workspaces: [],
-  groups: [],
-  active: '',
-  sidebar: SIDEBAR_DEFAULT,
-  sidebarCollapsed: true,
-  explorerWidth: EXPLORER_DEFAULT,
-  gitGraph: DEFAULT_GIT_GRAPH,
-  closed: [],
-  favorites: [],
-})
+export const findTabs = (session: Pick<Session, 'workspaces'>, tabIds: string[]): Tab[] => {
+  const wanted = new Set(tabIds)
+  return session.workspaces.flatMap((workspace) => workspace.tabs).filter((tab) => wanted.has(tab.id))
+}
 
 export const takeTabs = (draft: Session, tabIds: string[]): TransferredTab[] => {
   const taken: TransferredTab[] = []
   for (const tabId of tabIds) {
-    const workspace = draft.workspaces.find((candidate) => candidate.tabs.some((tab) => tab.id === tabId))
+    const workspace = findTabWorkspace(draft, tabId)
     if (!workspace) {
       continue
     }

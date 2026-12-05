@@ -5,6 +5,7 @@ import { cancelPendingAction, discardBeforePendingAction, saveBeforePendingActio
 import { usePreviewStore } from '../previewStore'
 import { keepTabInside } from '../../../components/focusTrap'
 import { BUTTON_DANGER, BUTTON_PRIMARY, BUTTON_SECONDARY } from '../../../components/buttonStyles'
+import { useEscapeKey } from '../../../components/useEscapeKey'
 
 
 const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -18,16 +19,10 @@ export function UnsavedPreviewDialog() {
   const saveRef = useRef<HTMLButtonElement>(null)
   const title = `Enregistrer « ${path ? folderName(path) : ''} » ?`
 
+  useEscapeKey(cancelPendingAction)
+
   useEffect(() => {
     saveRef.current?.focus()
-    const handleDocumentKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        cancelPendingAction()
-      }
-    }
-    document.addEventListener('keydown', handleDocumentKeyDown)
-    return () => document.removeEventListener('keydown', handleDocumentKeyDown)
   }, [])
 
   return (

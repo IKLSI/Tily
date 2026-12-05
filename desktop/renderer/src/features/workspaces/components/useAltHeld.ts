@@ -22,10 +22,12 @@ export const useAltHeld = (): boolean => {
     window.addEventListener('keydown', handleKeyDown, true)
     window.addEventListener('keyup', handleKeyUp, true)
     window.addEventListener('blur', handleRelease)
+    document.addEventListener('visibilitychange', handleRelease)
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true)
       window.removeEventListener('keyup', handleKeyUp, true)
       window.removeEventListener('blur', handleRelease)
+      document.removeEventListener('visibilitychange', handleRelease)
     }
   }, [])
 

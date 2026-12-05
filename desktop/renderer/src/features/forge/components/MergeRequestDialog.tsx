@@ -1,4 +1,4 @@
-import { useEffect, type ChangeEvent, type KeyboardEvent, type SubmitEvent } from 'react'
+import { type ChangeEvent, type KeyboardEvent, type SubmitEvent } from 'react'
 import {
   canCloseMergeRequest,
   canSubmitMergeRequest,
@@ -21,6 +21,7 @@ import { ForgeChoicePicker } from './ForgeChoicePicker'
 import { MergeRequestBranchFields } from './MergeRequestBranchFields'
 import { SETTINGS_BUTTON, SETTINGS_CHECKBOX, SETTINGS_HINT, SETTINGS_INPUT, SETTINGS_LABEL, SETTINGS_SECONDARY } from '../../settings/components/settingsStyles'
 import { Spinner } from '../../../components/Spinner'
+import { useEscapeKey } from '../../../components/useEscapeKey'
 
 const PRIMARY = `${SETTINGS_BUTTON} flex items-center gap-2 border-tily-green text-tily-green-deep hover:bg-tily-green-soft disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent`
 const DANGER = `${SETTINGS_BUTTON} mr-auto border-tily-error text-tily-error hover:bg-tily-green-hover disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent`
@@ -53,19 +54,7 @@ export function MergeRequestDialog() {
   const form = useMergeRequestFormStore((state) => state.form)
   const open = form !== null
 
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-    const handleDocumentKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
-        event.preventDefault()
-        closeMergeRequestForm()
-      }
-    }
-    document.addEventListener('keydown', handleDocumentKeyDown)
-    return () => document.removeEventListener('keydown', handleDocumentKeyDown)
-  }, [open])
+  useEscapeKey(closeMergeRequestForm, { enabled: open, skipHandled: true })
 
   if (!form) {
     return null

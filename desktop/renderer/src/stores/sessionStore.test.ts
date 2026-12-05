@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createPane, createTab, createWorkspace, DEFAULT_GIT_GRAPH, EXPLORER_DEFAULT, isLeaf, PaneEdge, SIDEBAR_DEFAULT, SPLIT_DEPTH_MAX, SplitAxis, panesOf, splitLeaf, activeTab, type Session, type Tab, type Workspace } from '../model/session'
+import { createPane, createTab, createWorkspace, DEFAULT_GIT_GRAPH, EXPLORER_DEFAULT, isLeaf, PaneEdge, SIDEBAR_DEFAULT, SPLIT_DEPTH_MAX, SplitAxis, panesOf, splitLeaf, activeTab, type Session, type Tab, type Workspace, type WorkspaceGroup } from '../model/session'
 import { useSessionStore } from './sessionStore'
 
 const sessionOf = (workspaces: Workspace[]): Session => ({
@@ -23,7 +23,7 @@ const workspaceWithTabs = (name: string, tabCount: number): Workspace => {
   return workspace
 }
 
-const loaded = (workspaces: Workspace[]): void => useSessionStore.getState().load(sessionOf(workspaces))
+const loaded = (workspaces: Workspace[], groups: WorkspaceGroup[] = []): void => useSessionStore.getState().load({ ...sessionOf(workspaces), groups })
 
 const session = (): Session => {
   const current = useSessionStore.getState().session
@@ -88,6 +88,35 @@ describe('sessionStore', () => {
       expect(session().active).toBe(emptied.id)
     })
 
+    it('rattache l’onglet rouvert au groupe existant de son workspace', () => {
+      const first = { ...workspaceWithTabs('A', 2), group: 'g' }
+      const second = { ...workspaceWithTabs('B', 1), group: 'g' }
+      loaded([first, second], [{ id: 'g', name: 'Front' }])
+      useSessionStore.getState().closeTab(first.tabs[1]!.id)
+
+      useSessionStore.getState().restoreTab()
+
+      expect(session().groups).toHaveLength(1)
+      expect(session().workspaces.map((workspace) => workspace.group)).toEqual(['g', 'g'])
+    })
+
+    it('recrée le groupe du dernier membre fermé à la restauration, avec son nom et sa couleur', () => {
+      const alone = { ...workspaceWithTabs('Seul', 1), group: 'g' }
+      const other = workspaceWithTabs('Autre', 1)
+      loaded([alone, other], [{ id: 'g', name: 'Front', color: '#ff0000', collapsed: true }])
+
+      useSessionStore.getState().closeTab(alone.tabs[0]!.id)
+
+      expect(session().groups).toEqual([])
+      expect(session().closed[0]!.workspaceGroup).toEqual({ id: 'g', name: 'Front', color: '#ff0000', collapsed: true })
+
+      useSessionStore.getState().restoreTab()
+
+      expect(session().groups).toHaveLength(1)
+      expect(session().groups[0]).toMatchObject({ id: 'g', name: 'Front', color: '#ff0000' })
+      expect(session().workspaces.find((workspace) => workspace.id === alone.id)?.group).toBe('g')
+    })
+
     it('ne garde que les derniers onglets fermés', () => {
       const workspace = workspaceWithTabs('A', 9)
       loaded([workspace])
@@ -104,7 +133,49 @@ describe('sessionStore', () => {
     })
   })
 
-  describe('moveTab', () => {
+  describe('closeGroup', () => {
+  beforeEach(() => {
+    useSessionStore.setState({ session: null })
+  })
+
+  it('ferme tous les workspaces du groupe en une fois et active un workspace restant', () => {
+    const outside = workspaceWithTabs('Hors groupe', 1)
+    const first = { ...workspaceWithTabs('A', 1), group: 'g' }
+    const second = { ...workspaceWithTabs('B', 2), group: 'g' }
+    loaded([outside, first, second], [{ id: 'g', name: 'Front' }])
+    useSessionStore.getState().selectWorkspace(second.id)
+
+    useSessionStore.getState().closeGroup('g')
+
+    expect(session().workspaces.map((workspace) => workspace.id)).toEqual([outside.id])
+    expect(session().groups).toEqual([])
+    expect(session().active).toBe(outside.id)
+    expect(session().closed).toHaveLength(3)
+    expect(session().closed.filter((entry) => entry.workspaceGroup)).toHaveLength(2)
+  })
+
+  it('ne garde que les derniers onglets fermés', () => {
+    const members = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name) => ({ ...workspaceWithTabs(name, 1), group: 'g' }))
+    loaded(members, [{ id: 'g', name: 'Front' }])
+
+    useSessionStore.getState().closeGroup('g')
+
+    expect(session().workspaces).toEqual([])
+    expect(session().active).toBe('')
+    expect(session().closed).toHaveLength(5)
+  })
+
+  it('ne fait rien pour un groupe inconnu', () => {
+    loaded([workspaceWithTabs('A', 1)])
+    const before = session()
+
+    useSessionStore.getState().closeGroup('absent')
+
+    expect(session()).toBe(before)
+  })
+})
+
+describe('moveTab', () => {
     it('fusionne la note d’un workspace vidé dans le workspace cible', () => {
       const source = workspaceWithTabs('Source', 1)
       source.note = 'note source'

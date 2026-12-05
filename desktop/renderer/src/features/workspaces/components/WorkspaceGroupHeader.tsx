@@ -1,6 +1,5 @@
 import { memo, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
-import type { AgentMap } from '../../agents/agentSummary'
-import { workspacesAgents } from '../../agents/agentSummary'
+import { useWorkspacesAgents } from '../../agents/useAgentSummary'
 import { AgentStateIcon } from '../../agents/components/AgentStateIcon'
 import type { Workspace, WorkspaceGroup } from '../../../model/session'
 import { Icon } from '../../../components/Icon'
@@ -12,24 +11,25 @@ import { workspacesCommandNotice } from '../../terminal/commandNotices'
 import { beginGroupDrag } from './workspaceDrag'
 import { COLLAPSE_KEY, EXPAND_KEY, isMenuKey, MOVE_KEYS, PANEL_DROP_LINE, PANEL_HOVER_BUTTON, panelFiltered, type GroupMenuRequest, type WorkspacePanelActions } from './workspacePanel'
 
+const NO_MEMBERS: Workspace[] = []
+
 interface WorkspaceGroupHeaderProps {
   group: WorkspaceGroup
   members: Workspace[]
   collapsed: boolean
   renaming: boolean
-  agents: AgentMap
   dropBefore: boolean
   draggingSelf: boolean
   firstMemberId: string
-  afterWorkspaceId: string
+  afterWorkspaceId: string | undefined
   filterContext: boolean
   actions: WorkspacePanelActions
   onOpenMenu: (request: GroupMenuRequest) => void
 }
 
-export const WorkspaceGroupHeader = memo(function WorkspaceGroupHeader({ group, members, collapsed, renaming, agents, dropBefore, draggingSelf, firstMemberId, afterWorkspaceId, filterContext, actions, onOpenMenu }: WorkspaceGroupHeaderProps) {
+export const WorkspaceGroupHeader = memo(function WorkspaceGroupHeader({ group, members, collapsed, renaming, dropBefore, draggingSelf, firstMemberId, afterWorkspaceId, filterContext, actions, onOpenMenu }: WorkspaceGroupHeaderProps) {
   const { id, name, color } = group
-  const summary = collapsed ? workspacesAgents(members, agents) : null
+  const summary = useWorkspacesAgents(collapsed ? members : NO_MEMBERS)
   const commandNotice = useCommandStore((state) => (collapsed ? workspacesCommandNotice(members, state.notices) : undefined))
   const nameColor = filterContext ? 'text-tily-muted/60' : color ? '' : 'text-tily-muted'
 
@@ -62,7 +62,7 @@ export const WorkspaceGroupHeader = memo(function WorkspaceGroupHeader({ group, 
   }
   const stopPropagation = (event: MouseEvent) => event.stopPropagation()
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (!panelFiltered()) {
+    if (!renaming && !panelFiltered()) {
       beginGroupDrag(event, id, actions.moveGroupBefore)
     }
   }
@@ -97,7 +97,7 @@ export const WorkspaceGroupHeader = memo(function WorkspaceGroupHeader({ group, 
               <Icon name={IconName.Chevron} size={10} className={`shrink-0 transition-transform duration-[120ms] ease-out ${collapsed ? '' : 'rotate-90'}`} />
               <span className="min-w-0 truncate">{name}</span>
             </button>
-            <span aria-hidden="true" className="h-px min-w-[8px] flex-1 bg-tily-line" style={color ? { backgroundColor: `${color}66` } : undefined} />
+            <span aria-hidden="true" className="h-px min-w-[8px] flex-1 bg-tily-line" style={color ? { backgroundColor: `color-mix(in srgb, ${color} 40%, transparent)` } : undefined} />
           </>
         )}
         {summary && <AgentStateIcon state={summary.state} tip={summary.tip} />}

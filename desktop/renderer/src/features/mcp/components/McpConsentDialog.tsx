@@ -3,6 +3,7 @@ import { answerConsent, ConsentAnswer } from '../mcpConsent'
 import { useMcpConsentStore, type McpConsentRequest } from '../mcpConsentStore'
 import { keepTabInside } from '../../../components/focusTrap'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from '../../../components/buttonStyles'
+import { useEscapeKey } from '../../../components/useEscapeKey'
 
 const ARM_DELAY_MS = 600
 const LABEL = 'text-tily-xs text-tily-muted'
@@ -15,20 +16,14 @@ function McpConsentContent({ request, waiting }: { request: McpConsentRequest; w
   const refuseRef = useRef<HTMLButtonElement>(null)
   const [armed, setArmed] = useState(false)
 
+  useEscapeKey(() => answerConsent(request.id, ConsentAnswer.Refused))
+
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
     refuseRef.current?.focus()
     const timer = setTimeout(() => setArmed(true), ARM_DELAY_MS)
-    const handleDocumentKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        answerConsent(request.id, ConsentAnswer.Refused)
-      }
-    }
-    document.addEventListener('keydown', handleDocumentKeyDown)
     return () => {
       clearTimeout(timer)
-      document.removeEventListener('keydown', handleDocumentKeyDown)
       if (previous?.isConnected && !useMcpConsentStore.getState().queue.length) {
         previous.focus()
       }

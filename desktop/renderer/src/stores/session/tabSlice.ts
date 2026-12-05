@@ -1,8 +1,8 @@
 import { current } from 'immer'
-import { activePane, activeTab, CLOSED_TABS_MAX, cloneTabWithNewIds, createTab, disownTab, findWorkspace, mergedNote, tabAt, paneName, tabOfPane, type ClosedTab } from '../../model/session'
+import { activePane, activeTab, CLOSED_TABS_MAX, cloneTabWithNewIds, createTab, disownTab, findWorkspace, mergedNote, tabAt, paneName, tabOfPane } from '../../model/session'
 import { moveTabInto } from '../paneMoves'
 import { findGroup } from '../../model/workspaceGroups'
-import { mutateSession, mutateWorkspace } from './helpers'
+import { closedTabOf, mutateContent, mutateSession, mutateWorkspace } from './helpers'
 import type { SessionSlice, TabSlice } from './types'
 
 export const createTabSlice: SessionSlice<TabSlice> = (set, get) => ({
@@ -26,7 +26,7 @@ export const createTabSlice: SessionSlice<TabSlice> = (set, get) => ({
 
   renameTab: (tabId, name) =>
     set((state) => ({
-      session: mutateSession(state.session, (draft) => {
+      session: mutateContent(state.session, (draft) => {
         const tab = draft.workspaces.flatMap((workspace) => workspace.tabs).find((candidate) => candidate.id === tabId)
         const trimmed = name.trim()
         if (tab && trimmed.length > 0) {
@@ -38,7 +38,7 @@ export const createTabSlice: SessionSlice<TabSlice> = (set, get) => ({
 
   resetTabName: (tabId) =>
     set((state) => ({
-      session: mutateSession(state.session, (draft) => {
+      session: mutateContent(state.session, (draft) => {
         const tab = draft.workspaces.flatMap((workspace) => workspace.tabs).find((candidate) => candidate.id === tabId)
         if (tab) {
           tab.manual = false
@@ -49,7 +49,7 @@ export const createTabSlice: SessionSlice<TabSlice> = (set, get) => ({
 
   setTabColor: (tabId, color) =>
     set((state) => ({
-      session: mutateSession(state.session, (draft) => {
+      session: mutateContent(state.session, (draft) => {
         const tab = draft.workspaces.flatMap((workspace) => workspace.tabs).find((candidate) => candidate.id === tabId)
         if (tab) {
           tab.color = color
@@ -149,14 +149,7 @@ export const createTabSlice: SessionSlice<TabSlice> = (set, get) => ({
         const index = workspace.tabs.findIndex((tab) => tab.id === tabId)
         const tab = tabAt(workspace, index)
         workspace.tabs.splice(index, 1)
-        const closed: ClosedTab = { workspaceId: workspace.id, workspaceName: workspace.name, index, tab }
-        if (workspace.tabs.length === 0 && workspace.note) {
-          closed.workspaceNote = workspace.note
-        }
-        if (workspace.tabs.length === 0 && workspace.group) {
-          closed.workspaceGroup = workspace.group
-        }
-        draft.closed = [...draft.closed, closed].slice(-CLOSED_TABS_MAX)
+        draft.closed = [...draft.closed, closedTabOf(draft, workspace, tab, index, workspace.tabs.length === 0)].slice(-CLOSED_TABS_MAX)
         if (workspace.tabs.length === 0) {
           draft.workspaces = draft.workspaces.filter((candidate) => candidate.id !== workspace.id)
           if (draft.active === workspace.id) {
@@ -184,8 +177,11 @@ export const createTabSlice: SessionSlice<TabSlice> = (set, get) => ({
         let workspace = findWorkspace(draft, entry.workspaceId)
         if (!workspace) {
           workspace = { id: entry.workspaceId, name: entry.workspaceName, tabs: [], active: tab.id, expanded: true }
-          if (entry.workspaceGroup && findGroup(draft, entry.workspaceGroup)) {
-            workspace.group = entry.workspaceGroup
+          if (entry.workspaceGroup) {
+            if (!findGroup(draft, entry.workspaceGroup.id)) {
+              draft.groups.push({ ...entry.workspaceGroup })
+            }
+            workspace.group = entry.workspaceGroup.id
           }
           draft.workspaces.push(workspace)
         }

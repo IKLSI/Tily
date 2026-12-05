@@ -4,6 +4,7 @@ import type { GitContext, ShellProfile } from '../../bridge/messages'
 import { BrowserPlacement, openBrowser, openDevServer } from '../browser/browserActions'
 import { Command, revealWorkspacePanel, runCommand } from '../keyboard/shortcuts'
 import { openWorkspaceFilter } from '../workspaces/workspaceFilterActions'
+import { createGroupAndRename } from '../workspaces/workspaceGroupActions'
 import { findGroup, groupMembers } from '../../model/workspaceGroups'
 import { openGroupColorDialog } from '../appearance/appearanceActions'
 import { workspaceTreeUnfolded } from '../../model/workspaceTree'
@@ -119,7 +120,7 @@ const commandItems = (session: Session, shells: ShellProfile[]): PaletteItem[] =
     command('focus-sidebar', 'Aller au panneau des workspaces', revealWorkspacePanel),
     command('sort-workspaces', 'Trier workspaces et onglets par ordre alphabétique', () => runCommand(Command.SortWorkspaces), shortcutText(Command.SortWorkspaces)),
     command('toggle-workspace-folding', `${workspaceTreeUnfolded(session) ? 'Tout replier' : 'Tout déplier'} dans le panneau des workspaces`, () => runCommand(Command.ToggleWorkspaceFolding), shortcutText(Command.ToggleWorkspaceFolding)),
-    ...(session.groups.length > 0 ? [command('toggle-groups-folding', session.groups.some((group) => !group.collapsed) ? 'Replier tous les groupes' : 'Déplier tous les groupes', () => store.setAllGroupsCollapsed(session.groups.some((group) => !group.collapsed)))] : []),
+    ...(session.groups.length > 0 ? [command('toggle-groups-folding', session.groups.some((group) => !group.collapsed) ? 'Replier tous les groupes' : 'Déplier tous les groupes', () => useSessionStore.getState().setAllGroupsCollapsed(useSessionStore.getState().session?.groups.some((group) => !group.collapsed) ?? false))] : []),
     command('filter-workspaces', 'Filtrer workspaces et onglets dans le panneau', openWorkspaceFilter),
   ]
   const workspaceGroup = workspace ? findGroup(session, workspace.group) : undefined
@@ -127,12 +128,7 @@ const commandItems = (session: Session, shells: ShellProfile[]): PaletteItem[] =
     items.push(
       command('rename-workspace', 'Renommer le workspace', () => ui.startRenamingWorkspace(workspace.id, RenameOrigin.Panel)),
       command('workspace-color', `Couleur du workspace ou du projet…${SEPARATOR}${workspace.name}`, () => runCommand(Command.WorkspaceColor), shortcutText(Command.WorkspaceColor)),
-      command('create-group-with-workspace', 'Nouveau groupe avec le workspace', () => {
-        const groupId = store.createGroupWith(workspace.id)
-        if (groupId) {
-          ui.startRenamingGroup(groupId)
-        }
-      }),
+      command('create-group-with-workspace', 'Nouveau groupe avec le workspace', () => createGroupAndRename(workspace.id)),
       ...session.groups.filter((group) => group.id !== workspace.group).map((group) => command(`join-group-${group.id}`, `Déplacer le workspace dans le groupe${SEPARATOR}${group.name}`, () => store.joinGroup(workspace.id, group.id))),
       ...(workspaceGroup
         ? [
@@ -268,13 +264,14 @@ const navigationItems = (session: Session): PaletteItem[] => {
     kind: PaletteKind.Workspace,
     label: `Groupe${SEPARATOR}${group.name}`,
     run: () => {
-      const first = groupMembers(session, group.id)[0]
+      const current = useSessionStore.getState().session
+      const first = current ? groupMembers(current, group.id)[0] : undefined
       if (first) {
         selectWorkspace(first.id)
       }
     },
   }))
-  return [...groupItems, ...session.workspaces.flatMap((workspace) => [
+  const workspaceItems = session.workspaces.flatMap((workspace) => [
     { id: `ws-${workspace.id}`, kind: PaletteKind.Workspace, label: `Workspace${SEPARATOR}${distinctWorkspaceName(session.workspaces, workspace)}`, hint: findGroup(session, workspace.group)?.name, run: () => selectWorkspace(workspace.id) },
     ...workspace.tabs.flatMap((tab) => [
       {
@@ -294,8 +291,8 @@ const navigationItems = (session: Session): PaletteItem[] => {
         run: () => selectPane(pane.id),
       })),
     ]),
-  ]),
-  ]
+  ])
+  return [...groupItems, ...workspaceItems]
 }
 
 const isOrphanFavorite = (session: Session, commandId: string): boolean => {

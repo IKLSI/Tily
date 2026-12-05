@@ -1,14 +1,14 @@
 import { clampGitGraph, EXPLORER_MAX, EXPLORER_MIN, RightPanelView, SIDEBAR_MAX, SIDEBAR_MIN } from '../../model/session'
-import { mutateSession, mutateTab, rightPanelOpen } from './helpers'
+import { mutateContent, mutateTab, rightPanelOpen } from './helpers'
 import type { SessionSlice, LayoutSlice } from './types'
 
 export const createLayoutSlice: SessionSlice<LayoutSlice> = (set, get) => ({
   toggleSidebar: () =>
-    set((state) => ({ session: mutateSession(state.session, (draft) => { draft.sidebarCollapsed = !draft.sidebarCollapsed }) })),
+    set((state) => ({ session: mutateContent(state.session, (draft) => { draft.sidebarCollapsed = !draft.sidebarCollapsed }) })),
 
   setSidebarWidth: (width) =>
     set((state) => ({
-      session: mutateSession(state.session, (draft) => { draft.sidebar = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(width))) }),
+      session: mutateContent(state.session, (draft) => { draft.sidebar = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(width))) }),
     })),
 
   toggleExplorer: () => {
@@ -32,11 +32,11 @@ export const createLayoutSlice: SessionSlice<LayoutSlice> = (set, get) => ({
 
   setExplorerWidth: (width) =>
     set((state) => ({
-      session: mutateSession(state.session, (draft) => { draft.explorerWidth = Math.min(EXPLORER_MAX, Math.max(EXPLORER_MIN, Math.round(width))) }),
+      session: mutateContent(state.session, (draft) => { draft.explorerWidth = Math.min(EXPLORER_MAX, Math.max(EXPLORER_MIN, Math.round(width))) }),
     })),
 
   setGitGraphLayout: (change) =>
     set((state) => ({
-      session: mutateSession(state.session, (draft) => { Object.assign(draft.gitGraph, clampGitGraph({ ...draft.gitGraph, ...change })) }),
+      session: mutateContent(state.session, (draft) => { Object.assign(draft.gitGraph, clampGitGraph({ ...draft.gitGraph, ...change })) }),
     })),
 })

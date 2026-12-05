@@ -15,6 +15,7 @@ const SIZE_MAX = 58
 const SIZE_UNKNOWN = 44
 const HIGH_CONTEXT_RATIO = 0.8
 const TOKENS_PER_THOUSAND = 1000
+const TOKENS_PER_MILLION = 1_000_000
 
 export const shapeOf = (paneId: string): CompanionShape => {
   let hash = 0
@@ -34,8 +35,6 @@ export const contextRatio = (agent: PaneAgent): number | null => {
 export const companionSize = (ratio: number | null): number => (ratio === null ? SIZE_UNKNOWN : Math.round(SIZE_MIN + (SIZE_MAX - SIZE_MIN) * ratio))
 
 export const isContextHigh = (ratio: number | null): boolean => ratio !== null && ratio > HIGH_CONTEXT_RATIO
-
-const TOKENS_PER_MILLION = 1_000_000
 
 export const formatTokens = (tokens: number | undefined): string => {
   if (tokens === undefined) {

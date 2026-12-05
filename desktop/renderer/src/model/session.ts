@@ -86,7 +86,7 @@ export interface ClosedTab {
   index: number
   tab: Tab
   workspaceNote?: string
-  workspaceGroup?: string
+  workspaceGroup?: WorkspaceGroup
 }
 
 export interface GitGraphLayout {
@@ -133,10 +133,25 @@ export const DEFAULT_GIT_GRAPH: GitGraphLayout = {
   authorShown: true,
   dateShown: true,
 }
+export const SESSION_VERSION = 2
+export const emptySession = (): Session => ({
+  version: SESSION_VERSION,
+  workspaces: [],
+  groups: [],
+  active: '',
+  sidebar: SIDEBAR_DEFAULT,
+  sidebarCollapsed: true,
+  explorerWidth: EXPLORER_DEFAULT,
+  gitGraph: DEFAULT_GIT_GRAPH,
+  closed: [],
+  favorites: [],
+})
 export const DEFAULT_SHELL = 'zsh'
 export const CLOSED_TABS_MAX = 5
 export const FAVORITES_MAX = 50
 export const NOTE_MAX_CHARS = 100_000
+export const GROUP_NAME_MAX_CHARS = 200
+export const MAX_GROUPS = 200
 const NOTE_PREVIEW_CHARS = 80
 const LOCATION_SEPARATOR = ' › '
 export const SPLIT_RATIO_MIN = 0.15
@@ -354,8 +369,10 @@ const countLabel = (count: number, one: string, several: string): string => `${c
 
 export const restoredSessionLabel = (session: Session): string => {
   const tabs = session.workspaces.reduce((total, workspace) => total + workspace.tabs.length, 0)
-  return session.workspaces.length === 0 ? '' : ` (${countLabel(session.workspaces.length, 'workspace', 'workspaces')}, ${countLabel(tabs, 'onglet', 'onglets')})`
+  return session.workspaces.length === 0 ? '' : ` (${workspaceCountLabel(session.workspaces.length)}, ${countLabel(tabs, 'onglet', 'onglets')})`
 }
+
+export const workspaceCountLabel = (count: number): string => countLabel(count, 'workspace', 'workspaces')
 
 export const paneCountLabel = (count: number): string => (count === 1 ? '1 pane' : `${count} panes`)
 

@@ -3,6 +3,7 @@ import { usePasteStore, type PasteRequest } from '../pasteStore'
 import { cancelPaste, confirmPaste } from '../terminalActions'
 import { keepTabInside } from '../../../components/focusTrap'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from '../../../components/buttonStyles'
+import { useEscapeKey } from '../../../components/useEscapeKey'
 
 const PREVIEW_LINES = 8
 
@@ -13,16 +14,10 @@ function PasteConfirmContent({ request }: { request: PasteRequest }) {
   const title = `Coller ${request.lines.length} lignes ?`
   const hidden = request.lines.length - PREVIEW_LINES
 
+  useEscapeKey(cancelPaste)
+
   useEffect(() => {
     confirmRef.current?.focus()
-    const handleDocumentKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        cancelPaste()
-      }
-    }
-    document.addEventListener('keydown', handleDocumentKeyDown)
-    return () => document.removeEventListener('keydown', handleDocumentKeyDown)
   }, [])
 
   const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {

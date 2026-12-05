@@ -6,6 +6,7 @@ import { InfoTip } from '../../../components/InfoTip'
 import { SETTINGS_BUTTON, SETTINGS_CHECKBOX, SETTINGS_SECONDARY } from '../../settings/components/settingsStyles'
 import { WorktreeFailureDetails } from './WorktreeFailureDetails'
 import { WorktreePathLabel } from './WorktreePathLabel'
+import { useEscapeKey } from '../../../components/useEscapeKey'
 
 interface WorktreeRemoveDialogProps {
   removal: WorktreeRemoval
@@ -33,20 +34,14 @@ export function WorktreeRemoveDialog({ removal }: WorktreeRemoveDialogProps) {
   const [armed, setArmed] = useState(!requestedBy)
   const title = `Supprimer le worktree « ${name} » ?`
 
+  useEscapeKey(cancelWorktreeRemoval)
+
   useEffect(() => {
     const initialButton = requestedBy ? cancelRef.current : confirmRef.current
     initialButton?.focus()
     const timer = requestedBy ? setTimeout(() => setArmed(true), ARM_DELAY_MS) : undefined
-    const handleDocumentKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        cancelWorktreeRemoval()
-      }
-    }
-    document.addEventListener('keydown', handleDocumentKeyDown)
     return () => {
       clearTimeout(timer)
-      document.removeEventListener('keydown', handleDocumentKeyDown)
     }
   }, [requestedBy])
 

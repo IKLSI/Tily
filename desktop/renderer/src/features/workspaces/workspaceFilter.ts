@@ -45,7 +45,7 @@ export const filterWorkspaceTree = (session: Session, text: string, contexts: Re
     filter.shownWorkspaces.add(workspace.id)
     if (workspace.group) {
       filter.shownGroups.add(workspace.group)
-      if (!groupMatched && !matched.has(workspace.group)) {
+      if (!matched.has(workspace.group)) {
         filter.context.add(workspace.group)
       }
     }

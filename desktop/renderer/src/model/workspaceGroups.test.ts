@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createWorkspace, DEFAULT_GIT_GRAPH, EXPLORER_DEFAULT, SIDEBAR_DEFAULT, type Session, type Workspace, type WorkspaceGroup } from './session'
-import { groupBounds, nextGroupName, settleGroups, workspaceBlocks } from './workspaceGroups'
+import { canMoveGroup, groupBounds, groupLandingId, nextGroupName, settleGroups, workspaceBlocks } from './workspaceGroups'
 
 const workspaceIn = (name: string, group?: string): Workspace => ({ ...createWorkspace(name, '/tmp', 'zsh'), group })
 
@@ -31,8 +31,48 @@ describe('workspaceGroups', () => {
     ])
   })
 
-  it('numérote le groupe suivant', () => {
-    expect(nextGroupName(sessionOf([], [{ id: 'g1', name: 'A' }]))).toBe('Groupe 2')
+  it('numérote le plus petit nom de groupe libre', () => {
+    expect(nextGroupName(sessionOf([], []))).toBe('Groupe 1')
+    expect(nextGroupName(sessionOf([], [{ id: 'g1', name: 'Groupe 1' }]))).toBe('Groupe 2')
+    expect(nextGroupName(sessionOf([], [{ id: 'g2', name: 'Groupe 2' }, { id: 'g3', name: 'Groupe 3' }]))).toBe('Groupe 1')
+    expect(nextGroupName(sessionOf([], [{ id: 'g1', name: 'Groupe 1' }, { id: 'g3', name: 'Groupe 3' }]))).toBe('Groupe 2')
+  })
+
+  it('indique si un groupe peut monter ou descendre', () => {
+    const session = sessionOf([workspaceIn('x'), workspaceIn('a', 'g1'), workspaceIn('b', 'g1')], [{ id: 'g1', name: 'Front' }])
+
+    expect(canMoveGroup(session, 'g1', -1)).toBe(true)
+    expect(canMoveGroup(session, 'g1', 1)).toBe(false)
+    expect(canMoveGroup(session, 'absent', -1)).toBe(false)
+    expect(canMoveGroup(session, 'absent', 1)).toBe(false)
+  })
+
+  it('renseigne le premier membre et le workspace qui suit chaque bloc', () => {
+    const session = sessionOf([workspaceIn('a', 'g1'), workspaceIn('b', 'g1'), workspaceIn('libre')], [{ id: 'g1', name: 'Front' }])
+
+    const blocks = workspaceBlocks(session)
+
+    expect(blocks[0]?.firstMemberId).toBe(session.workspaces[0]?.id)
+    expect(blocks[0]?.afterWorkspaceId).toBe(session.workspaces[2]?.id)
+    expect(blocks[1]?.afterWorkspaceId).toBeUndefined()
+  })
+
+  it('réutilise les blocs inchangés entre deux appels', () => {
+    const session = sessionOf([workspaceIn('a', 'g1'), workspaceIn('libre')], [{ id: 'g1', name: 'Front' }])
+
+    const first = workspaceBlocks(session)
+    const second = workspaceBlocks({ ...session })
+
+    expect(second[0]).toBe(first[0])
+    expect(second[1]).toBe(first[1])
+  })
+
+  it('ramène une cible à l’intérieur d’un groupe devant son premier membre', () => {
+    const session = sessionOf([workspaceIn('x'), workspaceIn('a', 'g1'), workspaceIn('b', 'g1')], [{ id: 'g1', name: 'Front' }])
+
+    expect(groupLandingId(session, session.workspaces[2]?.id)).toBe(session.workspaces[1]?.id)
+    expect(groupLandingId(session, session.workspaces[0]?.id)).toBe(session.workspaces[0]?.id)
+    expect(groupLandingId(session, undefined)).toBeUndefined()
   })
 
   it('donne les bornes d’un groupe', () => {

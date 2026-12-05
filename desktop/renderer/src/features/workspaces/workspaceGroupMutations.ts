@@ -1,11 +1,16 @@
-import { newId, type Session, type WorkspaceGroup } from '../../model/session'
-import { findGroup, groupBounds, groupMembers, nextGroupName } from '../../model/workspaceGroups'
+import { MAX_GROUPS, newId, type Session, type WorkspaceGroup } from '../../model/session'
+import { findGroup, groupBounds, groupLandingId, groupMembers, nextGroupName } from '../../model/workspaceGroups'
 
 const indexOfWorkspace = (draft: Session, workspaceId: string): number => draft.workspaces.findIndex((workspace) => workspace.id === workspaceId)
 
 export const moveWorkspaceToIn = (draft: Session, workspaceId: string, beforeWorkspaceId: string | undefined, groupId: string | undefined): void => {
   const index = indexOfWorkspace(draft, workspaceId)
   if (index < 0) {
+    return
+  }
+  const current = draft.workspaces[index]
+  const next = draft.workspaces[index + 1]
+  if (current && current.group === (groupId || undefined) && (beforeWorkspaceId === workspaceId || beforeWorkspaceId === next?.id)) {
     return
   }
   const [workspace] = draft.workspaces.splice(index, 1)
@@ -47,6 +52,9 @@ export const moveWorkspaceIn = (draft: Session, workspaceId: string, offset: num
 }
 
 export const joinGroupIn = (draft: Session, workspaceId: string, groupId: string): void => {
+  if (draft.workspaces.some((workspace) => workspace.id === workspaceId && workspace.group === groupId)) {
+    return
+  }
   const { last } = groupBounds(draft.workspaces, groupId)
   if (last >= 0) {
     moveWorkspaceToIn(draft, workspaceId, draft.workspaces[last + 1]?.id, groupId)
@@ -64,6 +72,12 @@ export const leaveGroupIn = (draft: Session, workspaceId: string): void => {
 export const createGroupWithIn = (draft: Session, workspaceId: string): string | undefined => {
   const workspace = draft.workspaces.find((candidate) => candidate.id === workspaceId)
   if (!workspace) {
+    return undefined
+  }
+  if (workspace.group && groupMembers(draft, workspace.group).length === 1) {
+    return workspace.group
+  }
+  if (draft.groups.length >= MAX_GROUPS) {
     return undefined
   }
   if (workspace.group) {
@@ -102,6 +116,9 @@ export const moveGroupBeforeIn = (draft: Session, groupId: string, beforeWorkspa
     return
   }
   if (beforeWorkspaceId && draft.workspaces.slice(first, last + 1).some((workspace) => workspace.id === beforeWorkspaceId)) {
+    return
+  }
+  if (groupLandingId(draft, beforeWorkspaceId) === draft.workspaces[last + 1]?.id) {
     return
   }
   const members = draft.workspaces.splice(first, last - first + 1)

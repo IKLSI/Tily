@@ -36,7 +36,7 @@ const drawStroke = (element: SVGElement, length: number, duration: number, delay
 }
 
 export const playRing = (color: string, _label: string, kind: AttentionKind): void => {
-  const veil = spawnOverlay('div', { position: 'absolute', inset: '0', background: 'rgba(11, 12, 14, 0.35)', backdropFilter: 'blur(3px)' })
+  const veil = spawnOverlay('div', { position: 'absolute', inset: '0', background: 'color-mix(in srgb, var(--color-tily-terminal) 35%, transparent)', backdropFilter: 'blur(3px)' })
   removeWhenDone(veil, veil.animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: RING_MS }))
   const holder = spawnOverlay('div', { position: 'absolute', left: '50%', top: '50%', width: '92px', height: '92px', margin: '-46px 0 0 -46px' })
   const svg = svgOf(92, 92)
@@ -71,9 +71,9 @@ export const playPill = (color: string, label: string, kind: AttentionKind): voi
     gap: '9px',
     padding: '8px 16px 8px 12px',
     borderRadius: '999px',
-    background: 'rgba(28, 32, 36, 0.82)',
+    background: 'color-mix(in srgb, var(--color-tily-panel) 82%, transparent)',
     backdropFilter: 'blur(18px) saturate(1.4)',
-    border: '1px solid rgba(255, 255, 255, 0.08)',
+    border: '1px solid color-mix(in srgb, var(--color-tily-ink) 8%, transparent)',
     boxShadow: `0 10px 30px rgba(0, 0, 0, 0.45), 0 0 0 1px color-mix(in srgb, ${color} 25%, transparent), 0 0 24px color-mix(in srgb, ${color} 18%, transparent)`,
     color: 'var(--color-tily-ink)',
     font: '500 13px var(--font-sans)',

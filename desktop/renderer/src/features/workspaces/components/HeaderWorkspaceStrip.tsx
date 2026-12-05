@@ -1,11 +1,10 @@
-import { Fragment, useEffect, useRef, useState, type MouseEvent } from 'react'
-import { workspacesAgents, type AgentMap } from '../../agents/agentSummary'
-import { useAgentStore } from '../../agents/agentStore'
+import { Fragment, memo, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useWorkspacesAgents } from '../../agents/useAgentSummary'
 import { AgentStateIcon } from '../../agents/components/AgentStateIcon'
 import { CommandNoticeIcon } from '../../terminal/components/CommandNoticeIcon'
 import { useCommandStore } from '../../terminal/commandStore'
 import { workspacesCommandNotice } from '../../terminal/commandNotices'
-import type { Session, Workspace, WorkspaceGroup } from '../../../model/session'
+import { workspaceCountLabel, type Session, type Workspace, type WorkspaceGroup } from '../../../model/session'
 import { workspaceBlocks } from '../../../model/workspaceGroups'
 import { InlineNameEditor } from '../../../components/InlineNameEditor'
 import { FloatingMenu } from '../../../components/FloatingMenu'
@@ -28,14 +27,14 @@ interface WorkspaceStripButtonProps {
   workspace: Workspace
   selected: boolean
   renaming: boolean
-  agents: AgentMap
   onCommitRename: (name: string) => void
   onCancelRename: () => void
 }
 
-function WorkspaceStripButton({ workspace, selected, renaming, agents, onCommitRename, onCancelRename }: WorkspaceStripButtonProps) {
+const WorkspaceStripButton = memo(function WorkspaceStripButton({ workspace, selected, renaming, onCommitRename, onCancelRename }: WorkspaceStripButtonProps) {
   const highlight = useWorkspaceHighlight(workspace)
-  const summary = workspacesAgents([workspace], agents)
+  const single = useMemo(() => [workspace], [workspace])
+  const summary = useWorkspacesAgents(single)
   const commandNotice = useCommandStore((state) => workspacesCommandNotice([workspace], state.notices))
   const handleClick = () => useSessionStore.getState().selectWorkspace(workspace.id)
   const handleRename = () => useUiStore.getState().startRenamingWorkspace(workspace.id, RenameOrigin.Strip)
@@ -64,17 +63,16 @@ function WorkspaceStripButton({ workspace, selected, renaming, agents, onCommitR
       <span className="truncate">{workspace.name}</span>
     </button>
   )
-}
+})
 
 interface CollapsedGroupButtonProps {
   group: WorkspaceGroup
   members: Workspace[]
-  agents: AgentMap
 }
 
-function CollapsedGroupButton({ group, members, agents }: CollapsedGroupButtonProps) {
+const CollapsedGroupButton = memo(function CollapsedGroupButton({ group, members }: CollapsedGroupButtonProps) {
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null)
-  const summary = workspacesAgents(members, agents)
+  const summary = useWorkspacesAgents(members)
   const commandNotice = useCommandStore((state) => workspacesCommandNotice(members, state.notices))
   const handleOpen = (event: MouseEvent<HTMLButtonElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -92,7 +90,7 @@ function CollapsedGroupButton({ group, members, agents }: CollapsedGroupButtonPr
 
   return (
     <>
-      <button type="button" aria-haspopup="menu" data-tip={`${group.name} · ${members.length} workspaces`} className={`${STRIP_BUTTON} text-tily-muted hover:bg-tily-green-hover hover:text-tily-ink`} onClick={handleOpen}>
+      <button type="button" aria-haspopup="menu" data-tip={`${group.name} · ${workspaceCountLabel(members.length)}`} className={`${STRIP_BUTTON} text-tily-muted hover:bg-tily-green-hover hover:text-tily-ink`} onClick={handleOpen}>
         <span className="truncate text-tily-xs font-semibold tracking-[0.08em] uppercase" style={group.color ? { color: group.color } : undefined}>
           {group.name}
         </span>
@@ -103,14 +101,13 @@ function CollapsedGroupButton({ group, members, agents }: CollapsedGroupButtonPr
       {anchor && <FloatingMenu x={anchor.x} y={anchor.y} label={`Workspaces du groupe ${group.name}`} items={items} onClose={handleClose} />}
     </>
   )
-}
+})
 
 export function HeaderWorkspaceStrip({ session, onCommitRename, onCancelRename }: HeaderWorkspaceStripProps) {
-  const agents = useAgentStore((state) => state.agents)
   const renamingWorkspaceId = useUiStore((state) => state.renamingWorkspaceId)
   const renameOrigin = useUiStore((state) => state.renameOrigin)
   const stripRef = useRef<HTMLDivElement>(null)
-  const blocks = workspaceBlocks(session)
+  const blocks = useMemo(() => workspaceBlocks(session), [session])
 
   useEffect(() => {
     stripRef.current?.querySelector('[data-strip-active]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -122,7 +119,6 @@ export function HeaderWorkspaceStrip({ session, onCommitRename, onCancelRename }
       workspace={workspace}
       selected={workspace.id === session.active}
       renaming={renameOrigin === RenameOrigin.Strip && workspace.id === renamingWorkspaceId}
-      agents={agents}
       onCommitRename={onCommitRename}
       onCancelRename={onCancelRename}
     />
@@ -147,7 +143,7 @@ export function HeaderWorkspaceStrip({ session, onCommitRename, onCancelRename }
           return (
             <Fragment key={key}>
               {rule}
-              <CollapsedGroupButton group={group} members={block.workspaces} agents={agents} />
+              <CollapsedGroupButton group={group} members={block.workspaces} />
             </Fragment>
           )
         }

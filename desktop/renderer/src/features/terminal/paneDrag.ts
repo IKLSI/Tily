@@ -4,7 +4,7 @@ import { panesOf } from '../../model/session'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
-import { beginTabDrag, createSpringFollower, dropTargetAt, paneDropTargetFor, samePaneDropTarget, sameDropTarget } from '../workspaces/components/tabDrag'
+import { beginTabDrag, createSpringFollower, updateDropTargets } from '../workspaces/components/tabDrag'
 import { focusPane } from './terminalActions'
 
 const TOO_DEEP_STATUS = 'Déplacement impossible : la disposition obtenue serait trop imbriquée.'
@@ -44,18 +44,7 @@ export const beginPaneDrag = (event: ReactPointerEvent<HTMLElement>, paneId: str
     event,
     {
       start: () => useUiStore.getState().startDraggingPane(paneId),
-      move: (x, y) => {
-        const target = dropTargetAt(x, y)
-        const paneTarget = target ? null : paneDropTargetFor(x, y, (candidate) => candidate === paneId)
-        const { tabDropTarget, paneDropTarget, setTabDropTarget, setPaneDropTarget } = useUiStore.getState()
-        if (!sameDropTarget(tabDropTarget, target)) {
-          setTabDropTarget(target)
-        }
-        if (!samePaneDropTarget(paneDropTarget, paneTarget)) {
-          setPaneDropTarget(paneTarget)
-        }
-        spring.follow(x, y)
-      },
+      move: (x, y) => updateDropTargets(x, y, (candidate) => candidate === paneId, spring),
       end: (dropped) => {
         spring.stop()
         if (dropped) {

@@ -1,4 +1,4 @@
-import { EFFECT_MS, FRAME_MS, animateCanvas, easeOut, pick, randomBetween, shadesOf, spawnOverlay } from './effectKit'
+import { EFFECT_MS, FRAME_MS, animateCanvas, easeOut, openCanvasLayer, pick, randomBetween, shadesOf } from './effectKit'
 
 const CONFETTI_MS = 2600
 const CONFETTI_PIECES = 160
@@ -32,21 +32,18 @@ interface Spark {
 }
 
 export const playConfetti = (color: string): void => {
-  const canvas = spawnOverlay('canvas', { position: 'absolute', inset: '0' })
-  canvas.width = innerWidth
-  canvas.height = innerHeight
-  const context = canvas.getContext('2d')
-  if (!context) {
-    canvas.remove()
+  const layer = openCanvasLayer()
+  if (!layer) {
     return
   }
+  const { context, width, height } = layer
   const shades = shadesOf(color)
-  const power = Math.sqrt(innerHeight) * 0.75
+  const power = Math.sqrt(height) * 0.75
   const pieces: ConfettiPiece[] = Array.from({ length: CONFETTI_PIECES }, (_, index) => {
     const fromLeft = index % 2 === 0
     return {
-      x: fromLeft ? 0 : innerWidth,
-      y: innerHeight,
+      x: fromLeft ? 0 : width,
+      y: height,
       vx: (fromLeft ? 1 : -1) * randomBetween(0.25, 0.75) * power,
       vy: -randomBetween(0.7, 1.15) * power,
       width: randomBetween(6, 11),
@@ -60,13 +57,13 @@ export const playConfetti = (color: string): void => {
   let previous = start
   const frame = (now: number) => {
     const elapsed = now - start
-    if (elapsed >= CONFETTI_MS) {
-      canvas.remove()
+    if (elapsed >= CONFETTI_MS || !layer.isOpen()) {
+      layer.close()
       return
     }
     const step = (now - previous) / FRAME_MS
     previous = now
-    context.clearRect(0, 0, canvas.width, canvas.height)
+    context.clearRect(0, 0, width, height)
     context.globalAlpha = 1 - easeOut(Math.max(0, 1 - (CONFETTI_MS - elapsed) / (CONFETTI_MS * 0.3)))
     pieces.forEach((piece) => {
       piece.vy += 0.35 * step

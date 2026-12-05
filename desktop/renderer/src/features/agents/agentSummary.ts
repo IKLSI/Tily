@@ -1,5 +1,5 @@
 import { AgentState, type PaneAgent } from '../../bridge/messages'
-import { folderName, panesOf, type Session, type Tab, type Workspace } from '../../model/session'
+import { folderName, panesOf, type Pane, type Session, type Tab, type Workspace } from '../../model/session'
 
 const AGENT_LABELS: Record<string, string> = { claude: 'Claude Code', codex: 'Codex CLI' }
 
@@ -63,20 +63,16 @@ const countStates = (panes: { id: string }[], agents: AgentMap): StateCounts => 
 
 const dominantState = (counts: StateCounts): AgentState | undefined => STATE_PRIORITY.find((state) => (counts[state] ?? 0) > 0)
 
-export const tabAgents = (tab: Tab, agents: AgentMap): { state: AgentState; tip: string } | null => {
-  const described = panesOf(tab.tree)
-    .map((pane) => agents[pane.id])
-    .filter((agent): agent is PaneAgent => agent !== undefined)
-  const state = dominantState(countStates(panesOf(tab.tree), agents))
-  return state ? { state, tip: described.map(describeAgent).join(' · ') } : null
-}
-
-export const workspacesAgents = (workspaces: Workspace[], agents: AgentMap): { state: AgentState; tip: string } | null => {
-  const panes = workspaces.flatMap((workspace) => workspace.tabs.flatMap((tab) => panesOf(tab.tree)))
+const summarize = (panes: Pane[], agents: AgentMap): { state: AgentState; tip: string } | null => {
   const state = dominantState(countStates(panes, agents))
   const described = panes.map((pane) => agents[pane.id]).filter((agent): agent is PaneAgent => agent !== undefined)
   return state ? { state, tip: described.map(describeAgent).join(' · ') } : null
 }
+
+export const tabAgents = (tab: Tab, agents: AgentMap): { state: AgentState; tip: string } | null => summarize(panesOf(tab.tree), agents)
+
+export const workspacesAgents = (workspaces: Workspace[], agents: AgentMap): { state: AgentState; tip: string } | null =>
+  summarize(workspaces.flatMap((workspace) => workspace.tabs.flatMap((tab) => panesOf(tab.tree))), agents)
 
 export const nextPaneInState = (tabs: Tab[], agents: AgentMap, state: AgentState, currentPaneId?: string): string | undefined => {
   const candidates = tabs

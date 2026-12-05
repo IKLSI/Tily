@@ -74,9 +74,6 @@ const savedState = (preview: FilePreview, edit: PreviewEdit, saved: boolean): { 
     : { preview, edit: reconcile(stillEditing, preview) }
 }
 
-const savingTabOf = (parked: Record<string, ParkedPreview>, path: string): string | undefined =>
-  Object.keys(parked).find((tabId) => parked[tabId]?.path === path && parked[tabId]?.edit?.saving)
-
 export const usePreviewStore = create<PreviewState>((set, get) => ({
   path: null,
   preview: null,
@@ -123,21 +120,28 @@ export const usePreviewStore = create<PreviewState>((set, get) => ({
     set({ ...entry, parked: rest, anchorRequest: anchorRequest + 1 })
     return entry.path
   },
-  forget: (tabIds) => set((state) => ({ parked: Object.fromEntries(Object.entries(state.parked).filter(([tabId]) => !tabIds.includes(tabId))) })),
+  forget: (tabIds) =>
+    set((state) => {
+      const forgotten = new Set(tabIds)
+      const keep = ([tabId]: [string, unknown]): boolean => !forgotten.has(tabId)
+      return { parked: Object.fromEntries(Object.entries(state.parked).filter(keep)), deferred: Object.fromEntries(Object.entries(state.deferred).filter(keep)) }
+    }),
   startEdit: () => set((state) => (state.preview && !state.edit ? { edit: freshEdit(state.preview, 0) } : {})),
   stopEdit: () => set({ edit: null }),
   setDraft: (draft) => set((state) => (state.edit ? { edit: { ...state.edit, draft } } : {})),
   markSaving: () => set((state) => (state.edit ? { edit: { ...state.edit, saving: true } } : {})),
   receiveSave: (preview, saved) => {
     const { path, edit, parked } = get()
-    if (preview.path === path && edit) {
-      set(savedState(preview, edit, saved))
-      return
-    }
-    const tabId = savingTabOf(parked, preview.path)
-    const entry = tabId === undefined ? undefined : parked[tabId]
-    if (tabId !== undefined && entry?.edit) {
-      set({ parked: { ...parked, [tabId]: { ...entry, ...savedState(preview, entry.edit, saved) } } })
+    const currentUpdate = preview.path === path && edit ? savedState(preview, edit, saved) : null
+    const parkedUpdate = Object.fromEntries(
+      Object.entries(parked)
+        .filter(([, entry]) => entry.path === preview.path && entry.edit?.saving)
+        .map(([tabId, entry]) => [tabId, { ...entry, ...savedState(preview, entry.edit as PreviewEdit, saved) }]),
+    )
+    if (currentUpdate) {
+      set({ ...currentUpdate, parked: { ...parked, ...parkedUpdate } })
+    } else if (Object.keys(parkedUpdate).length > 0) {
+      set({ parked: { ...parked, ...parkedUpdate } })
     }
   },
   reloadFromDisk: () => set((state) => (state.preview && state.edit ? { edit: freshEdit(state.preview, state.edit.generation) } : {})),

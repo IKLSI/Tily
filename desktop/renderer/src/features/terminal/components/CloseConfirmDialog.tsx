@@ -3,6 +3,7 @@ import type { CloseConfirmation } from '../../../stores/uiStore'
 import { keepTabInside } from '../../../components/focusTrap'
 import { InfoTip } from '../../../components/InfoTip'
 import { BUTTON_DANGER, BUTTON_SECONDARY } from '../../../components/buttonStyles'
+import { useEscapeKey } from '../../../components/useEscapeKey'
 
 interface CloseConfirmDialogProps {
   confirmation: CloseConfirmation
@@ -14,17 +15,11 @@ interface CloseConfirmDialogProps {
 export function CloseConfirmDialog({ confirmation, onConfirm, onCancel }: CloseConfirmDialogProps) {
   const confirmRef = useRef<HTMLButtonElement>(null)
 
+  useEscapeKey(onCancel)
+
   useEffect(() => {
     confirmRef.current?.focus()
-    const handleDocumentKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onCancel()
-      }
-    }
-    document.addEventListener('keydown', handleDocumentKeyDown)
-    return () => document.removeEventListener('keydown', handleDocumentKeyDown)
-  }, [onCancel])
+  }, [])
 
   const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget) {

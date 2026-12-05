@@ -27,7 +27,7 @@ export interface LayoutSlice {
 export interface WorkspaceSlice {
   toggleWorkspace: (workspaceId: string) => void
   collapseOtherWorkspaces: (workspaceId: string) => void
-  newWorkspace: (name: string, path: string, shell: string) => string
+  newWorkspace: (name: string, path: string, shell: string, groupId?: string) => string
   renameWorkspace: (workspaceId: string, name: string) => void
   setWorkspaceNote: (workspaceId: string, note: string) => void
   setWorkspaceColor: (workspaceId: string, color: string | undefined) => void
@@ -42,6 +42,7 @@ export interface GroupSlice {
   setAllGroupsCollapsed: (collapsed: boolean) => void
   joinGroup: (workspaceId: string, groupId: string) => void
   leaveGroup: (workspaceId: string) => void
+  closeGroup: (groupId: string) => void
   dissolveGroup: (groupId: string) => void
   moveGroup: (groupId: string, offset: number) => void
   moveGroupBefore: (groupId: string, beforeWorkspaceId?: string) => void

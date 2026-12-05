@@ -6,6 +6,7 @@ import { ReleaseHistoryItem } from '../../settings/components/ReleaseHistoryItem
 import { ReleaseNote } from './ReleaseNote'
 import { BUTTON_DANGER, BUTTON_FILLED, BUTTON_GHOST } from '../../../components/controlStyles'
 import { SETTINGS_HINT, SETTINGS_SECONDARY } from '../../settings/components/settingsStyles'
+import { useEscapeKey } from '../../../components/useEscapeKey'
 
 interface UpdateDialogProps {
   info: UpdateInfo
@@ -23,16 +24,10 @@ export function UpdateDialog({ info, release }: UpdateDialogProps) {
   const downloading = info.status === UpdateStatus.Downloading
   const percent = downloadPercent(info)
 
+  useEscapeKey(closeUpdateDialog)
+
   useEffect(() => {
     primaryRef.current?.focus()
-    const handleDocumentKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        closeUpdateDialog()
-      }
-    }
-    document.addEventListener('keydown', handleDocumentKeyDown)
-    return () => document.removeEventListener('keydown', handleDocumentKeyDown)
   }, [])
 
   const handleOpenPage = () => openReleasePage(info)

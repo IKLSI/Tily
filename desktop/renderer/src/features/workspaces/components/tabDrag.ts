@@ -1,14 +1,22 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
-import { PaneEdge, panesOf } from '../../../model/session'
+import { panesOf } from '../../../model/session'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { useUiStore, type PaneDropTarget, type TabDropTarget } from '../../../stores/uiStore'
 import { mergeTabIntoPane } from '../../terminal/tabMerge'
 import { trackPointerDrag } from '../../../components/pointerDrag'
+import { nearestEdge, sameDropTarget, samePaneDropTarget } from './dropGeometry'
+
+export { isDropTarget, sameDropTarget, samePaneDropTarget } from './dropGeometry'
 
 const SPRING_DELAY_MS = 600
 const PANE_SELECTOR = '[data-pane-id]'
 
 export type MoveTabHandler = (tabId: string, workspaceId: string, beforeTabId?: string) => void
+
+interface SpringFollower {
+  follow: (x: number, y: number) => void
+  stop: () => void
+}
 
 interface SpringTarget {
   key: string
@@ -23,16 +31,6 @@ export const dropTargetAt = (x: number, y: number): TabDropTarget | null => {
   return { workspaceId: element.dataset.dropWorkspace, beforeTabId: element.dataset.dropTab }
 }
 
-const nearestEdge = (rect: DOMRect, x: number, y: number): PaneEdge => {
-  const distances: [PaneEdge, number][] = [
-    [PaneEdge.Left, (x - rect.left) / rect.width],
-    [PaneEdge.Right, (rect.right - x) / rect.width],
-    [PaneEdge.Top, (y - rect.top) / rect.height],
-    [PaneEdge.Bottom, (rect.bottom - y) / rect.height],
-  ]
-  return distances.reduce((nearest, candidate) => (candidate[1] < nearest[1] ? candidate : nearest))[0]
-}
-
 const ownsPane = (tabId: string, paneId: string): boolean =>
   useSessionStore.getState().session?.workspaces.some((workspace) => workspace.tabs.some((tab) => tab.id === tabId && panesOf(tab.tree).some((pane) => pane.id === paneId))) ?? false
 
@@ -44,8 +42,6 @@ export const paneDropTargetFor = (x: number, y: number, isExcluded: (paneId: str
   }
   return { paneId, edge: nearestEdge(element.getBoundingClientRect(), x, y) }
 }
-
-const paneDropTargetAt = (x: number, y: number, tabId: string): PaneDropTarget | null => paneDropTargetFor(x, y, (paneId) => ownsPane(tabId, paneId))
 
 const showTab = (tabId: string): void => {
   const { session, selectWorkspace, selectTab } = useSessionStore.getState()
@@ -66,16 +62,20 @@ const springTargetAt = (x: number, y: number, draggedTabId: string | undefined):
   return workspaceId ? { key: workspaceId, open: () => useUiStore.getState().openSpringWorkspace(workspaceId) } : undefined
 }
 
-export const isDropTarget = (target: TabDropTarget | null, workspaceId: string, beforeTabId?: string): boolean =>
-  target !== null && target.workspaceId === workspaceId && target.beforeTabId === beforeTabId
+export const updateDropTargets = (x: number, y: number, isPaneExcluded: (paneId: string) => boolean, spring: SpringFollower): void => {
+  const target = dropTargetAt(x, y)
+  const paneTarget = target ? null : paneDropTargetFor(x, y, isPaneExcluded)
+  const { tabDropTarget, paneDropTarget, setTabDropTarget, setPaneDropTarget } = useUiStore.getState()
+  if (!sameDropTarget(tabDropTarget, target)) {
+    setTabDropTarget(target)
+  }
+  if (!samePaneDropTarget(paneDropTarget, paneTarget)) {
+    setPaneDropTarget(paneTarget)
+  }
+  spring.follow(x, y)
+}
 
-export const samePaneDropTarget = (left: PaneDropTarget | null, right: PaneDropTarget | null): boolean =>
-  left === right || (left !== null && right !== null && left.paneId === right.paneId && left.edge === right.edge)
-
-export const sameDropTarget = (left: TabDropTarget | null, right: TabDropTarget | null): boolean =>
-  left === right || (left !== null && right !== null && isDropTarget(left, right.workspaceId, right.beforeTabId))
-
-export const createSpringFollower = (draggedTabId: string | undefined): { follow: (x: number, y: number) => void; stop: () => void } => {
+export const createSpringFollower = (draggedTabId: string | undefined): SpringFollower => {
   let springCandidate: string | undefined
   let springTimer: ReturnType<typeof setTimeout> | undefined
   return {
@@ -98,18 +98,7 @@ export const beginTabDrag = (event: ReactPointerEvent<HTMLElement>, tabId: strin
   const spring = createSpringFollower(tabId)
   trackPointerDrag(event, {
     start: () => useUiStore.getState().startDraggingTab(tabId),
-    move: (x, y) => {
-      const target = dropTargetAt(x, y)
-      const paneTarget = target ? null : paneDropTargetAt(x, y, tabId)
-      const { tabDropTarget, paneDropTarget, setTabDropTarget, setPaneDropTarget } = useUiStore.getState()
-      if (!sameDropTarget(tabDropTarget, target)) {
-        setTabDropTarget(target)
-      }
-      if (!samePaneDropTarget(paneDropTarget, paneTarget)) {
-        setPaneDropTarget(paneTarget)
-      }
-      spring.follow(x, y)
-    },
+    move: (x, y) => updateDropTargets(x, y, (paneId) => ownsPane(tabId, paneId), spring),
     end: (dropped) => {
       spring.stop()
       const { tabDropTarget, paneDropTarget, stopDraggingTab } = useUiStore.getState()

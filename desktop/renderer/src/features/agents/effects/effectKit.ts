@@ -1,4 +1,13 @@
-const hexToRgb = (hex: string): [number, number, number] => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16)) as [number, number, number]
+const FALLBACK_RGB: [number, number, number] = [255, 255, 255]
+
+export const hexToRgb = (hex: string): [number, number, number] => {
+  const digits = hex.trim().replace(/^#/, '')
+  const full = digits.length === 3 ? digits.split('').map((digit) => digit + digit).join('') : digits
+  if (!/^[0-9a-f]{6}$/i.test(full)) {
+    return FALLBACK_RGB
+  }
+  return [0, 2, 4].map((start) => parseInt(full.slice(start, start + 2), 16)) as [number, number, number]
+}
 
 export const EFFECT_MS = 2000
 export const EASE_OUT = 'cubic-bezier(.16, 1, .3, 1)'
@@ -50,22 +59,55 @@ export const removeWhenDone = (element: HTMLElement, animation: Animation): void
   void animation.finished.then(() => element.remove()).catch(() => element.remove())
 }
 
-export const animateCanvas = (duration: number, setup: (context: CanvasRenderingContext2D, width: number, height: number) => CanvasDraw): void => {
-  const canvas = spawnOverlay('canvas', { position: 'absolute', inset: '0' })
-  canvas.width = innerWidth
-  canvas.height = innerHeight
+export const effectRunning = (): boolean => (document.getElementById(LAYER_ID)?.childElementCount ?? 0) > 0
+
+export interface CanvasLayer {
+  context: CanvasRenderingContext2D
+  width: number
+  height: number
+  isOpen: () => boolean
+  close: () => void
+}
+
+export const openCanvasLayer = (): CanvasLayer | null => {
+  const canvas = spawnOverlay('canvas', { position: 'absolute', inset: '0', width: '100%', height: '100%' })
+  const ratio = window.devicePixelRatio || 1
+  const width = innerWidth
+  const height = innerHeight
+  canvas.width = Math.round(width * ratio)
+  canvas.height = Math.round(height * ratio)
   const context = canvas.getContext('2d')
   if (!context) {
     canvas.remove()
+    return null
+  }
+  context.scale(ratio, ratio)
+  const handleResize = () => canvas.remove()
+  window.addEventListener('resize', handleResize)
+  return {
+    context,
+    width,
+    height,
+    isOpen: () => canvas.isConnected,
+    close: () => {
+      window.removeEventListener('resize', handleResize)
+      canvas.remove()
+    },
+  }
+}
+
+export const animateCanvas = (duration: number, setup: (context: CanvasRenderingContext2D, width: number, height: number) => CanvasDraw): void => {
+  const layer = openCanvasLayer()
+  if (!layer) {
     return
   }
-  const draw = setup(context, canvas.width, canvas.height)
+  const draw = setup(layer.context, layer.width, layer.height)
   const start = performance.now()
   let previous = start
   const frame = (now: number) => {
     const elapsed = now - start
-    if (elapsed >= duration) {
-      canvas.remove()
+    if (elapsed >= duration || !layer.isOpen()) {
+      layer.close()
       return
     }
     const step = Math.min(MAX_STEP, (now - previous) / FRAME_MS)

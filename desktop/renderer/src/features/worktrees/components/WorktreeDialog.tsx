@@ -1,4 +1,4 @@
-import { useEffect, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent, type SubmitEvent } from 'react'
+import { type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent, type SubmitEvent } from 'react'
 import { WorktreeBranchMode, type WorktreePlan, type WorktreeSources } from '../../../bridge/worktreeMessages'
 import { folderName } from '../../../model/session'
 import type { WorktreeDraft, WorktreeFailure } from '../worktreeStore'
@@ -12,6 +12,7 @@ import { InfoTip } from '../../../components/InfoTip'
 import { IconName } from '../../../components/iconName'
 import { WorktreeFailureDetails } from './WorktreeFailureDetails'
 import { WorktreeFolderField } from './WorktreeFolderField'
+import { useEscapeKey } from '../../../components/useEscapeKey'
 
 interface WorktreeDialogProps {
   draft: WorktreeDraft
@@ -91,16 +92,7 @@ export function WorktreeDialog({ draft, sources, plan, planPending, busy, failur
     }
   }
 
-  useEffect(() => {
-    const handleDocumentKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        closeWorktreeDialog()
-      }
-    }
-    document.addEventListener('keydown', handleDocumentKeyDown)
-    return () => document.removeEventListener('keydown', handleDocumentKeyDown)
-  }, [])
+  useEscapeKey(closeWorktreeDialog)
 
   const handleExistingChange = (event: ChangeEvent<HTMLSelectElement>) => {
     const branch = event.target.value

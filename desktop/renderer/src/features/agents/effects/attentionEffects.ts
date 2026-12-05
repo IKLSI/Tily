@@ -1,5 +1,6 @@
 import { AttentionEffect, AttentionKind, type AttentionEffectSettings } from '../../../bridge/messages'
 import { useHostStore } from '../../../stores/hostStore'
+import { effectRunning } from './effectKit'
 import { playConfetti, playFireworks, playMatrix, playWarp } from './canvasEffects'
 import { playBanner, playFlash, playGlitch, playLaser, playOrbit, playPulse, playRays, playShake, playWave } from './overlayEffects'
 import { playPill, playRing } from './validationEffects'
@@ -45,10 +46,10 @@ export const ATTENTION_EFFECT_LABELS: [AttentionEffect, string][] = [
   [AttentionEffect.Warp, 'Hyperespace'],
 ]
 
-const prefersReducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+export const prefersReducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export const playAttentionEffect = (settings: AttentionEffectSettings, kind: AttentionKind): void => {
-  if (!prefersReducedMotion()) {
+  if (!prefersReducedMotion() && !effectRunning()) {
     PLAYERS[settings.effect](settings.color, LABELS[kind], kind)
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createWorkspace, DEFAULT_GIT_GRAPH, EXPLORER_DEFAULT, SIDEBAR_DEFAULT, type Session, type Workspace, type WorkspaceGroup } from '../../model/session'
+import { createWorkspace, DEFAULT_GIT_GRAPH, EXPLORER_DEFAULT, MAX_GROUPS, SIDEBAR_DEFAULT, type Session, type Workspace, type WorkspaceGroup } from '../../model/session'
 import { createGroupWithIn, dissolveGroupIn, joinGroupIn, leaveGroupIn, moveGroupBeforeIn, moveGroupIn, moveWorkspaceIn, moveWorkspaceToIn } from './workspaceGroupMutations'
 
 const workspaceIn = (name: string, group?: string): Workspace => ({ ...createWorkspace(name, '/tmp', 'zsh'), id: name, group })
@@ -117,5 +117,57 @@ describe('workspaceGroupMutations', () => {
     moveGroupBeforeIn(session, 'g', undefined)
 
     expect(layout(session)).toEqual(['c', 'g:a', 'g:b'])
+  })
+
+  it('ne fait rien quand un workspace rejoint son propre groupe', () => {
+    const session = sessionOf([workspaceIn('a', 'g'), workspaceIn('b', 'g'), workspaceIn('c')], [group('g')])
+    const workspaces = session.workspaces
+
+    joinGroupIn(session, 'a', 'g')
+
+    expect(session.workspaces).toBe(workspaces)
+    expect(layout(session)).toEqual(['g:a', 'g:b', 'c'])
+  })
+
+  it('ne modifie pas le tableau quand le workspace est déposé à sa place', () => {
+    const session = sessionOf([workspaceIn('a'), workspaceIn('b', 'g'), workspaceIn('c', 'g')], [group('g')])
+    const workspaces = session.workspaces
+
+    moveWorkspaceToIn(session, 'b', 'c', 'g')
+    moveWorkspaceToIn(session, 'c', undefined, 'g')
+    moveWorkspaceToIn(session, 'b', 'b', 'g')
+
+    expect(session.workspaces).toBe(workspaces)
+    expect(layout(session)).toEqual(['a', 'g:b', 'g:c'])
+  })
+
+  it('ne modifie pas le tableau quand le groupe est déposé à sa place', () => {
+    const session = sessionOf([workspaceIn('a', 'g'), workspaceIn('b', 'g'), workspaceIn('c'), workspaceIn('d', 'h')], [group('g'), group('h')])
+    const workspaces = session.workspaces
+
+    moveGroupBeforeIn(session, 'g', 'c')
+    moveGroupBeforeIn(session, 'h', undefined)
+    moveGroupBeforeIn(session, 'g', 'a')
+
+    expect(session.workspaces).toBe(workspaces)
+  })
+
+  it('ne crée pas de groupe pour le seul membre de son groupe', () => {
+    const session = sessionOf([workspaceIn('a', 'g'), workspaceIn('b')], [group('g')])
+
+    const groupId = createGroupWithIn(session, 'a')
+
+    expect(groupId).toBe('g')
+    expect(session.groups).toHaveLength(1)
+    expect(session.workspaces[0]?.group).toBe('g')
+  })
+
+  it('refuse de créer un groupe au-delà du maximum', () => {
+    const groups = Array.from({ length: MAX_GROUPS }, (_, index) => group(`g${index}`))
+    const session = sessionOf([workspaceIn('a')], groups)
+
+    expect(createGroupWithIn(session, 'a')).toBeUndefined()
+    expect(session.groups).toHaveLength(MAX_GROUPS)
+    expect(session.workspaces[0]?.group).toBeUndefined()
   })
 })

@@ -24,18 +24,17 @@ function ActiveCompanionDock({ pane }: CompanionDockProps) {
   const ratio = contextRatio(agent)
   const shape = shapeOf(pane.id)
   const handleJoin = () => joinPane(pane.id)
-  const label = companionLabel(agent, folderName(pane.path) || pane.shell)
+  const paneName = folderName(pane.path) || pane.shell
+  const label = companionLabel(agent, paneName)
   return (
-    <div className="pointer-events-none absolute right-3 bottom-3 z-10 flex items-end gap-2.5">
-      <button
-        type="button"
-        className="group pointer-events-auto relative cursor-pointer p-1 opacity-70 transition-opacity hover:opacity-100"
-        aria-label={`Aller au pane de ${folderName(pane.path)}`}
-        onClick={handleJoin}
-      >
-        <Companion shape={shape} state={agent.state} size={companionSize(ratio)} tint={tint} ratio={ratio} high={isContextHigh(ratio)} badge />
-        <span className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 hidden -translate-x-1/2 rounded-tily-sm border border-tily-line bg-tily-raised px-2 py-1 text-tily-xs leading-snug whitespace-nowrap text-tily-ink shadow-tily-popover group-hover:block">{label}</span>
-      </button>
-    </div>
+    <button
+      type="button"
+      className="group pointer-events-auto absolute right-3 bottom-3 z-10 cursor-pointer p-1 opacity-70 transition-opacity hover:opacity-100"
+      aria-label={`Aller au pane de ${paneName}`}
+      onClick={handleJoin}
+    >
+      <Companion shape={shape} state={agent.state} size={companionSize(ratio)} tint={tint} ratio={ratio} high={isContextHigh(ratio)} badge />
+      <span className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 hidden -translate-x-1/2 rounded-tily-sm border border-tily-line bg-tily-raised px-2 py-1 text-tily-xs leading-snug whitespace-nowrap text-tily-ink shadow-tily-popover group-hover:block">{label}</span>
+    </button>
   )
 }

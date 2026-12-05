@@ -1,5 +1,7 @@
 import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react'
-import { nextPaneInState, tabAgents, type AgentMap } from '../../agents/agentSummary'
+import { nextPaneInState } from '../../agents/agentSummary'
+import { useAgentStore } from '../../agents/agentStore'
+import { useTabAgents } from '../../agents/useAgentSummary'
 import { activePane, DEFAULT_SHELL, paneCountLabel, panesOf, type Tab } from '../../../model/session'
 import { useHostStore } from '../../../stores/hostStore'
 import { openWorktreeDialog } from '../../worktrees/worktreeActions'
@@ -25,7 +27,6 @@ interface WorkspaceTabRowProps {
   dragging: boolean
   dropBefore: boolean
   currentPaneId: string | undefined
-  agents: AgentMap
   actions: WorkspacePanelActions
   onOpenMenu: (request: PanelMenuRequest) => void
 }
@@ -39,8 +40,8 @@ const SHELL_NAMES: Record<string, string> = { bash: 'bash' }
 const WORKTREE_TIP = 'Créer un worktree de ce projet'
 const NO_REPOSITORY_TIP = 'Pane actif hors d’un dépôt Git'
 
-export function WorkspaceTabRow({ workspaceId, tab, siblings, active, renaming, dragging, dropBefore, currentPaneId, agents, actions, onOpenMenu }: WorkspaceTabRowProps) {
-  const summary = tabAgents(tab, agents)
+export function WorkspaceTabRow({ workspaceId, tab, siblings, active, renaming, dragging, dropBefore, currentPaneId, actions, onOpenMenu }: WorkspaceTabRowProps) {
+  const summary = useTabAgents(tab)
   const pane = activePane(tab)
   const shell = pane.shell
   const inRepository = useHostStore((state) => state.contexts[pane.id]?.isRepository === true)
@@ -51,7 +52,7 @@ export function WorkspaceTabRow({ workspaceId, tab, siblings, active, renaming, 
   const lead = summary ? <AgentStateIcon state={summary.state} tip={summary.tip} /> : commandNotice ? <CommandNoticeIcon notice={commandNotice} /> : <TabLayoutGlyph tree={tab.tree} />
 
   const joinTargetOf = (event: MouseEvent): string | undefined =>
-    summary && event.target instanceof Element && event.target.closest(JOIN_TARGET) ? nextPaneInState([tab], agents, summary.state, currentPaneId) : undefined
+    summary && event.target instanceof Element && event.target.closest(JOIN_TARGET) ? nextPaneInState([tab], useAgentStore.getState().agents, summary.state, currentPaneId) : undefined
   const handleClick = (event: MouseEvent) => {
     const paneId = joinTargetOf(event)
     if (paneId) {

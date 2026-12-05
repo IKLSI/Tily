@@ -1,4 +1,4 @@
-import { useEffect, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent, type SubmitEvent } from 'react'
+import { type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent, type SubmitEvent } from 'react'
 import type { ClonePlan } from '../../../bridge/cloneMessages'
 import { keepTabInside } from '../../../components/focusTrap'
 import { InfoTip } from '../../../components/InfoTip'
@@ -8,6 +8,7 @@ import { WorktreeFailureDetails } from '../../worktrees/components/WorktreeFailu
 import { changeCloneDraft, closeCloneDialog, submitClone } from '../cloneActions'
 import type { CloneDraft, CloneFailure } from '../cloneStore'
 import { CloneFolderField } from './CloneFolderField'
+import { useEscapeKey } from '../../../components/useEscapeKey'
 
 interface CloneDialogProps {
   draft: CloneDraft
@@ -52,16 +53,7 @@ export function CloneDialog({ draft, plan, planPending, roots, busy, progress, f
     }
   }
 
-  useEffect(() => {
-    const handleDocumentKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        closeCloneDialog()
-      }
-    }
-    document.addEventListener('keydown', handleDocumentKeyDown)
-    return () => document.removeEventListener('keydown', handleDocumentKeyDown)
-  }, [])
+  useEscapeKey(closeCloneDialog)
 
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/30 backdrop-blur-[3px]" onPointerDown={handleBackdropPointerDown}>

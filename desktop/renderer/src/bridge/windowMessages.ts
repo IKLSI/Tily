@@ -28,4 +28,5 @@ export type WindowWebMessage =
   | { type: 'window.hold'; panes: string[] }
   | { type: 'window.transfer'; to: TransferDestination; panes: string[]; payload: TransferPayload }
   | { type: 'window.adopted'; panes: string[] }
+  | { type: 'window.release'; panes: string[] }
   | { type: 'window.empty' }

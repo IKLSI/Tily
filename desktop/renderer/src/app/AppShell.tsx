@@ -58,6 +58,7 @@ import { RightPanel } from '../features/right-panel/components/RightPanel'
 import { SidebarResizer } from './SidebarResizer'
 import { SplitView } from '../features/terminal/components/SplitView'
 import { TabBar } from '../features/workspaces/components/TabBar'
+import { createGroupAndRename } from '../features/workspaces/workspaceGroupActions'
 import { Tooltip } from '../components/Tooltip'
 import type { WorkspacePanelActions } from '../features/workspaces/components/workspacePanel'
 import { WorkspaceTree } from '../features/workspaces/components/WorkspaceTree'
@@ -155,17 +156,9 @@ const handleCommitGroupRename = (name: string): void => {
 }
 
 const handleNewWorkspaceInGroup = (groupId: string): void => {
-  const { session, newWorkspace, joinGroup } = useSessionStore.getState()
-  const workspaceId = newWorkspace(`Workspace ${(session?.workspaces.length ?? 0) + 1}`, useHostStore.getState().home, DEFAULT_SHELL)
-  joinGroup(workspaceId, groupId)
+  const { session, newWorkspace } = useSessionStore.getState()
+  const workspaceId = newWorkspace(`Workspace ${(session?.workspaces.length ?? 0) + 1}`, useHostStore.getState().home, DEFAULT_SHELL, groupId)
   useUiStore.getState().startRenamingWorkspace(workspaceId, RenameOrigin.Panel)
-}
-
-const handleCreateGroupWith = (workspaceId: string): void => {
-  const groupId = useSessionStore.getState().createGroupWith(workspaceId)
-  if (groupId) {
-    useUiStore.getState().startRenamingGroup(groupId)
-  }
 }
 
 const handleOpenProjects = (): void => runCommand(Command.Projects)
@@ -252,7 +245,7 @@ const panelActions: WorkspacePanelActions = {
   commitRenameGroup: handleCommitGroupRename,
   cancelRenameGroup: finishGroupRename,
   newWorkspaceInGroup: handleNewWorkspaceInGroup,
-  createGroupWith: handleCreateGroupWith,
+  createGroupWith: createGroupAndRename,
   joinGroup: (workspaceId, groupId) => useSessionStore.getState().joinGroup(workspaceId, groupId),
   leaveGroup: (workspaceId) => useSessionStore.getState().leaveGroup(workspaceId),
   dissolveGroup: (groupId) => useSessionStore.getState().dissolveGroup(groupId),

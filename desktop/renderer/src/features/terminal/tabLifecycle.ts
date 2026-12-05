@@ -1,4 +1,4 @@
-import { activeTab, activeWorkspace, findWorkspace, panesOf, tabAt, type Tab } from '../../model/session'
+import { activeTab, activeWorkspace, findWorkspace, panesOf, tabAt, workspaceCountLabel, type Tab } from '../../model/session'
 import { findGroup, groupMembers } from '../../model/workspaceGroups'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
@@ -163,19 +163,16 @@ export const closeWorkspaceKeepingText = (workspaceId: string): void => {
 }
 
 const closeGroupNow = (groupId: string): void => {
-  const { session, closeTab } = useSessionStore.getState()
+  const { session, closeGroup } = useSessionStore.getState()
   const members = session ? groupMembers(session, groupId) : []
   const group = session ? findGroup(session, groupId) : undefined
   if (!group || members.length === 0) {
     return
   }
-  const tabs = members.flatMap((workspace) => workspace.tabs)
-  const text = terminalRegistry.snapshot(tabs.flatMap(paneIdsOf))
-  for (const tab of tabs) {
-    closeTab(tab.id)
-  }
+  const text = terminalRegistry.snapshot(members.flatMap((workspace) => workspace.tabs.flatMap(paneIdsOf)))
+  closeGroup(groupId)
   keepClosedTabText(text)
-  useHostStore.getState().setStatus(`Groupe « ${group.name} » fermé : ${members.length} workspace${members.length > 1 ? 's' : ''}. ${restoreHint()} rouvre leurs derniers onglets un par un.`)
+  useHostStore.getState().setStatus(`Groupe « ${group.name} » fermé : ${workspaceCountLabel(members.length)}. ${restoreHint()} rouvre leurs derniers onglets un par un.`)
 }
 
 export const closeGroupKeepingText = (groupId: string): void => {
@@ -183,7 +180,7 @@ export const closeGroupKeepingText = (groupId: string): void => {
   const group = session ? findGroup(session, groupId) : undefined
   const members = session ? groupMembers(session, groupId) : []
   if (group && members.length > 0) {
-    requestClose(`Fermer le groupe « ${group.name} » et ses ${members.length} workspaces ?`, members.flatMap((workspace) => workspace.tabs.flatMap(paneIdsOf)), () => closeGroupNow(groupId))
+    requestClose(`Fermer le groupe « ${group.name} » et ses ${workspaceCountLabel(members.length)} ?`, members.flatMap((workspace) => workspace.tabs.flatMap(paneIdsOf)), () => closeGroupNow(groupId))
   }
 }
 

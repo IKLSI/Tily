@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { produce } from 'immer'
-import { createTab, createWorkspace } from '../model/session'
-import { emptySession, insertTabs, sessionWithTabs, takeTabs } from './windowTransfers'
+import { createTab, createWorkspace, emptySession } from '../model/session'
+import { findTabs, insertTabs, sessionWithTabs, takeTabs } from './windowTransfers'
 
 describe('transfert d’onglets entre fenêtres', () => {
   it('retire un onglet sans vider le workspace et choisit un nouvel onglet actif', () => {
@@ -41,5 +41,13 @@ describe('transfert d’onglets entre fenêtres', () => {
     const recreated = sessionWithTabs([{ workspaceId: 'disparu', workspaceName: 'ancien', tab: returning }])
     expect(recreated.workspaces[0]).toMatchObject({ id: 'disparu', name: 'ancien', active: returning.id })
     expect(recreated.active).toBe('disparu')
+  })
+
+  it('retrouve les onglets demandés dans tous les workspaces', () => {
+    const first = createWorkspace('a', '/tmp/a', 'zsh')
+    const second = createWorkspace('b', '/tmp/b', 'zsh')
+    const session = { ...emptySession(), workspaces: [first, second] }
+    expect(findTabs(session, [second.tabs[0]!.id, 'inconnu']).map((tab) => tab.id)).toEqual([second.tabs[0]!.id])
+    expect(findTabs(session, [])).toEqual([])
   })
 })

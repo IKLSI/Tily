@@ -2,6 +2,7 @@ import { useEffect, useRef, type PointerEvent } from 'react'
 import type { DeleteRequest } from '../features/explorer/explorerStore'
 import { keepTabInside } from './focusTrap'
 import { BUTTON_DANGER, BUTTON_SECONDARY } from './buttonStyles'
+import { useEscapeKey } from './useEscapeKey'
 
 interface DeleteConfirmDialogProps {
   request: DeleteRequest
@@ -14,17 +15,11 @@ export function DeleteConfirmDialog({ request, onConfirm, onCancel }: DeleteConf
   const confirmRef = useRef<HTMLButtonElement>(null)
   const title = `Supprimer « ${request.name} » ?`
 
+  useEscapeKey(onCancel)
+
   useEffect(() => {
     confirmRef.current?.focus()
-    const handleDocumentKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onCancel()
-      }
-    }
-    document.addEventListener('keydown', handleDocumentKeyDown)
-    return () => document.removeEventListener('keydown', handleDocumentKeyDown)
-  }, [onCancel])
+  }, [])
 
   const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget) {

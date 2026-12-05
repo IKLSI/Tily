@@ -8,6 +8,7 @@ import { AccentSwatches } from './AccentSwatches'
 import { keepTabInside } from '../../../components/focusTrap'
 import { InfoTip } from '../../../components/InfoTip'
 import { SETTINGS_PRIMARY } from '../../settings/components/settingsStyles'
+import { useEscapeKey } from '../../../components/useEscapeKey'
 
 interface ColorContentProps {
   workspace: Workspace
@@ -34,16 +35,10 @@ function ColorContent({ workspace, tab, folder }: ColorContentProps) {
   const inherited = !tab && !projectScope ? folder?.color : undefined
   const value = tab ? tab.color : projectScope ? folder?.color : workspace.color
 
+  useEscapeKey(closeColorDialog)
+
   useEffect(() => {
     closeRef.current?.focus()
-    const handleDocumentKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        closeColorDialog()
-      }
-    }
-    document.addEventListener('keydown', handleDocumentKeyDown)
-    return () => document.removeEventListener('keydown', handleDocumentKeyDown)
   }, [])
 
   const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {

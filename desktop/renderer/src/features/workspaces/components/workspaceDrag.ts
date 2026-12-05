@@ -1,4 +1,6 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
+import { groupLandingId } from '../../../model/workspaceGroups'
+import { useSessionStore } from '../../../stores/sessionStore'
 import { useUiStore, type WorkspaceDropTarget } from '../../../stores/uiStore'
 import { trackPointerDrag } from '../../../components/pointerDrag'
 
@@ -9,8 +11,6 @@ const HALF = 2
 type MoveWorkspaceHandler = (workspaceId: string, beforeWorkspaceId: string | undefined, groupId: string | undefined) => void
 type MoveGroupHandler = (groupId: string, beforeWorkspaceId?: string) => void
 
-const orUndefined = (value: string | undefined): string | undefined => (value ? value : undefined)
-
 const dropTargetAt = (x: number, y: number): WorkspaceDropTarget | null => {
   const list = document.elementFromPoint(x, y)?.closest<HTMLElement>(LIST_SELECTOR)
   if (!list) {
@@ -20,13 +20,13 @@ const dropTargetAt = (x: number, y: number): WorkspaceDropTarget | null => {
     const { top, height } = slot.getBoundingClientRect()
     const data = slot.dataset
     if (y < top + height / HALF) {
-      return data.groupSlot !== undefined ? { beforeWorkspaceId: orUndefined(data.groupFirst) } : { beforeWorkspaceId: data.workspaceSlot, groupId: orUndefined(data.workspaceGroup) }
+      return data.groupSlot !== undefined ? { beforeWorkspaceId: data.groupFirst } : { beforeWorkspaceId: data.workspaceSlot, groupId: data.workspaceGroup }
     }
     if (data.groupSlot !== undefined && y < top + height) {
-      return data.groupCollapsed !== undefined ? { beforeWorkspaceId: orUndefined(data.groupAfter), groupId: data.groupSlot } : { beforeWorkspaceId: orUndefined(data.groupFirst), groupId: data.groupSlot }
+      return data.groupCollapsed !== undefined ? { beforeWorkspaceId: data.groupAfter, groupId: data.groupSlot } : { beforeWorkspaceId: data.groupFirst, groupId: data.groupSlot }
     }
-    if (data.groupEndBefore !== undefined && y < top + height) {
-      return { beforeWorkspaceId: orUndefined(data.groupEndBefore), groupId: orUndefined(data.workspaceGroup) }
+    if (data.groupEnd !== undefined && y < top + height) {
+      return { beforeWorkspaceId: data.groupEndBefore, groupId: data.workspaceGroup }
     }
   }
   return {}
@@ -38,13 +38,14 @@ const sameDropTarget = (left: WorkspaceDropTarget | null, right: WorkspaceDropTa
 export const isWorkspaceDropTarget = (target: WorkspaceDropTarget | null, beforeWorkspaceId?: string, groupId?: string): boolean =>
   target !== null && target.beforeWorkspaceId === beforeWorkspaceId && target.groupId === groupId
 
-export const beginWorkspaceDrag = (event: ReactPointerEvent<HTMLElement>, workspaceId: string, onMove: MoveWorkspaceHandler): void =>
+const beginDrag = (event: ReactPointerEvent<HTMLElement>, start: () => void, aim: (target: WorkspaceDropTarget) => WorkspaceDropTarget, commit: (target: WorkspaceDropTarget) => void): void =>
   trackPointerDrag(
     event,
     {
-      start: () => useUiStore.getState().startDraggingWorkspace(workspaceId),
+      start,
       move: (x, y) => {
-        const target = dropTargetAt(x, y)
+        const hovered = dropTargetAt(x, y)
+        const target = hovered && aim(hovered)
         const { workspaceDropTarget, setWorkspaceDropTarget } = useUiStore.getState()
         if (!sameDropTarget(workspaceDropTarget, target)) {
           setWorkspaceDropTarget(target)
@@ -54,32 +55,22 @@ export const beginWorkspaceDrag = (event: ReactPointerEvent<HTMLElement>, worksp
         const { workspaceDropTarget, stopDraggingWorkspace } = useUiStore.getState()
         stopDraggingWorkspace()
         if (dropped && workspaceDropTarget) {
-          onMove(workspaceId, workspaceDropTarget.beforeWorkspaceId, workspaceDropTarget.groupId)
+          commit(workspaceDropTarget)
         }
       },
     },
     { swallowClick: true },
   )
 
+const keepTarget = (target: WorkspaceDropTarget): WorkspaceDropTarget => target
+
+const beforeGroupTarget = (target: WorkspaceDropTarget): WorkspaceDropTarget => {
+  const session = useSessionStore.getState().session
+  return { beforeWorkspaceId: session ? groupLandingId(session, target.beforeWorkspaceId) : target.beforeWorkspaceId }
+}
+
+export const beginWorkspaceDrag = (event: ReactPointerEvent<HTMLElement>, workspaceId: string, onMove: MoveWorkspaceHandler): void =>
+  beginDrag(event, () => useUiStore.getState().startDraggingWorkspace(workspaceId), keepTarget, (target) => onMove(workspaceId, target.beforeWorkspaceId, target.groupId))
+
 export const beginGroupDrag = (event: ReactPointerEvent<HTMLElement>, groupId: string, onMove: MoveGroupHandler): void =>
-  trackPointerDrag(
-    event,
-    {
-      start: () => useUiStore.getState().startDraggingGroup(groupId),
-      move: (x, y) => {
-        const target = dropTargetAt(x, y)
-        const { workspaceDropTarget, setWorkspaceDropTarget } = useUiStore.getState()
-        if (!sameDropTarget(workspaceDropTarget, target)) {
-          setWorkspaceDropTarget(target)
-        }
-      },
-      end: (dropped) => {
-        const { workspaceDropTarget, stopDraggingWorkspace } = useUiStore.getState()
-        stopDraggingWorkspace()
-        if (dropped && workspaceDropTarget) {
-          onMove(groupId, workspaceDropTarget.beforeWorkspaceId)
-        }
-      },
-    },
-    { swallowClick: true },
-  )
+  beginDrag(event, () => useUiStore.getState().startDraggingGroup(groupId), beforeGroupTarget, (target) => onMove(groupId, target.beforeWorkspaceId))

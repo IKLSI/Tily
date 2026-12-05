@@ -1,9 +1,8 @@
 import { createGroupWithIn, dissolveGroupIn, joinGroupIn, leaveGroupIn, moveGroupBeforeIn, moveGroupIn, moveWorkspaceToIn, setAllGroupsCollapsedIn } from '../../features/workspaces/workspaceGroupMutations'
+import { CLOSED_TABS_MAX, GROUP_NAME_MAX_CHARS } from '../../model/session'
 import { findGroup } from '../../model/workspaceGroups'
-import { mutateSession } from './helpers'
+import { closedTabOf, mutateContent, mutateSession } from './helpers'
 import type { GroupSlice, SessionSlice } from './types'
-
-const GROUP_NAME_MAX_CHARS = 200
 
 export const createGroupSlice: SessionSlice<GroupSlice> = (set) => ({
   createGroupWith: (workspaceId) => {
@@ -14,7 +13,7 @@ export const createGroupSlice: SessionSlice<GroupSlice> = (set) => ({
 
   renameGroup: (groupId, name) =>
     set((state) => ({
-      session: mutateSession(state.session, (draft) => {
+      session: mutateContent(state.session, (draft) => {
         const group = findGroup(draft, groupId)
         const trimmed = name.trim().slice(0, GROUP_NAME_MAX_CHARS)
         if (group && trimmed.length > 0) {
@@ -25,7 +24,7 @@ export const createGroupSlice: SessionSlice<GroupSlice> = (set) => ({
 
   setGroupColor: (groupId, color) =>
     set((state) => ({
-      session: mutateSession(state.session, (draft) => {
+      session: mutateContent(state.session, (draft) => {
         const group = findGroup(draft, groupId)
         if (group) {
           group.color = color
@@ -35,7 +34,7 @@ export const createGroupSlice: SessionSlice<GroupSlice> = (set) => ({
 
   toggleGroup: (groupId) =>
     set((state) => ({
-      session: mutateSession(state.session, (draft) => {
+      session: mutateContent(state.session, (draft) => {
         const group = findGroup(draft, groupId)
         if (group) {
           group.collapsed = group.collapsed ? undefined : true
@@ -43,11 +42,27 @@ export const createGroupSlice: SessionSlice<GroupSlice> = (set) => ({
       }),
     })),
 
-  setAllGroupsCollapsed: (collapsed) => set((state) => ({ session: mutateSession(state.session, (draft) => setAllGroupsCollapsedIn(draft, collapsed)) })),
+  setAllGroupsCollapsed: (collapsed) => set((state) => ({ session: mutateContent(state.session, (draft) => setAllGroupsCollapsedIn(draft, collapsed)) })),
 
   joinGroup: (workspaceId, groupId) => set((state) => ({ session: mutateSession(state.session, (draft) => joinGroupIn(draft, workspaceId, groupId)) })),
 
   leaveGroup: (workspaceId) => set((state) => ({ session: mutateSession(state.session, (draft) => leaveGroupIn(draft, workspaceId)) })),
+
+  closeGroup: (groupId) =>
+    set((state) => ({
+      session: mutateSession(state.session, (draft) => {
+        const members = draft.workspaces.filter((workspace) => workspace.group === groupId)
+        if (members.length === 0) {
+          return
+        }
+        const entries = members.flatMap((workspace) => workspace.tabs.map((tab, position) => closedTabOf(draft, workspace, tab, 0, position === workspace.tabs.length - 1)))
+        draft.closed = [...draft.closed, ...entries].slice(-CLOSED_TABS_MAX)
+        draft.workspaces = draft.workspaces.filter((workspace) => workspace.group !== groupId)
+        if (!draft.workspaces.some((workspace) => workspace.id === draft.active)) {
+          draft.active = draft.workspaces[0]?.id ?? ''
+        }
+      }),
+    })),
 
   dissolveGroup: (groupId) => set((state) => ({ session: mutateSession(state.session, (draft) => dissolveGroupIn(draft, groupId)) })),
 
