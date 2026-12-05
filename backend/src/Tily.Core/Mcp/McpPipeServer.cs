@@ -109,7 +109,7 @@ public sealed class McpPipeServer : IDisposable
             try
             {
                 var line = await ReadRequestLineAsync(stream, token);
-                var request = McpPipe.Parse<McpPipeRequestModel>(line);
+                var request = McpPipe.ParseRequest(line);
                 var response = await RespondAsync(request is null ? null : request with { PeerProcessId = McpPeer.ProcessIdOf(stream) }, token);
                 await stream.WriteAsync(McpPipe.Line(response), token);
                 await stream.FlushAsync(token);

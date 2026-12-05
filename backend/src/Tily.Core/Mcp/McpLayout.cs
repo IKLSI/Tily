@@ -36,6 +36,6 @@ public static class McpLayout
             }
         }
 
-        return JsonSerializer.SerializeToElement(root, McpPipe.JsonOptions);
+        return McpPipe.ToElement(root);
     }
 }

@@ -15,7 +15,7 @@ internal static class TilyConnection
             return Failure(error);
         }
 
-        var text = response.Result is { } result ? JsonSerializer.Serialize(result, McpPipe.JsonOptions) : McpPipe.UnreadableAnswer;
+        var text = response.Result is { } result ? McpPipe.Text(result) : McpPipe.UnreadableAnswer;
         return new CallToolResult { Content = [new TextContentBlock { Text = text }], IsError = response.Result is null };
     }
 
@@ -28,7 +28,7 @@ internal static class TilyConnection
         }
 
         var pipe = McpEndpoint.PipeName(McpEndpoint.DataDirectoryFromEnvironment());
-        var element = arguments is null ? (JsonElement?)null : JsonSerializer.SerializeToElement(arguments, McpPipe.JsonOptions);
+        var element = arguments is null ? (JsonElement?)null : McpPipe.ToElement(arguments);
         return await McpPipeClient.SendAsync(pipe, new McpPipeRequestModel(tool, pane, element), McpPipeClient.ConnectTimeout, token);
     }
 

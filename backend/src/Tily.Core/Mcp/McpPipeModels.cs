@@ -1,14 +1,16 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
 namespace Tily.Core.Mcp;
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(McpPipeRequestModel))]
 [JsonSerializable(typeof(McpPipeResponseModel))]
+[JsonSerializable(typeof(JsonElement))]
+[JsonSerializable(typeof(JsonNode))]
 internal sealed partial class McpJsonContext : JsonSerializerContext;
 
 public sealed record McpPipeRequestModel(string Tool, string? Pane, JsonElement? Arguments)
@@ -34,18 +36,29 @@ public static class McpPipe
 
     public static readonly Encoding Utf8 = new UTF8Encoding(false);
 
-    public static readonly JsonSerializerOptions JsonOptions = new()
+    private static readonly McpJsonContext Context = new(new JsonSerializerOptions
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        TypeInfoResolver = JsonTypeInfoResolver.Combine(McpJsonContext.Default, new DefaultJsonTypeInfoResolver())
-    };
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    });
 
-    public static byte[] Line<T>(T value) => Utf8.GetBytes(JsonSerializer.Serialize(value, JsonOptions) + "\n");
+    public static JsonSerializerOptions JsonOptions => Context.Options;
 
-    public static T? Parse<T>(string? line) where T : class
+    public static byte[] Line(McpPipeRequestModel value) => Utf8.GetBytes(JsonSerializer.Serialize(value, Context.McpPipeRequestModel) + "\n");
+
+    public static byte[] Line(McpPipeResponseModel value) => Utf8.GetBytes(JsonSerializer.Serialize(value, Context.McpPipeResponseModel) + "\n");
+
+    public static string Text(JsonElement value) => JsonSerializer.Serialize(value, Context.JsonElement);
+
+    public static JsonElement ToElement(JsonNode? value) => JsonSerializer.SerializeToElement(value, Context.JsonNode);
+
+    public static McpPipeRequestModel? ParseRequest(string? line) => Parse(line, Context.McpPipeRequestModel);
+
+    public static McpPipeResponseModel? ParseResponse(string? line) => Parse(line, Context.McpPipeResponseModel);
+
+    private static T? Parse<T>(string? line, JsonTypeInfo<T> typeInfo) where T : class
     {
         if (string.IsNullOrWhiteSpace(line))
         {
@@ -54,7 +67,7 @@ public static class McpPipe
 
         try
         {
-            return JsonSerializer.Deserialize<T>(line, JsonOptions);
+            return JsonSerializer.Deserialize(line, typeInfo);
         }
         catch (JsonException)
         {
