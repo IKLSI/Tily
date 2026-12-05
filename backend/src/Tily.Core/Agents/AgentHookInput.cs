@@ -14,6 +14,7 @@ public static class AgentHookInput
 
     private const string AssistantMarker = "\"type\":\"assistant\"";
     private const int ChunkSize = 64 * 1024;
+    private const int MaxTailBytes = 256 * 1024;
     private static readonly string[] DetailProperties = ["command", "file_path", "notebook_path", "url", "query", "pattern", "description"];
     private static readonly JsonSerializerOptions CompactOptions = new() { Encoder = SessionRepository.JsonOptions.Encoder };
 
@@ -48,27 +49,17 @@ public static class AgentHookInput
         return toolInput.ToJsonString(CompactOptions);
     }
 
-    public static ContextUsage? ContextUsageOf(JsonObject hook)
+    public static IReadOnlyList<string> TranscriptLines(JsonObject hook)
     {
         var transcript = Text(hook["transcript_path"]);
-        if (string.IsNullOrWhiteSpace(transcript) || !File.Exists(transcript))
-        {
-            return null;
-        }
+        return string.IsNullOrWhiteSpace(transcript) || !File.Exists(transcript) ? [] : TryTail(transcript, TranscriptTailLines);
+    }
 
-        IReadOnlyList<string> lines;
-        try
+    public static ContextUsage? ContextUsageOf(IReadOnlyList<string> lines)
+    {
+        for (var index = lines.Count - 1; index >= Math.Max(0, lines.Count - ContextTailLines); index--)
         {
-            lines = TailLines(transcript, ContextTailLines);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-
-        foreach (var line in lines.Where(line => line.Contains(AssistantMarker, StringComparison.Ordinal)).Reverse())
-        {
-            var usage = UsageOf(line);
+            var usage = UsageOf(TryAssistantEntry(lines[index]));
             if (usage is not null)
             {
                 return usage;
@@ -78,8 +69,46 @@ public static class AgentHookInput
         return null;
     }
 
-    private static ContextUsage? UsageOf(string line)
+    public static string? LastAssistantText(JsonObject hook, Func<IReadOnlyList<string>> lines)
     {
+        var last = Text(hook["last_assistant_message"]);
+        if (!string.IsNullOrWhiteSpace(last))
+        {
+            return last;
+        }
+
+        var transcript = lines();
+        for (var index = transcript.Count - 1; index >= 0; index--)
+        {
+            var texts = AssistantTexts(TryAssistantEntry(transcript[index]));
+            if (texts.Count > 0)
+            {
+                return string.Join(' ', texts);
+            }
+        }
+
+        return null;
+    }
+
+    private static IReadOnlyList<string> TryTail(string path, int count)
+    {
+        try
+        {
+            return TailLines(path, count);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    private static JsonObject? TryAssistantEntry(string line)
+    {
+        if (!line.Contains(AssistantMarker, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
         JsonObject? entry;
         try
         {
@@ -90,7 +119,14 @@ public static class AgentHookInput
             return null;
         }
 
-        if (entry is null || Text(entry["type"]) != "assistant" || entry["isSidechain"] is JsonValue sidechain && sidechain.TryGetValue<bool>(out var isSidechain) && isSidechain || entry["message"]?["usage"] is not JsonObject usage)
+        return entry is null || Text(entry["type"]) != "assistant" || entry["isSidechain"] is JsonValue sidechain && sidechain.TryGetValue<bool>(out var isSidechain) && isSidechain
+            ? null
+            : entry;
+    }
+
+    private static ContextUsage? UsageOf(JsonObject? entry)
+    {
+        if (entry?["message"]?["usage"] is not JsonObject usage)
         {
             return null;
         }
@@ -101,63 +137,10 @@ public static class AgentHookInput
 
     private static int Count(JsonNode? node) => node is JsonValue value && value.TryGetValue<int>(out var count) ? count : 0;
 
-    public static string? LastAssistantText(JsonObject hook)
-    {
-        var last = Text(hook["last_assistant_message"]);
-        if (!string.IsNullOrWhiteSpace(last))
-        {
-            return last;
-        }
-
-        var transcript = Text(hook["transcript_path"]);
-        if (string.IsNullOrWhiteSpace(transcript) || !File.Exists(transcript))
-        {
-            return null;
-        }
-
-        IReadOnlyList<string> lines;
-        try
-        {
-            lines = TailLines(transcript, TranscriptTailLines);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-
-        foreach (var line in lines.Where(line => line.Contains(AssistantMarker, StringComparison.Ordinal)).Reverse())
-        {
-            var texts = AssistantTexts(line);
-            if (texts.Count > 0)
-            {
-                return string.Join(' ', texts);
-            }
-        }
-
-        return null;
-    }
-
-    private static List<string> AssistantTexts(string line)
-    {
-        JsonObject? entry;
-        try
-        {
-            entry = JsonNode.Parse(line) as JsonObject;
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
-
-        if (entry is null || Text(entry["type"]) != "assistant" || entry["isSidechain"] is JsonValue sidechain && sidechain.TryGetValue<bool>(out var isSidechain) && isSidechain)
-        {
-            return [];
-        }
-
-        return entry["message"]?["content"] is JsonArray content
+    private static List<string> AssistantTexts(JsonObject? entry) =>
+        entry?["message"]?["content"] is JsonArray content
             ? content.OfType<JsonObject>().Where(part => Text(part["type"]) == "text").Select(part => Text(part["text"])).Where(text => !string.IsNullOrEmpty(text)).Select(text => text!).ToList()
             : [];
-    }
 
     private static string? ScalarText(JsonNode? node) => node switch
     {
@@ -167,35 +150,60 @@ public static class AgentHookInput
         _ => node.ToJsonString(CompactOptions)
     };
 
-    public static IReadOnlyList<string> TailLines(string path, int count)
+    public static IReadOnlyList<string> TailLines(string path, int count, int maxBytes = MaxTailBytes)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var position = stream.Length;
-        var collected = new List<byte[]>();
+        var length = stream.Length;
+        var limit = length - Math.Min(length, maxBytes);
+        var buffer = new byte[(int)Math.Min(ChunkSize, length - limit)];
+        var filled = 0;
+        var position = length;
         var newlines = 0;
-        while (position > 0 && newlines <= count)
+        while (position > limit && newlines <= count)
         {
-            var size = (int)Math.Min(ChunkSize, position);
+            var size = (int)Math.Min(ChunkSize, position - limit);
+            if (filled + size > buffer.Length)
+            {
+                var grown = new byte[Math.Max(buffer.Length * 2, filled + size)];
+                Buffer.BlockCopy(buffer, buffer.Length - filled, grown, grown.Length - filled, filled);
+                buffer = grown;
+            }
+
             position -= size;
-            var chunk = new byte[size];
             stream.Position = position;
-            stream.ReadExactly(chunk);
-            newlines += chunk.Count(value => value == (byte)'\n');
-            collected.Insert(0, chunk);
+            var offset = buffer.Length - filled - size;
+            stream.ReadExactly(buffer, offset, size);
+            newlines += buffer.AsSpan(offset, size).Count((byte)'\n');
+            filled += size;
         }
 
-        var text = Encoding.UTF8.GetString(collected.SelectMany(chunk => chunk).ToArray());
-        var lines = text.Split('\n').Select(line => line.TrimEnd('\r')).ToList();
-        if (lines.Count > 0 && lines[^1].Length == 0)
+        var content = buffer.AsSpan(buffer.Length - filled, filled);
+        var lines = new List<string>();
+        if (content.Length == 0)
         {
-            lines.RemoveAt(lines.Count - 1);
+            return lines;
         }
 
-        if (position > 0 && lines.Count > 0)
+        var end = content[^1] == (byte)'\n' ? content.Length - 1 : content.Length;
+        while (lines.Count < count)
         {
-            lines.RemoveAt(0);
+            var slice = content[..end];
+            var index = slice.LastIndexOf((byte)'\n');
+            if (index < 0 && position > 0)
+            {
+                break;
+            }
+
+            lines.Add(Encoding.UTF8.GetString(slice[(index + 1)..]).TrimEnd('\r'));
+            if (index < 0)
+            {
+                break;
+            }
+
+            end = index;
         }
 
-        return lines.Count <= count ? lines : lines.GetRange(lines.Count - count, count);
+        lines.Reverse();
+        return lines;
     }
 }

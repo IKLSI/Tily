@@ -63,6 +63,24 @@ public sealed class ClaudeHooksInstaller
             }
         }
 
+        foreach (var eventName in hooks.Select(pair => pair.Key).Where(eventName => !Events.Contains(eventName)).ToList())
+        {
+            if (hooks[eventName] is not JsonArray obsolete)
+            {
+                continue;
+            }
+
+            foreach (var group in obsolete.OfType<JsonObject>().Where(IsTilyGroup).ToList())
+            {
+                obsolete.Remove(group);
+            }
+
+            if (obsolete.Count == 0)
+            {
+                hooks.Remove(eventName);
+            }
+        }
+
         Write(root);
         return new ClaudeHooksStatusModel(SettingsFile, true);
     }

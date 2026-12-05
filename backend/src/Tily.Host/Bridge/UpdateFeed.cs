@@ -14,6 +14,7 @@ public sealed class UpdateFeed : IDisposable
     private const string NotInstalled = "Cette copie de Tily ne peut pas se mettre à jour seule (version de développement, ou dossier de l’application protégé en écriture) : téléchargez la nouvelle version depuis GitHub.";
     private static readonly TimeSpan FirstCheckDelay = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan CheckPeriod = TimeSpan.FromHours(6);
+    private static readonly TimeSpan HistoryLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(200);
 
     private readonly object _gate = new();
@@ -40,6 +41,7 @@ public sealed class UpdateFeed : IDisposable
     private long _lastProgress;
     private CancellationTokenSource? _download;
     private IReadOnlyList<ReleaseHistoryModel>? _history;
+    private DateTimeOffset _historyFetchedAt;
 
     public UpdateFeed(Action<object> post, string currentVersion, string dataDirectory)
     {
@@ -164,7 +166,7 @@ public sealed class UpdateFeed : IDisposable
             {
                 _checkedAt = DateTimeOffset.Now;
                 _status = _release is null ? Failed : Available;
-                _error = exception is UpdateException ? exception.Message : $"Impossible de joindre GitHub : {exception.Message}";
+                _error = ErrorMessage(exception);
             }
         }
         catch (Exception exception)
@@ -182,57 +184,55 @@ public sealed class UpdateFeed : IDisposable
 
     private async Task<IReadOnlyList<ReleaseHistoryModel>> ReleasesSinceCurrentAsync(UpdateReleaseModel release)
     {
-        IReadOnlyList<ReleaseHistoryModel>? history;
+        try
+        {
+            var history = await GetHistoryAsync(false);
+            if (history.All(entry => entry.Version != release.Version))
+            {
+                history = await GetHistoryAsync(true);
+            }
+
+            return ReleaseHistory.Since(history, _currentVersion, release.Version);
+        }
+        catch (Exception exception) when (exception is UpdateException or HttpRequestException or IOException)
+        {
+            return [];
+        }
+    }
+
+    private async Task<IReadOnlyList<ReleaseHistoryModel>> GetHistoryAsync(bool refresh)
+    {
         lock (_gate)
         {
-            history = _history;
+            if (!refresh && _history is not null && DateTimeOffset.UtcNow - _historyFetchedAt < HistoryLifetime)
+            {
+                return _history;
+            }
         }
 
-        if (history is null || history.All(entry => entry.Version != release.Version))
+        var history = await _client.HistoryAsync(CancellationToken.None);
+        lock (_gate)
         {
-            try
-            {
-                history = await _client.HistoryAsync(CancellationToken.None);
-                lock (_gate)
-                {
-                    _history = history;
-                }
-            }
-            catch (Exception exception) when (exception is UpdateException or HttpRequestException or IOException)
-            {
-                return [];
-            }
+            _history = history;
+            _historyFetchedAt = DateTimeOffset.UtcNow;
         }
 
-        return ReleaseHistory.Since(history, _currentVersion, release.Version);
+        return history;
     }
+
+    private static string ErrorMessage(Exception exception) =>
+        exception is UpdateException ? exception.Message : $"Impossible de joindre GitHub : {exception.Message}";
 
     private async Task PostHistoryAsync()
     {
-        IReadOnlyList<ReleaseHistoryModel>? history;
-        lock (_gate)
+        try
         {
-            history = _history;
+            _post(new { type = "update.history", releases = await GetHistoryAsync(false) });
         }
-
-        if (history is null)
+        catch (Exception exception) when (exception is UpdateException or HttpRequestException or IOException)
         {
-            try
-            {
-                history = await _client.HistoryAsync(CancellationToken.None);
-                lock (_gate)
-                {
-                    _history = history;
-                }
-            }
-            catch (Exception exception) when (exception is UpdateException or HttpRequestException or IOException)
-            {
-                _post(new { type = "update.history", error = exception is UpdateException ? exception.Message : $"Impossible de joindre GitHub : {exception.Message}" });
-                return;
-            }
+            _post(new { type = "update.history", error = ErrorMessage(exception) });
         }
-
-        _post(new { type = "update.history", releases = history });
     }
 
     private async Task DownloadAsync()
@@ -373,6 +373,13 @@ public sealed class UpdateFeed : IDisposable
         }
         catch (Exception exception) when (exception is UpdateException or System.ComponentModel.Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
+            lock (_gate)
+            {
+                _status = _release is null ? Failed : Available;
+                _error = exception is UpdateException ? exception.Message : $"Lancement de l’installation impossible : {exception.Message}";
+            }
+
+            PostState();
         }
     }
 

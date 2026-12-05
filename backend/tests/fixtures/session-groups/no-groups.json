@@ -1,0 +1,1 @@
+{"name":"aucun groupe","input":{"active":"a","groups":[],"workspaces":[{"id":"a"},{"id":"b"}]},"expected":{"groups":[],"workspaces":[{"id":"a"},{"id":"b"}]}}

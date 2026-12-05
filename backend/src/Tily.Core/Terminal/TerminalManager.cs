@@ -45,7 +45,7 @@ public sealed class TerminalManager : IDisposable
             PaneId = paneId,
             Executable = launch.Executable,
             Arguments = launch.Arguments,
-            ExtraEnvironment = launch.Environment.Concat(_terminalSettings.BuildEnvironment()).ToDictionary(pair => pair.Key, pair => pair.Value),
+            ExtraEnvironment = MergeEnvironment(launch.Environment, _terminalSettings),
             WorkingDirectory = directory,
             Columns = Math.Max(columns, 20),
             Rows = Math.Max(rows, 5)
@@ -67,6 +67,20 @@ public sealed class TerminalManager : IDisposable
         }
 
         return session;
+    }
+
+    public static IReadOnlyDictionary<string, string> MergeEnvironment(IEnumerable<KeyValuePair<string, string>> launchEnvironment, TerminalSettingsModel settings)
+    {
+        var environment = new Dictionary<string, string>(launchEnvironment);
+        if (settings.NonPersistentBuildServers)
+        {
+            foreach (var pair in settings.BuildEnvironment())
+            {
+                environment[pair.Key] = pair.Value;
+            }
+        }
+
+        return environment;
     }
 
     private void PrepareIntegration()
@@ -132,9 +146,10 @@ public sealed class TerminalManager : IDisposable
         }
 
         var snapshot = ProcessTree.Snapshot();
+        var index = new ProcessSnapshotIndex(snapshot);
         foreach (var session in sessions)
         {
-            var processes = session.ActiveProcessNames(snapshot);
+            var processes = session.ActiveProcessNames(snapshot, index);
             if (processes.Count > 0)
             {
                 activity.Add(new PaneActivityModel(session.PaneId, processes));
@@ -159,22 +174,26 @@ public sealed class TerminalManager : IDisposable
         }
 
         var snapshot = ProcessTree.Snapshot();
-        return sessions.Select(session => Probe(session, snapshot)).ToList();
+        var index = new ProcessSnapshotIndex(snapshot);
+        return sessions.Select(session => Probe(session, snapshot, index)).ToList();
     }
 
-    private static PaneProbeModel Probe(TerminalSession session, IReadOnlyList<ProcessEntryModel> snapshot)
+    private static PaneProbeModel Probe(TerminalSession session, IReadOnlyList<ProcessEntryModel> snapshot, ProcessSnapshotIndex index)
     {
-        var processes = session.ActiveProcesses(snapshot);
+        var processes = session.ActiveProcesses(snapshot, index);
         return new PaneProbeModel(session.PaneId, session.StartedAtUtc, TerminalSession.NamesOf(processes), processes.Select(process => process.Id).ToList());
     }
 
-    public IReadOnlyDictionary<string, IReadOnlyList<int>> PaneProcessIds(IReadOnlyList<ProcessEntryModel> snapshot) =>
-        _sessions.Values
+    public IReadOnlyDictionary<string, IReadOnlyList<int>> PaneProcessIds(IReadOnlyList<ProcessEntryModel> snapshot)
+    {
+        var index = new ProcessSnapshotIndex(snapshot);
+        return _sessions.Values
             .Where(session => !session.HasExited)
-            .ToDictionary(session => session.PaneId, session => (IReadOnlyList<int>)[session.ProcessId, .. session.Members(snapshot).Select(entry => entry.Id)]);
+            .ToDictionary(session => session.PaneId, session => (IReadOnlyList<int>)[session.ProcessId, .. session.Members(index).Select(entry => entry.Id)]);
+    }
 
     public bool PaneOwnsProcess(string paneId, int processId) =>
-        _sessions.TryGetValue(paneId, out var session) && session.Contains(processId, ProcessTree.Snapshot());
+        _sessions.TryGetValue(paneId, out var session) && session.Contains(processId);
 
     public TerminalSession Require(string paneId) =>
         _sessions.TryGetValue(paneId, out var session) ? session : throw new InvalidOperationException($"Aucun terminal pour le pane {paneId}.");

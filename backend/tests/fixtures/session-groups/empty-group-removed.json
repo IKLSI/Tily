@@ -1,0 +1,1 @@
+{"name":"groupe vide supprimé","input":{"active":"a","groups":[{"id":"g1","name":"Front"},{"id":"vide","name":"Vide"}],"workspaces":[{"id":"a","group":"g1"},{"id":"b"}]},"expected":{"groups":["g1"],"workspaces":[{"id":"a","group":"g1"},{"id":"b"}]}}

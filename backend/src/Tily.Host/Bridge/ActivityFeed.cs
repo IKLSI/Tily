@@ -13,13 +13,15 @@ public sealed class ActivityFeed : IDisposable
     private readonly ProcessUsageSampler _sampler = new(new MacProcessProbe());
     private readonly object _gate = new();
     private readonly Timer _timer;
+    private bool _watching;
+    private bool _sampling;
     private bool _disposed;
 
     public ActivityFeed(TerminalManager terminals, Action<object> post)
     {
         _terminals = terminals;
         _post = post;
-        _timer = new Timer(_ => Sample());
+        _timer = new Timer(_ => Sample(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
     public void Handle(BridgeCommandModel command)
@@ -33,7 +35,8 @@ public sealed class ActivityFeed : IDisposable
         {
             if (!_disposed)
             {
-                _timer.Change(command.Active ? TimeSpan.Zero : Timeout.InfiniteTimeSpan, command.Active ? SampleInterval : Timeout.InfiniteTimeSpan);
+                _watching = command.Active;
+                _timer.Change(command.Active ? TimeSpan.Zero : Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
             }
         }
     }
@@ -42,19 +45,38 @@ public sealed class ActivityFeed : IDisposable
     {
         lock (_gate)
         {
-            if (_disposed)
+            if (_disposed || !_watching || _sampling)
             {
                 return;
             }
 
-            try
+            _sampling = true;
+        }
+
+        object? state = null;
+        try
+        {
+            var activity = _sampler.Sample(_terminals.PaneProcessIds, Environment.ProcessId);
+            state = new { type = "activity.state", panes = activity.Panes, host = activity.Host };
+        }
+        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or ObjectDisposedException)
+        {
+        }
+        finally
+        {
+            lock (_gate)
             {
-                var activity = _sampler.Sample(_terminals.PaneProcessIds, Environment.ProcessId);
-                _post(new { type = "activity.state", panes = activity.Panes, host = activity.Host });
+                _sampling = false;
+                if (_watching && !_disposed)
+                {
+                    _timer.Change(SampleInterval, Timeout.InfiniteTimeSpan);
+                }
             }
-            catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or ObjectDisposedException)
-            {
-            }
+        }
+
+        if (state is not null)
+        {
+            _post(state);
         }
     }
 

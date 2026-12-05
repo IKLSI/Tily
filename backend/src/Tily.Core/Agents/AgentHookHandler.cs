@@ -62,14 +62,15 @@ public sealed class AgentHookHandler
         Directory.CreateDirectory(Path.GetDirectoryName(StateFile)!);
         using var stateLock = AcquireLock();
         var current = ReadCurrent();
-        var state = StateOf(eventName, toolName, hook);
+        var transcriptLines = new Lazy<IReadOnlyList<string>>(() => AgentHookInput.TranscriptLines(hook));
+        var state = StateOf(eventName, toolName, hook, current, transcriptLines);
         if (state is null)
         {
             return null;
         }
 
         var json = new JsonObject { ["agent"] = Agent, ["state"] = state.Value.State, ["message"] = state.Value.Message, ["detail"] = state.Value.Detail };
-        AddCompanionFields(json, current, eventName, toolName, hook);
+        AddCompanionFields(json, current, eventName, toolName, transcriptLines);
         AtomicFile.Write(StateFile, json.ToJsonString(OutputOptions));
         return null;
     }
@@ -92,15 +93,25 @@ public sealed class AgentHookHandler
         return null;
     }
 
-    private void AddCompanionFields(JsonObject json, JsonObject? current, string? eventName, string? toolName, JsonObject hook)
+    private void AddCompanionFields(JsonObject json, JsonObject? current, string? eventName, string? toolName, Lazy<IReadOnlyList<string>> transcriptLines)
     {
         var resetsTurn = eventName is "SessionStart" or "UserPromptSubmit";
         var tool = eventName == "PostToolUse" ? toolName : resetsTurn || eventName == "Stop" ? null : AgentHookInput.Text(current?["tool"]);
         json["tool"] = tool;
-        var usage = eventName is "PostToolUse" or "Stop" ? AgentHookInput.ContextUsageOf(hook) : null;
+        if (eventName == "SessionStart")
+        {
+            json["contextTokens"] = null;
+            json["contextWindow"] = null;
+            return;
+        }
+
+        var usage = eventName is "PostToolUse" or "Stop" ? AgentHookInput.ContextUsageOf(transcriptLines.Value) : null;
         json["contextTokens"] = usage?.Tokens ?? (current?["contextTokens"] is JsonValue previous && previous.TryGetValue<int>(out var kept) ? kept : null);
-        json["contextWindow"] = usage is null ? current?["contextWindow"]?.DeepClone() : AgentContextWindow.ForModel(usage.Model ?? ConfiguredModel());
+        json["contextWindow"] = usage is null ? current?["contextWindow"]?.DeepClone() : ContextWindowOf(usage.Model);
     }
+
+    private int ContextWindowOf(string? transcriptModel) =>
+        AgentContextWindow.ForModel(transcriptModel) == AgentContextWindow.Extended ? AgentContextWindow.Extended : AgentContextWindow.ForModel(ConfiguredModel());
 
     private string? ConfiguredModel()
     {
@@ -127,39 +138,27 @@ public sealed class AgentHookHandler
         }
     }
 
-    private (string State, string? Message, string? Detail)? StateOf(string? eventName, string? toolName, JsonObject hook) => eventName switch
+    private (string State, string? Message, string? Detail)? StateOf(string? eventName, string? toolName, JsonObject hook, JsonObject? current, Lazy<IReadOnlyList<string>> transcriptLines) => eventName switch
     {
         "SessionStart" => ("unknown", null, null),
         "UserPromptSubmit" or "PostToolUse" => ("working", null, null),
         "PreToolUse" when toolName == "AskUserQuestion" => (WaitingState, AgentHookInput.Question(hook["tool_input"]), null),
-        "Stop" => ("done", null, AgentHookInput.LastAssistantText(hook)),
+        "Stop" => ("done", null, AgentHookInput.LastAssistantText(hook, () => transcriptLines.Value)),
         "StopFailure" => ("error", "Erreur signalée par Claude Code.", null),
         "PermissionRequest" when toolName == "AskUserQuestion" => (WaitingState, AgentHookInput.Question(hook["tool_input"]), null),
         "PermissionRequest" => (WaitingState, $"Autorisation : {toolName}", AgentHookInput.ToolDetail(hook["tool_input"])),
-        "Notification" => NotificationState(AgentHookInput.Text(hook["notification_type"])),
+        "Notification" => NotificationState(AgentHookInput.Text(hook["notification_type"]), current),
         _ => null
     };
 
-    private (string State, string? Message, string? Detail)? NotificationState(string? type)
+    private static (string State, string? Message, string? Detail)? NotificationState(string? type, JsonObject? current)
     {
-        if (type is null || !WaitingNotifications.Contains(type) || AlreadyWaiting())
+        if (type is null || !WaitingNotifications.Contains(type) || AgentHookInput.Text(current?["state"]) == WaitingState)
         {
             return null;
         }
 
         return (WaitingState, type == PermissionPrompt ? "Autorisation demandée." : "Saisie attendue.", null);
-    }
-
-    private bool AlreadyWaiting()
-    {
-        try
-        {
-            return File.Exists(StateFile) && JsonNode.Parse(File.ReadAllText(StateFile)) is JsonObject current && AgentHookInput.Text(current["state"]) == WaitingState;
-        }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
     }
 
     private string? PreviewHtml(JsonObject hook)

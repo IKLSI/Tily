@@ -141,4 +141,24 @@ public sealed class ProcessTreeTests
 
         Assert.False(ProcessTree.Contains(snapshot, 100, 400));
     }
+
+    [Fact]
+    public void ContainsLive_WhenProcessIsDescendantOfRoot_ThenTrue()
+    {
+        using var child = System.Diagnostics.Process.Start("/bin/sleep", "30")!;
+        try
+        {
+            Assert.True(ProcessTree.ContainsLive(Environment.ProcessId, child.Id, null));
+        }
+        finally
+        {
+            child.Kill();
+        }
+    }
+
+    [Fact]
+    public void ContainsLive_WhenProcessIsNotDescendantOfRoot_ThenFalse()
+    {
+        Assert.False(ProcessTree.ContainsLive(Environment.ProcessId, 1, null));
+    }
 }

@@ -66,6 +66,24 @@ public sealed class SettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public void Load_WhenNotificationFileUnreadable_ThenUsesDefaults()
+    {
+        var service = new SettingsService(_directory);
+        var path = Path.Combine(_directory, NotificationSettingsRepository.FileName);
+        File.WriteAllText(path, "{ \"sound\": \"Ping\" }");
+        File.SetUnixFileMode(path, UnixFileMode.None);
+
+        try
+        {
+            Assert.Equal(NotificationSettingsModel.Default, service.Load().Notifications);
+        }
+        finally
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
+    [Fact]
     public void Load_WhenNotificationFlagsMissing_ThenBothEnabled()
     {
         var service = new SettingsService(_directory);

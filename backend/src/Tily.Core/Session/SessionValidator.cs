@@ -61,7 +61,7 @@ public static class SessionValidator
     private static ValidationResultModel ValidateGroups(SessionModel session)
     {
         if (session.Groups.Count > SessionLimits.MaxGroups
-            || session.Groups.Any(group => string.IsNullOrEmpty(group.Id) || group.Name is null || group.Name.Length > SessionLimits.MaxGroupNameLength)
+            || session.Groups.Any(group => !IsValidGroup(group))
             || session.Groups.Select(group => group.Id).Distinct().Count() != session.Groups.Count)
         {
             return ValidationResultModel.Fail("Groupes de workspaces invalides.");
@@ -96,6 +96,13 @@ public static class SessionValidator
         return ValidationResultModel.Ok();
     }
 
+    private static bool IsValidGroup(WorkspaceGroupModel? group) =>
+        group is not null
+        && !string.IsNullOrEmpty(group.Id)
+        && group.Id.Length <= SessionLimits.MaxGroupIdLength
+        && group.Name is not null
+        && group.Name.Length <= SessionLimits.MaxGroupNameLength;
+
     private static GitGraphLayoutModel ClampGitGraph(GitGraphLayoutModel layout)
     {
         static int Column(int width) => Math.Clamp(width, SessionLimits.MinGitColumnWidth, SessionLimits.MaxGitColumnWidth);
@@ -120,6 +127,15 @@ public static class SessionValidator
             if (string.IsNullOrEmpty(closed.WorkspaceId) || closed.WorkspaceName is null || closed.Index < 0 || closed.WorkspaceNote?.Length > SessionLimits.MaxNoteChars)
             {
                 return ValidationResultModel.Fail("Onglet fermé invalide.");
+            }
+
+            if (IsValidGroup(closed.WorkspaceGroup))
+            {
+                closed.WorkspaceGroup!.Color = HexColor.Normalize(closed.WorkspaceGroup.Color);
+            }
+            else
+            {
+                closed.WorkspaceGroup = null;
             }
 
             var tabResult = ValidateTab(closed.Tab, ref nodeCount);

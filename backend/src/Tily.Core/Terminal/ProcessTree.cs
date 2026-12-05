@@ -9,7 +9,11 @@ public sealed record ProcessEntryModel(int Id, int ParentId, uint TerminalDevice
 public static class ProcessTree
 {
     private const uint NoTerminal = 0xFFFFFFFF;
+    [ThreadStatic]
+    private static byte[]? _findBuffer;
+
     private const int ListMargin = 64;
+    private const int MaxAncestorDepth = 256;
 
     public static IReadOnlyList<ProcessEntryModel> Snapshot()
     {
@@ -23,8 +27,9 @@ public static class ProcessTree
         count = LibProcApi.proc_listallpids(identifiers, identifiers.Length * sizeof(int));
         var entries = new List<ProcessEntryModel>(Math.Max(count, 0));
         var buffer = new byte[LibProcApi.BsdInfoSize];
-        foreach (var identifier in identifiers.Take(Math.Max(count, 0)))
+        for (var index = 0; index < count; index++)
         {
+            var identifier = identifiers[index];
             if (identifier > 0 && Read(identifier, buffer) is { } entry)
             {
                 entries.Add(entry);
@@ -35,17 +40,25 @@ public static class ProcessTree
     }
 
     public static uint? TerminalDeviceOf(IReadOnlyList<ProcessEntryModel> snapshot, int rootId) =>
-        snapshot.FirstOrDefault(entry => entry.Id == rootId) is { TerminalDevice: not (0 or NoTerminal) } root ? root.TerminalDevice : null;
+        TerminalDeviceOf(snapshot.FirstOrDefault(entry => entry.Id == rootId));
 
-    public static IReadOnlyList<ProcessEntryModel> Members(IReadOnlyList<ProcessEntryModel> snapshot, int rootId, uint? knownTerminalDevice = null)
+    public static uint? TerminalDeviceOf(ProcessSnapshotIndex index, int rootId) =>
+        TerminalDeviceOf(index.Find(rootId));
+
+    public static uint? TerminalDeviceOf(ProcessEntryModel? root) =>
+        root is { TerminalDevice: not (0 or NoTerminal) } ? root.TerminalDevice : null;
+
+    public static IReadOnlyList<ProcessEntryModel> Members(IReadOnlyList<ProcessEntryModel> snapshot, int rootId, uint? knownTerminalDevice = null) =>
+        Members(new ProcessSnapshotIndex(snapshot), rootId, knownTerminalDevice);
+
+    public static IReadOnlyList<ProcessEntryModel> Members(ProcessSnapshotIndex index, int rootId, uint? knownTerminalDevice = null)
     {
-        var terminalDevice = TerminalDeviceOf(snapshot, rootId) ?? knownTerminalDevice;
+        var terminalDevice = TerminalDeviceOf(index, rootId) ?? knownTerminalDevice;
         var members = new Dictionary<int, ProcessEntryModel>();
-        var children = snapshot.ToLookup(entry => entry.ParentId);
         var pending = new Queue<int>([rootId]);
         while (pending.Count > 0)
         {
-            foreach (var child in children[pending.Dequeue()])
+            foreach (var child in index.ChildrenOf(pending.Dequeue()))
             {
                 if (child.Id != rootId && members.TryAdd(child.Id, child))
                 {
@@ -56,7 +69,7 @@ public static class ProcessTree
 
         if (terminalDevice is { } device)
         {
-            foreach (var entry in snapshot.Where(entry => entry.Id != rootId && entry.TerminalDevice == device))
+            foreach (var entry in index.OnTerminal(device).Where(entry => entry.Id != rootId))
             {
                 members.TryAdd(entry.Id, entry);
             }
@@ -79,7 +92,7 @@ public static class ProcessTree
     }
 
     public static ProcessEntryModel? Find(int identifier) =>
-        identifier > 0 ? Read(identifier, new byte[LibProcApi.BsdInfoSize]) : null;
+        identifier > 0 ? Read(identifier, _findBuffer ??= new byte[LibProcApi.BsdInfoSize]) : null;
 
     public static bool IsSameProcess(ProcessEntryModel known, ProcessEntryModel? current) =>
         current is not null
@@ -89,6 +102,42 @@ public static class ProcessTree
 
     public static bool Contains(IReadOnlyList<ProcessEntryModel> snapshot, int rootId, int processId, uint? knownTerminalDevice = null) =>
         processId == rootId || Members(snapshot, rootId, knownTerminalDevice).Any(entry => entry.Id == processId);
+
+    public static bool ContainsLive(int rootId, int processId, uint? terminalDevice)
+    {
+        if (processId == rootId)
+        {
+            return true;
+        }
+
+        var current = Find(processId);
+        if (current is null)
+        {
+            return false;
+        }
+
+        if (terminalDevice is { } device && current.TerminalDevice == device)
+        {
+            return true;
+        }
+
+        for (var depth = 0; depth < MaxAncestorDepth; depth++)
+        {
+            if (current.ParentId == rootId)
+            {
+                return true;
+            }
+
+            if (current.ParentId <= 0 || current.ParentId == current.Id || Find(current.ParentId) is not { } parent)
+            {
+                return false;
+            }
+
+            current = parent;
+        }
+
+        return false;
+    }
 
     private static ProcessEntryModel? Read(int identifier, byte[] buffer)
     {

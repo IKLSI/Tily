@@ -43,7 +43,7 @@ public sealed class ClosedTabModel
     public int Index { get; set; }
     public TabModel Tab { get; set; } = new();
     public string? WorkspaceNote { get; set; }
-    public string? WorkspaceGroup { get; set; }
+    public WorkspaceGroupModel? WorkspaceGroup { get; set; }
 }
 
 public sealed class WorkspaceModel
@@ -121,6 +121,7 @@ public static class SessionLimits
     public const int MaxFavoriteLength = 100;
     public const int MaxNoteChars = 100_000;
     public const int MaxOwnerLength = 64;
+    public const int MaxGroupIdLength = 100;
     public const int MaxGroupNameLength = 200;
     public const int MaxGroups = 200;
     public const string BrowserPaneKind = "browser";

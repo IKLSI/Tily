@@ -32,7 +32,7 @@ public sealed class ProcessUsageSampler
             .Where(pane => pane.Processes.Count > 0)
             .ToList();
         var paneProcesses = panesById.Values.SelectMany(ids => ids).ToHashSet();
-        var host = Measure(ProcessClassifier.ClassifyHost(snapshot, hostProcessId, paneProcesses), elapsedMilliseconds, seen);
+        var host = Measure(ProcessClassifier.ClassifyHost(new ProcessSnapshotIndex(snapshot), hostProcessId, paneProcesses), elapsedMilliseconds, seen);
 
         foreach (var processId in _previousCpu.Keys.Where(processId => !seen.Contains(processId)).ToList())
         {

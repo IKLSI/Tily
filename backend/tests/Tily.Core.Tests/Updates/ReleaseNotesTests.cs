@@ -92,4 +92,14 @@ public sealed class ReleaseNotesTests
 
         Assert.Empty(sections);
     }
+
+    [Fact]
+    public void Highlights_WhenCodeBlockInsideInstallationHasHashLines_ThenDoesNotEndInstallationSection()
+    {
+        var body = "## Installation\n```bash\n# Étape\nbrew install tily\n```\nTexte d'installation.";
+
+        var notes = ReleaseNotes.Highlights(body);
+
+        Assert.Empty(notes);
+    }
 }

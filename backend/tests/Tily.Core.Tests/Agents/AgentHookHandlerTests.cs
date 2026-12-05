@@ -241,6 +241,66 @@ public sealed class AgentHookHandlerTests : IDisposable
         Assert.Equal(1_000_000, state["contextWindow"]!.GetValue<int>());
     }
 
+    [Fact]
+    public void Handle_WhenConfiguredModelIsExtended_ThenWritesMillionTokenWindow()
+    {
+        Directory.CreateDirectory(Path.Combine(_home, ".claude"));
+        File.WriteAllText(Path.Combine(_home, ".claude", "settings.json"), "{ \"model\": \"opus[1m]\" }");
+        var transcript = Path.Combine(_directory, "configured.jsonl");
+        File.WriteAllText(transcript, "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-opus-4-5\",\"usage\":{\"input_tokens\":300000},\"content\":[]}}\n");
+
+        var state = Run(JsonSerializer.Serialize(new { hook_event_name = "Stop", transcript_path = transcript }));
+
+        Assert.Equal(1_000_000, state["contextWindow"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void Handle_WhenSessionStarts_ThenResetsContext()
+    {
+        Directory.CreateDirectory(_directory);
+        var transcript = Path.Combine(_directory, "usage.jsonl");
+        File.WriteAllText(transcript, "{\"type\":\"assistant\",\"message\":{\"usage\":{\"input_tokens\":500},\"content\":[]}}\n");
+        Run(JsonSerializer.Serialize(new { hook_event_name = "Stop", transcript_path = transcript }));
+
+        var state = Run("{ \"hook_event_name\": \"SessionStart\" }");
+
+        Assert.Null(state["contextTokens"]);
+        Assert.Null(state["contextWindow"]);
+    }
+
+    [Fact]
+    public void TailLines_WhenLineExceedsChunkSize_ThenReturnsItWhole()
+    {
+        Directory.CreateDirectory(_directory);
+        var path = Path.Combine(_directory, "long.jsonl");
+        var longLine = new string('x', 100 * 1024);
+        File.WriteAllText(path, "premiere\n" + longLine + "\nderniere\n");
+
+        var lines = AgentHookInput.TailLines(path, 2);
+
+        Assert.Equal([longLine, "derniere"], lines);
+    }
+
+    [Fact]
+    public void TailLines_WhenNoFinalNewline_ThenKeepsLastLine()
+    {
+        Directory.CreateDirectory(_directory);
+        var path = Path.Combine(_directory, "sansfin.jsonl");
+        File.WriteAllText(path, "un\ndeux\ntrois");
+
+        Assert.Equal(["deux", "trois"], AgentHookInput.TailLines(path, 2));
+    }
+
+    [Fact]
+    public void TailLines_WhenLinesEndWithCarriageReturn_ThenTrimsThem()
+    {
+        Directory.CreateDirectory(_directory);
+        var path = Path.Combine(_directory, "crlf.jsonl");
+        File.WriteAllText(path, "un\r\ndeux\r\n");
+
+        Assert.Equal(["un", "deux"], AgentHookInput.TailLines(path, 5));
+    }
+
     private JsonNode Run(string payload)
     {
         _handler.Handle(payload);

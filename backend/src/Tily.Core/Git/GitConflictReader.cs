@@ -18,8 +18,8 @@ public static class GitConflictReader
     public static GitConflictFileModel Read(GitRepository repository, string? file)
     {
         var path = GitNames.RequireRelativePath(file);
-        var conflict = RequireConflict(repository, path);
         var stages = Stages(repository, path);
+        var conflict = RequireConflict(path, stages);
         var sides = GitConflictSides.Read(repository);
         var version = VersionOf(repository.FullPath(path));
         var model = new GitConflictFileModel(path, conflict.Kind, GitConflictView.Presence, sides, stages.ContainsKey(OursStage), stages.ContainsKey(TheirsStage), [], true, PreviewTypes.LanguageOf(path), version);
@@ -29,14 +29,14 @@ public static class GitConflictReader
         }
 
         var blobs = new[] { BaseStage, OursStage, TheirsStage }.Select(stage => stages.GetValueOrDefault(stage)).ToList();
-        var contents = blobs.Select(blob => blob is null ? [] : repository.ReadBytes("cat-file", "blob", blob)).ToList();
+        var contents = Task.WhenAll(blobs.Select(blob => blob is null ? Task.FromResult(Array.Empty<byte>()) : Task.Run(() => repository.ReadBytes("cat-file", "blob", blob)))).GetAwaiter().GetResult();
         if (contents.Any(bytes => bytes.Length > MaxBytes))
         {
             return model with { View = GitConflictView.TooLarge };
         }
 
         var texts = new List<StageText>();
-        for (var index = 0; index < contents.Count; index++)
+        for (var index = 0; index < contents.Length; index++)
         {
             var (encoding, text) = TextFileWriter.Detect(contents[index]);
             if (encoding is null)
@@ -48,15 +48,35 @@ public static class GitConflictReader
         }
 
         var (baseText, ours, theirs) = (texts[0], texts[1], texts[2]);
-        var oursDiff = Task.Run(() => Diff(repository, baseText.Blob, ours.Blob));
-        var theirsHunks = Diff(repository, baseText.Blob, theirs.Blob);
-        var chunks = GitMergeAligner.Merge(baseText.Lines, ours.Lines, theirs.Lines, oursDiff.GetAwaiter().GetResult(), theirsHunks);
+        var hunks = Task.WhenAll(
+            Task.Run(() => Diff(repository, baseText.Blob, ours.Blob)),
+            Task.Run(() => Diff(repository, baseText.Blob, theirs.Blob))).GetAwaiter().GetResult();
+        var chunks = GitMergeAligner.Merge(baseText.Lines, ours.Lines, theirs.Lines, hunks[0], hunks[1]);
         return model with { View = GitConflictView.Text, Chunks = chunks, FinalNewline = ours.FinalNewline || theirs.FinalNewline };
     }
 
     public static GitConflictModel RequireConflict(GitRepository repository, string path) =>
-        repository.Status(int.MaxValue).Conflicts.FirstOrDefault(conflict => conflict.Path == path)
-        ?? throw new GitCommandException($"« {path} » n’est plus en conflit.", string.Empty);
+        RequireConflict(path, Stages(repository, path));
+
+    public static GitConflictModel RequireConflict(string path, IReadOnlyDictionary<int, string> stages)
+    {
+        if (stages.Count == 0)
+        {
+            throw new GitCommandException($"« {path} » n’est plus en conflit.", string.Empty);
+        }
+
+        var kind = (stages.ContainsKey(BaseStage), stages.ContainsKey(OursStage), stages.ContainsKey(TheirsStage)) switch
+        {
+            (true, false, false) => GitConflictKind.BothDeleted,
+            (false, true, false) => GitConflictKind.AddedByUs,
+            (true, true, false) => GitConflictKind.DeletedByThem,
+            (false, false, true) => GitConflictKind.AddedByThem,
+            (true, false, true) => GitConflictKind.DeletedByUs,
+            (false, true, true) => GitConflictKind.BothAdded,
+            _ => GitConflictKind.BothModified
+        };
+        return new GitConflictModel(path, kind);
+    }
 
     public static IReadOnlyDictionary<int, string> Stages(GitRepository repository, string path)
     {
@@ -64,8 +84,9 @@ public static class GitConflictReader
         var stages = new Dictionary<int, string>();
         foreach (var entry in output.Split('\0', StringSplitOptions.RemoveEmptyEntries))
         {
-            var fields = entry.Split('\t', 2)[0].Split(' ');
-            if (fields.Length == 3 && int.TryParse(fields[2], out var stage))
+            var parts = entry.Split('\t', 2);
+            var fields = parts[0].Split(' ');
+            if (parts.Length == 2 && parts[1] == path && fields.Length == 3 && int.TryParse(fields[2], out var stage))
             {
                 stages[stage] = fields[1];
             }
@@ -75,7 +96,10 @@ public static class GitConflictReader
     }
 
     public static string? VersionOf(string fullPath) =>
-        File.Exists(fullPath) ? Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(fullPath))) : null;
+        VersionOf(File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null);
+
+    public static string? VersionOf(byte[]? content) =>
+        content is null ? null : Convert.ToHexStringLower(SHA256.HashData(content));
 
     private static StageText Split(string blob, string text)
     {

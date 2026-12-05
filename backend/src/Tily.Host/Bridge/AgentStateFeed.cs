@@ -1,7 +1,5 @@
 using System.ComponentModel;
-using System.Text.Json;
 using Tily.Core.Agents;
-using Tily.Core.Session;
 using Tily.Core.Terminal;
 
 namespace Tily.Host.Bridge;
@@ -20,7 +18,7 @@ public sealed class AgentStateFeed : IDisposable
     private Timer? _timer;
     private int _changePending;
     private bool _disposed;
-    private string _lastPosted = string.Empty;
+    private IReadOnlyList<PaneAgentModel>? _lastPosted;
 
     public AgentStateFeed(string dataDirectory, TerminalManager terminals, Action<object> post)
     {
@@ -87,13 +85,12 @@ public sealed class AgentStateFeed : IDisposable
             }
 
             var agents = _monitor.Resolve(_terminals.Probes());
-            var json = JsonSerializer.Serialize(agents, SessionRepository.JsonOptions);
-            if (json == _lastPosted)
+            if (_lastPosted is not null && agents.SequenceEqual(_lastPosted))
             {
                 return;
             }
 
-            _lastPosted = json;
+            _lastPosted = agents;
             _post(new { type = "agent.states", panes = agents });
         }
         catch (Exception exception) when (exception is Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException)

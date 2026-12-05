@@ -100,4 +100,92 @@ public sealed class SessionValidatorGroupsTests
 
         Assert.Null(session.Groups[0].Color);
     }
+
+    [Fact]
+    public void Validate_WhenThereAreMoreGroupsThanAllowed_ThenFails()
+    {
+        var session = SessionOf(Workspace("a", "g0"));
+        for (var index = 0; index <= SessionLimits.MaxGroups; index++)
+        {
+            session.Groups.Add(new WorkspaceGroupModel { Id = $"g{index}", Name = "G" });
+        }
+
+        Assert.Equal("Groupes de workspaces invalides.", SessionValidator.Validate(session).Error);
+    }
+
+    [Fact]
+    public void Validate_WhenGroupIdIsEmpty_ThenFails()
+    {
+        var session = SessionOf(Workspace("a", ""));
+        session.Groups.Add(new WorkspaceGroupModel { Id = "", Name = "A" });
+
+        Assert.False(SessionValidator.Validate(session).IsValid);
+    }
+
+    [Fact]
+    public void Validate_WhenGroupIdIsTooLong_ThenFails()
+    {
+        var id = new string('x', SessionLimits.MaxGroupIdLength + 1);
+        var session = SessionOf(Workspace("a", id));
+        session.Groups.Add(new WorkspaceGroupModel { Id = id, Name = "A" });
+
+        Assert.False(SessionValidator.Validate(session).IsValid);
+    }
+
+    [Fact]
+    public void Validate_WhenGroupNameIsNull_ThenFails()
+    {
+        var session = SessionOf(Workspace("a", "g1"));
+        session.Groups.Add(new WorkspaceGroupModel { Id = "g1", Name = null! });
+
+        Assert.False(SessionValidator.Validate(session).IsValid);
+    }
+
+    [Fact]
+    public void Validate_WhenGroupsAreInterleaved_ThenGathersEachGroup()
+    {
+        var session = SessionOf(Workspace("a1", "A"), Workspace("b1", "B"), Workspace("a2", "A"), Workspace("b2", "B"));
+        session.Groups.Add(new WorkspaceGroupModel { Id = "A", Name = "A" });
+        session.Groups.Add(new WorkspaceGroupModel { Id = "B", Name = "B" });
+
+        SessionValidator.Validate(session);
+
+        Assert.Equal(["a1", "a2", "b1", "b2"], session.Workspaces.Select(workspace => workspace.Name));
+    }
+
+    [Fact]
+    public void Validate_WhenClosedTabHasValidWorkspaceGroup_ThenKeepsItWithNormalizedColor()
+    {
+        var session = SessionOf(Workspace("a"));
+        session.Closed.Add(ClosedTab(new WorkspaceGroupModel { Id = "g1", Name = "Front", Color = "#ABC" }));
+
+        var result = SessionValidator.Validate(session);
+
+        Assert.True(result.IsValid);
+        Assert.Equal("#aabbcc", session.Closed[0].WorkspaceGroup!.Color);
+    }
+
+    [Fact]
+    public void Validate_WhenClosedTabWorkspaceGroupIsInvalid_ThenDropsIt()
+    {
+        var session = SessionOf(Workspace("a"));
+        session.Closed.Add(ClosedTab(new WorkspaceGroupModel { Id = "", Name = "Front" }));
+
+        var result = SessionValidator.Validate(session);
+
+        Assert.True(result.IsValid);
+        Assert.Null(session.Closed[0].WorkspaceGroup);
+    }
+
+    private static ClosedTabModel ClosedTab(WorkspaceGroupModel group)
+    {
+        var source = SessionFactory.Workspace("ferme", "/tmp", "zsh");
+        return new ClosedTabModel
+        {
+            WorkspaceId = source.Id,
+            WorkspaceName = source.Name,
+            Tab = source.Tabs[0],
+            WorkspaceGroup = group
+        };
+    }
 }

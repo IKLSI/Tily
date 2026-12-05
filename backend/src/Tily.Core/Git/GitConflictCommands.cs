@@ -16,9 +16,10 @@ public static class GitConflictCommands
     {
         var path = GitNames.RequireRelativePath(file);
         GitConflictReader.RequireConflict(repository, path);
-        var text = (content ?? string.Empty).Replace(Crlf, Lf, StringComparison.Ordinal);
         var fullPath = repository.FullPath(path);
-        if (!confirmed && GitConflictReader.VersionOf(fullPath) != version)
+        var currentBytes = File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null;
+        var text = (content ?? string.Empty).Replace(Crlf, Lf, StringComparison.Ordinal);
+        if (!confirmed && GitConflictReader.VersionOf(currentBytes) != version)
         {
             throw new GitCommandException($"« {path} » a été modifié sur le disque depuis l’ouverture du résolveur.", "Confirmez pour le remplacer par le résultat de la résolution.", GitFailureCode.FileChanged);
         }
@@ -28,7 +29,7 @@ public static class GitConflictCommands
             throw new GitCommandException($"Le résultat de « {path} » contient encore des marqueurs de conflit.", "Vérifiez le résultat, ou confirmez pour l’enregistrer tel quel.", GitFailureCode.ConflictMarkers);
         }
 
-        var (encoding, current) = TextFileWriter.Detect(File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : []);
+        var (encoding, current) = TextFileWriter.Detect(currentBytes ?? []);
         var target = encoding ?? Utf8WithoutBom;
         var output = TextFileWriter.WithLineEndings(text, current.Contains(Crlf, StringComparison.Ordinal) ? Crlf : Lf);
         if (target == Encoding.Latin1 && TextFileWriter.FirstOutsideLatin1(output) is { } invalid)
@@ -47,8 +48,8 @@ public static class GitConflictCommands
         GitPaths.RequireConfirmation(confirmed);
         var path = GitNames.RequireRelativePath(file);
         var resolution = Resolution(mode);
-        GitConflictReader.RequireConflict(repository, path);
         var stages = GitConflictReader.Stages(repository, path);
+        GitConflictReader.RequireConflict(path, stages);
         var kept = resolution switch
         {
             GitConflictResolution.Ours when stages.ContainsKey(OursStage) => "--ours",

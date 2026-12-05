@@ -7,13 +7,18 @@ namespace Tily.Core.Activity;
 public sealed class MacProcessProbe : IProcessProbe
 {
     private const double NanosecondsPerTick = 100.0;
+    [ThreadStatic]
+    private static byte[]? _taskInfoBuffer;
+    [ThreadStatic]
+    private static byte[]? _resourceUsageBuffer;
+
     private readonly double _nanosecondsPerMachTick = ReadTimebase();
 
     public IReadOnlyList<ProcessEntryModel> Snapshot() => ProcessTree.Snapshot();
 
     public ProcessCountersModel? Counters(int processId)
     {
-        var buffer = new byte[LibProcApi.TaskInfoSize];
+        var buffer = _taskInfoBuffer ??= new byte[LibProcApi.TaskInfoSize];
         if (LibProcApi.proc_pidinfo(processId, LibProcApi.TaskInfoFlavor, 0, buffer, buffer.Length) != LibProcApi.TaskInfoSize)
         {
             return null;
@@ -28,7 +33,7 @@ public sealed class MacProcessProbe : IProcessProbe
 
     private static long? PhysicalFootprint(int processId)
     {
-        var buffer = new byte[LibProcApi.ResourceUsageSize];
+        var buffer = _resourceUsageBuffer ??= new byte[LibProcApi.ResourceUsageSize];
         return LibProcApi.proc_pid_rusage(processId, LibProcApi.ResourceUsageFlavor, buffer) == 0
             ? (long)BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan()[LibProcApi.PhysicalFootprintOffset..])
             : null;

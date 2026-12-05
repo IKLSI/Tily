@@ -1,0 +1,1 @@
+{"name":"groupes entrelacés A,B,A,B","input":{"active":"a1","groups":[{"id":"gA","name":"A"},{"id":"gB","name":"B"}],"workspaces":[{"id":"a1","group":"gA"},{"id":"b1","group":"gB"},{"id":"a2","group":"gA"},{"id":"b2","group":"gB"}]},"expected":{"groups":["gA","gB"],"workspaces":[{"id":"a1","group":"gA"},{"id":"a2","group":"gA"},{"id":"b1","group":"gB"},{"id":"b2","group":"gB"}]}}

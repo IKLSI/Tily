@@ -11,7 +11,8 @@ public static class ProcessClassifier
 
     public static IReadOnlyList<(ProcessEntryModel Process, int Depth, string Category)> ClassifyPane(IReadOnlyList<ProcessEntryModel> snapshot, IReadOnlyCollection<int> paneProcessIds)
     {
-        var members = snapshot.Where(process => paneProcessIds.Contains(process.Id)).ToList();
+        var paneIds = paneProcessIds as IReadOnlySet<int> ?? paneProcessIds.ToHashSet();
+        var members = snapshot.Where(process => paneIds.Contains(process.Id)).ToList();
         var memberIds = members.Select(process => process.Id).ToHashSet();
         var children = members.Where(process => memberIds.Contains(process.ParentId) && process.ParentId != process.Id).ToLookup(process => process.ParentId);
         var roots = members.Where(process => !memberIds.Contains(process.ParentId) || process.ParentId == process.Id);
@@ -43,12 +44,17 @@ public static class ProcessClassifier
     public static IReadOnlyList<(ProcessEntryModel Process, int Depth, string Category)> ClassifyHost(
         IReadOnlyList<ProcessEntryModel> snapshot,
         int hostProcessId,
+        IReadOnlySet<int> excludedProcessIds) =>
+        ClassifyHost(new ProcessSnapshotIndex(snapshot), hostProcessId, excludedProcessIds);
+
+    public static IReadOnlyList<(ProcessEntryModel Process, int Depth, string Category)> ClassifyHost(
+        ProcessSnapshotIndex index,
+        int hostProcessId,
         IReadOnlySet<int> excludedProcessIds)
     {
-        var children = snapshot.Where(process => process.ParentId != process.Id).ToLookup(process => process.ParentId);
         var result = new List<(ProcessEntryModel, int, string)>();
         var visited = new HashSet<int>();
-        if (snapshot.FirstOrDefault(process => process.Id == hostProcessId) is { } host)
+        if (index.Find(hostProcessId) is { } host)
         {
             Visit(host, 0);
         }
@@ -63,7 +69,7 @@ public static class ProcessClassifier
             }
 
             result.Add((process, depth, depth == 0 ? ProcessCategory.App : ProcessCategory.Other));
-            foreach (var child in children[process.Id])
+            foreach (var child in index.ChildrenOf(process.Id))
             {
                 Visit(child, depth + 1);
             }

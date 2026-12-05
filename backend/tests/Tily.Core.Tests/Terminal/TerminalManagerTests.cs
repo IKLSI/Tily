@@ -143,6 +143,26 @@ public sealed class TerminalManagerTests : IDisposable
     }
 
     [Fact]
+    public void MergeEnvironment_WhenLaunchAndBuildVariablesShareAKey_ThenBuildVariableWins()
+    {
+        var launch = new Dictionary<string, string> { ["UseSharedCompilation"] = "true", ["ZDOTDIR"] = "/tmp/zsh" };
+
+        var environment = TerminalManager.MergeEnvironment(launch, new TerminalSettingsModel(true));
+
+        Assert.Equal(("false", "/tmp/zsh", "1"), (environment["UseSharedCompilation"], environment["ZDOTDIR"], environment["MSBUILDDISABLENODEREUSE"]));
+    }
+
+    [Fact]
+    public void MergeEnvironment_WhenBuildSettingDisabled_ThenKeepsLaunchEnvironmentOnly()
+    {
+        var launch = new Dictionary<string, string> { ["ZDOTDIR"] = "/tmp/zsh" };
+
+        var environment = TerminalManager.MergeEnvironment(launch, TerminalSettingsModel.Default);
+
+        Assert.Equal(["ZDOTDIR"], environment.Keys);
+    }
+
+    [Fact]
     public void Activity_WhenPaneUnknown_ThenReportsNothing()
     {
         using var manager = new TerminalManager(integrationDirectory: _integration);

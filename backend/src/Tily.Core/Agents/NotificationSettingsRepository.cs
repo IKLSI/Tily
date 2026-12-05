@@ -72,7 +72,7 @@ public sealed class NotificationSettingsRepository
     {
         if (!File.Exists(_filePath))
         {
-            File.WriteAllText(_filePath, JsonSerializer.Serialize(NotificationSettingsModel.Default, SessionRepository.JsonOptions));
+            AtomicFile.Write(_filePath, JsonSerializer.Serialize(NotificationSettingsModel.Default, SessionRepository.JsonOptions));
             return NotificationSettingsModel.Default;
         }
 
@@ -81,7 +81,7 @@ public sealed class NotificationSettingsRepository
             var settings = JsonSerializer.Deserialize<NotificationSettingsModel>(File.ReadAllText(_filePath), SessionRepository.JsonOptions);
             return settings?.Normalized() ?? NotificationSettingsModel.Default;
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
             return NotificationSettingsModel.Default;
         }

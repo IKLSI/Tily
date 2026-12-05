@@ -55,6 +55,11 @@ public static class ReleaseNotes
                 continue;
             }
 
+            if (insideCode)
+            {
+                continue;
+            }
+
             var level = HeadingLevel(line);
             if (installationLevel > 0 && level > 0 && level <= installationLevel)
             {
@@ -66,7 +71,7 @@ public static class ReleaseNotes
                 installationLevel = level;
             }
 
-            if (!insideCode && installationLevel == 0 && !line.Contains(FullChangelogMarker, StringComparison.OrdinalIgnoreCase))
+            if (installationLevel == 0 && !line.Contains(FullChangelogMarker, StringComparison.OrdinalIgnoreCase))
             {
                 lines.Add(line);
             }

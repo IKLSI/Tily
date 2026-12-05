@@ -56,6 +56,26 @@ public sealed class ClaudeHooksInstallerTests : IDisposable
     }
 
     [Fact]
+    public void Install_WhenTilyGroupsExistForRemovedEvents_ThenRemovesThem()
+    {
+        _installer.Install();
+        var root = JsonNode.Parse(File.ReadAllText(_file))!;
+        var obsolete = JsonNode.Parse(root["hooks"]!["Stop"]!.ToJsonString())!;
+        root["hooks"]!["SubagentStart"] = obsolete.DeepClone();
+        var foreign = JsonNode.Parse("[{ \"hooks\": [{ \"type\": \"command\", \"command\": \"/usr/bin/autre\" }] }]")!;
+        foreign.AsArray().Add(obsolete.AsArray()[0]!.DeepClone());
+        root["hooks"]!["SubagentStop"] = foreign;
+        File.WriteAllText(_file, root.ToJsonString());
+
+        _installer.Install();
+
+        var hooks = JsonNode.Parse(File.ReadAllText(_file))!["hooks"]!.AsObject();
+        Assert.False(hooks.ContainsKey("SubagentStart"));
+        Assert.Single(hooks["SubagentStop"]!.AsArray());
+        Assert.Equal("/usr/bin/autre", hooks["SubagentStop"]![0]!["hooks"]![0]!["command"]!.GetValue<string>());
+    }
+
+    [Fact]
     public void Install_WhenOtherSettingsExist_ThenPreservesThemAndForeignHooks()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_file)!);

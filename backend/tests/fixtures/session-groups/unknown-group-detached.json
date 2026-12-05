@@ -1,0 +1,1 @@
+{"name":"groupe inconnu détaché","input":{"active":"a","groups":[{"id":"g1","name":"Front"}],"workspaces":[{"id":"a","group":"inconnu"},{"id":"b","group":"g1"}]},"expected":{"groups":["g1"],"workspaces":[{"id":"a"},{"id":"b","group":"g1"}]}}

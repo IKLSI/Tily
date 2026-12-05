@@ -1,0 +1,1 @@
+{"name":"workspaces libres gardant leur place","input":{"active":"a","groups":[{"id":"g1","name":"Front"}],"workspaces":[{"id":"l1"},{"id":"a","group":"g1"},{"id":"l2"},{"id":"b","group":"g1"},{"id":"l3"}]},"expected":{"groups":["g1"],"workspaces":[{"id":"l1"},{"id":"a","group":"g1"},{"id":"b","group":"g1"},{"id":"l2"},{"id":"l3"}]}}

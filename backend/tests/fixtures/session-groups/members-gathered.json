@@ -1,0 +1,1 @@
+{"name":"membres séparés rassemblés à la position du premier","input":{"active":"a","groups":[{"id":"g1","name":"Front"}],"workspaces":[{"id":"a","group":"g1"},{"id":"x"},{"id":"b","group":"g1"},{"id":"y"}]},"expected":{"groups":["g1"],"workspaces":[{"id":"a","group":"g1"},{"id":"b","group":"g1"},{"id":"x"},{"id":"y"}]}}

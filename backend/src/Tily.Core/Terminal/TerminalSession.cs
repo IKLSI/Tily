@@ -60,6 +60,8 @@ public sealed class TerminalSession : IDisposable
 
     public IReadOnlyList<string> ActiveProcessNames(IReadOnlyList<ProcessEntryModel> snapshot) => NamesOf(ActiveProcesses(snapshot));
 
+    public IReadOnlyList<string> ActiveProcessNames(IReadOnlyList<ProcessEntryModel> snapshot, ProcessSnapshotIndex index) => NamesOf(ActiveProcesses(snapshot, index));
+
     public static IReadOnlyList<string> NamesOf(IEnumerable<ActiveProcessModel> processes) =>
         new SortedSet<string>(processes.Select(process => process.Name), StringComparer.OrdinalIgnoreCase).ToList();
 
@@ -73,16 +75,30 @@ public sealed class TerminalSession : IDisposable
         return ActiveProcesses(ProcessTree.Snapshot());
     }
 
-    public IReadOnlyList<ActiveProcessModel> ActiveProcesses(IReadOnlyList<ProcessEntryModel> snapshot)
+    public IReadOnlyList<ActiveProcessModel> ActiveProcesses(IReadOnlyList<ProcessEntryModel> snapshot) =>
+        ActiveProcesses(snapshot, new ProcessSnapshotIndex(snapshot));
+
+    public IReadOnlyList<ActiveProcessModel> ActiveProcesses(IReadOnlyList<ProcessEntryModel> snapshot, ProcessSnapshotIndex index)
     {
         if (HasExited || Volatile.Read(ref _closed) == 1)
         {
             return Array.Empty<ActiveProcessModel>();
         }
 
-        return ProcessTree.Foreground(snapshot, ProcessId, Members(snapshot))
+        return ProcessTree.Foreground(snapshot, ProcessId, Members(index))
             .Select(entry => new ActiveProcessModel(entry.Id, ProcessCommandName.Of(entry.Id, entry.Name)))
             .ToList();
+    }
+
+    public bool Contains(int processId)
+    {
+        if (HasExited || Volatile.Read(ref _closed) == 1)
+        {
+            return false;
+        }
+
+        _terminalDevice = ProcessTree.TerminalDeviceOf(ProcessTree.Find(ProcessId)) ?? _terminalDevice;
+        return ProcessTree.ContainsLive(ProcessId, processId, _terminalDevice);
     }
 
     public bool Contains(int processId, IReadOnlyList<ProcessEntryModel> snapshot)
@@ -98,10 +114,13 @@ public sealed class TerminalSession : IDisposable
 
     private IReadOnlyList<ProcessEntryModel> Members() => Members(ProcessTree.Snapshot());
 
-    public IReadOnlyList<ProcessEntryModel> Members(IReadOnlyList<ProcessEntryModel> snapshot)
+    public IReadOnlyList<ProcessEntryModel> Members(IReadOnlyList<ProcessEntryModel> snapshot) =>
+        Members(new ProcessSnapshotIndex(snapshot));
+
+    public IReadOnlyList<ProcessEntryModel> Members(ProcessSnapshotIndex index)
     {
-        _terminalDevice = ProcessTree.TerminalDeviceOf(snapshot, ProcessId) ?? _terminalDevice;
-        return ProcessTree.Members(snapshot, ProcessId, _terminalDevice);
+        _terminalDevice = ProcessTree.TerminalDeviceOf(index, ProcessId) ?? _terminalDevice;
+        return ProcessTree.Members(index, ProcessId, _terminalDevice);
     }
 
     public void Write(ReadOnlySpan<byte> data)
