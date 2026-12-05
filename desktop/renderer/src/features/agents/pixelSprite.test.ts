@@ -26,20 +26,20 @@ describe('pixelSprite', () => {
 
   it('garde tous les carrés dans la grille', () => {
     const states = ['idle', 'working', 'waiting', 'done', 'error', 'interrupted'] as const
+    const outOfGrid: string[] = []
     for (const state of states) {
       for (const tool of ['bash', 'read', 'edit', 'grep', 'mcp'] as const) {
         for (let tick = 0; tick < 48; tick++) {
           for (const age of [1.3, 3, 10]) {
             for (const rect of buildFrame(input({ state, tool, tick, age }))) {
-              expect(rect.x).toBeGreaterThanOrEqual(0)
-              expect(rect.y).toBeGreaterThanOrEqual(0)
-              expect(rect.x + rect.width).toBeLessThanOrEqual(GRID_WIDTH)
-              expect(rect.y + rect.height).toBeLessThanOrEqual(GRID_HEIGHT)
+              const inside = rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= GRID_WIDTH && rect.y + rect.height <= GRID_HEIGHT
+              if (!inside) outOfGrid.push(`${state}/${tool}/${tick}/${age}`)
             }
           }
         }
       }
     }
+    expect(outOfGrid).toEqual([])
   })
 
   it('affiche l’accessoire seulement quand l’agent travaille avec un outil', () => {
