@@ -107,7 +107,7 @@ public sealed class SettingsService
             return result;
         }
 
-        settings.Shells = settings.Shells.Where(pair => !string.IsNullOrWhiteSpace(pair.Value)).ToDictionary(pair => pair.Key, pair => pair.Value.Trim());
+        settings.Shells = ShellPathsModel.Cleaned(settings.Shells);
         settings.Editor = settings.Editor.Trim();
         settings.Persistence = settings.Persistence.Clamped();
         settings.ProjectsRoot = settings.ProjectsRoot.Trim();
@@ -267,5 +267,5 @@ public sealed class SettingsService
             .ToList();
 
     public static ShellPathsModel ShellPaths(SettingsModel settings) =>
-        new(settings.Shells.Where(pair => !string.IsNullOrWhiteSpace(pair.Value)).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase));
+        new(ShellPathsModel.Cleaned(settings.Shells));
 }

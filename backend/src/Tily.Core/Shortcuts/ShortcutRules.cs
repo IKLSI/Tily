@@ -4,7 +4,7 @@ public static class ShortcutRules
 {
     public const int MinLeaderTimeoutSeconds = 1;
     public const int MaxLeaderTimeoutSeconds = 60;
-    public const string CloseWindow = "Alt+F4";
+    public const string QuitApplication = "Cmd+Q";
     public const string ControlSpace = "Ctrl+Space";
     private const string LeaderOwner = "";
     private const string CancelLeaderKey = "Escape";
@@ -14,9 +14,8 @@ public static class ShortcutRules
         ["Ctrl+C"] = "interrompt le programme du terminal ou copie la sélection",
         ["Ctrl+Shift+C"] = "copie la sélection du terminal",
         ["Ctrl+Shift+V"] = "colle dans le terminal",
-        [CloseWindow] = "ferme Tily",
         [ControlSpace] = "démarre le Leader",
-        ["Cmd+Q"] = "quitte Tily",
+        [QuitApplication] = "quitte Tily",
         ["Cmd+W"] = "ferme la fenêtre",
         ["Cmd+H"] = "masque Tily",
         ["Cmd+M"] = "réduit la fenêtre",
@@ -32,7 +31,7 @@ public static class ShortcutRules
         ["Shift+Enter"] = "insère un retour à la ligne dans un agent"
     };
 
-    private static readonly string[] ReservedLeader = ["Ctrl+C", "Ctrl+Shift+C", "Ctrl+Shift+V", CloseWindow];
+    private static readonly string[] ReservedLeader = ["Ctrl+C", "Ctrl+Shift+C", "Ctrl+Shift+V", QuitApplication];
 
     public static ShortcutSettingsModel Resolve(ShortcutSettingsModel? provided) => Build(provided, false).Settings;
 
@@ -89,7 +88,7 @@ public static class ShortcutRules
     }
 
     public static IReadOnlyList<string> InterceptedChords(ShortcutSettingsModel settings) =>
-        new[] { settings.Leader ?? ShortcutCatalog.DefaultLeader, ControlSpace, CloseWindow }
+        new[] { settings.Leader ?? ShortcutCatalog.DefaultLeader, ControlSpace }
             .Concat((settings.Bindings ?? []).Values.Select(binding => binding.Direct ?? string.Empty))
             .Where(chord => chord.Length > 0)
             .Distinct()

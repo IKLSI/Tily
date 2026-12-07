@@ -1,11 +1,12 @@
 using Tily.Core.Updates;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Updates;
 
 public sealed class UpdateInstallerTests
 {
-    [Fact]
+    [MacFact]
     public void BundleOf_WhenBackendInsideApplication_ThenReturnsApplication()
     {
         var bundle = UpdateInstaller.BundleOf("/Applications/Tily.app/Contents/Resources/backend/");

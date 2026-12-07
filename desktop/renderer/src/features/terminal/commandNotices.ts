@@ -1,12 +1,13 @@
+import { currentTab } from '../../stores/sessionSelectors'
 import { bridge } from '../../bridge/bridge'
-import { activeTab, activeWorkspace, allPanes, panesOf, type Tab, type Workspace } from '../../model/session'
+import { panesOf, type Tab, type Workspace, findTabOfPane } from '../../model/session'
 import { useCommandStore, type CommandNotice } from './commandStore'
 import { usePaneStore } from './paneStore'
 import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 
 export const COMMAND_DONE_OSC = 6973
-const DONE_KIND = 'done'
+export const DONE_KIND = 'done'
 const SUCCESS_FLAG = '1'
 const NOTICE_MIN_MS = 10_000
 const SECOND_MS = 1000
@@ -52,58 +53,46 @@ export const parseCommandDone = (data: string): CommandNotice | null => {
   return kind === DONE_KIND && duration !== '' && Number.isFinite(durationMs) ? { durationMs, success: success === SUCCESS_FLAG, command: decodeCommandText(command) } : null
 }
 
-const displayedTab = (): Tab | undefined => {
+const currentTabOfPane = (paneId: string): Tab | undefined => {
   const { session } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  return workspace ? activeTab(workspace) : undefined
+  return session ? findTabOfPane(session, paneId) : undefined
 }
 
-const tabOfPane = (paneId: string): Tab | undefined =>
-  useSessionStore
-    .getState()
-    .session?.workspaces.flatMap((workspace) => workspace.tabs)
-    .find((tab) => panesOf(tab.tree).some((pane) => pane.id === paneId))
+const preferFailure = (notices: CommandNotice[]): CommandNotice | undefined => notices.find((notice) => !notice.success) ?? notices[0]
 
-export const tabCommandNotice = (tab: Tab, notices: Record<string, CommandNotice>): CommandNotice | undefined => {
-  const tabNotices = panesOf(tab.tree).flatMap((pane) => notices[pane.id] ?? [])
-  return tabNotices.find((notice) => !notice.success) ?? tabNotices[0]
-}
+export const tabCommandNotice = (tab: Tab, notices: Record<string, CommandNotice>): CommandNotice | undefined =>
+  preferFailure(panesOf(tab.tree).flatMap((pane) => notices[pane.id] ?? []))
 
-export const workspaceCommandNotice = (workspace: Workspace, notices: Record<string, CommandNotice>): CommandNotice | undefined => {
-  const tabNotices = workspace.tabs.flatMap((tab) => tabCommandNotice(tab, notices) ?? [])
-  return tabNotices.find((notice) => !notice.success) ?? tabNotices[0]
-}
+export const workspaceCommandNotice = (workspace: Workspace, notices: Record<string, CommandNotice>): CommandNotice | undefined =>
+  preferFailure(workspace.tabs.flatMap((tab) => tabCommandNotice(tab, notices) ?? []))
 
-export const workspacesCommandNotice = (workspaces: Workspace[], notices: Record<string, CommandNotice>): CommandNotice | undefined => {
-  const found = workspaces.flatMap((workspace) => workspaceCommandNotice(workspace, notices) ?? [])
-  return found.find((notice) => !notice.success) ?? found[0]
-}
+export const workspacesCommandNotice = (workspaces: Workspace[], notices: Record<string, CommandNotice>): CommandNotice | undefined =>
+  preferFailure(workspaces.flatMap((workspace) => workspaceCommandNotice(workspace, notices) ?? []))
 
 export const receiveCommandDone = (paneId: string, data: string): void => {
   const notice = parseCommandDone(data)
   if (notice) {
     usePaneStore.getState().clearDevServer(paneId)
   }
-  const tab = tabOfPane(paneId)
+  const tab = currentTabOfPane(paneId)
   if (!notice || !tab || notice.durationMs < NOTICE_MIN_MS) {
     return
   }
   bridge.send({ type: 'attention.flash' })
-  if (displayedTab()?.id === tab.id) {
+  if (currentTab()?.id === tab.id) {
     return
   }
   useCommandStore.getState().notify(paneId, notice)
   useHostStore.getState().setStatus(`${commandNoticeTip(notice)} dans l’onglet « ${tab.name} ».`, notice.success ? StatusLevel.Info : StatusLevel.Error)
 }
 
-export const clearSeenCommandNotices = (): void => {
+export const clearSeenCommandNotices = (livePaneIds: ReadonlySet<string>): void => {
   const { notices, keepOnly } = useCommandStore.getState()
   const { session } = useSessionStore.getState()
   if (Object.keys(notices).length === 0 || !session) {
     return
   }
-  const shownTab = displayedTab()
+  const shownTab = currentTab()
   const shown = new Set(shownTab ? panesOf(shownTab.tree).map((pane) => pane.id) : [])
-  const alive = new Set(allPanes(session).map((pane) => pane.id))
-  keepOnly((paneId) => alive.has(paneId) && !shown.has(paneId))
+  keepOnly((paneId) => livePaneIds.has(paneId) && !shown.has(paneId))
 }

@@ -5,14 +5,11 @@ namespace Tily.Host.Bridge;
 
 public sealed class FilePreviewFeed : IDisposable
 {
-    private static readonly TimeSpan ChangeDelay = TimeSpan.FromMilliseconds(150);
-
     private readonly Func<string> _editorCommand;
     private readonly Action<object> _post;
     private readonly BackgroundQueue _queue;
     private readonly object _sync = new();
-    private readonly Timer _changeTimer;
-    private FileSystemWatcher? _watcher;
+    private DebouncedWatcher? _watcher;
     private string? _path;
 
     public FilePreviewFeed(Func<string> editorCommand, Action<object> post, Action<Exception> onError)
@@ -20,7 +17,6 @@ public sealed class FilePreviewFeed : IDisposable
         _editorCommand = editorCommand;
         _post = post;
         _queue = new BackgroundQueue(onError);
-        _changeTimer = new Timer(_ => Reload());
     }
 
     public void Resolve(string id, string url)
@@ -33,12 +29,12 @@ public sealed class FilePreviewFeed : IDisposable
     public void FollowFromPage(string url)
     {
         var current = CurrentPath();
-        if (current is null || string.Equals(PreviewAddress.PathOf(url), current, StringComparison.OrdinalIgnoreCase))
+        var path = PreviewAddress.PathOf(url);
+        if (current is null || string.Equals(path, current, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
-        var path = PreviewAddress.PathOf(url);
         var href = path is null ? url : new Uri(path).AbsoluteUri + (Uri.TryCreate(url, UriKind.Absolute, out var address) ? address.Fragment : string.Empty);
         _queue.Enqueue(() => Follow(current, href));
     }
@@ -48,11 +44,11 @@ public sealed class FilePreviewFeed : IDisposable
         switch (command.Type)
         {
             case "preview.open":
-                var path = RequirePath(command);
+                var path = command.RequirePath();
                 _queue.Enqueue(() => Open(path, null));
                 break;
             case "preview.follow":
-                var current = RequirePath(command);
+                var current = command.RequirePath();
                 var href = command.Href ?? throw new InvalidOperationException("Lien manquant.");
                 _queue.Enqueue(() => Follow(current, href));
                 break;
@@ -60,16 +56,16 @@ public sealed class FilePreviewFeed : IDisposable
                 Watch(null);
                 break;
             case "preview.save":
-                var target = RequirePath(command);
+                var target = command.RequirePath();
                 var content = command.Content ?? throw new InvalidOperationException("Contenu manquant.");
                 _queue.Enqueue(() => Save(target, content, command.Version, command.Force));
                 break;
             case "preview.browser":
-                var page = RequirePath(command);
+                var page = command.RequirePath();
                 _queue.Enqueue(() => LocalActions.OpenLink(new Uri(page).AbsoluteUri));
                 break;
             default:
-                throw new InvalidOperationException($"Commande inconnue : {command.Type}");
+                throw command.Unknown();
         }
     }
 
@@ -102,7 +98,7 @@ public sealed class FilePreviewFeed : IDisposable
     {
         var preview = FilePreview.Read(path);
         Watch(path);
-        _post(new { type = "preview.loaded", preview, anchor, reload = false });
+        PostLoaded(preview, anchor, false);
     }
 
     private void Save(string path, string content, string? version, bool force)
@@ -143,7 +139,13 @@ public sealed class FilePreviewFeed : IDisposable
             }
         }
 
-        _post(new { type = "preview.loaded", preview = FilePreview.Read(path), reload = true });
+        PostLoaded(FilePreview.Read(path), null, true);
+    }
+
+    private void PostLoaded(FilePreviewModel preview, string? anchor, bool reload)
+    {
+        _post(new { type = "host.previewDocument", url = preview.Url });
+        _post(new { type = "preview.loaded", preview, anchor, reload });
     }
 
     private void Watch(string? path)
@@ -161,35 +163,16 @@ public sealed class FilePreviewFeed : IDisposable
         }
     }
 
-    private FileSystemWatcher? CreateWatcher(string path)
-    {
-        try
-        {
-            var watcher = new FileSystemWatcher(Path.GetDirectoryName(path) ?? path, Path.GetFileName(path))
-            {
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.CreationTime
-            };
-            watcher.Changed += (_, _) => MarkChanged();
-            watcher.Created += (_, _) => MarkChanged();
-            watcher.Deleted += (_, _) => MarkChanged();
-            watcher.Renamed += (_, _) => MarkChanged();
-            watcher.EnableRaisingEvents = true;
-            return watcher;
-        }
-        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or InvalidOperationException)
-        {
-            return null;
-        }
-    }
-
-    private void MarkChanged() => _changeTimer.Change(ChangeDelay, Timeout.InfiniteTimeSpan);
-
-    private static string RequirePath(BridgeCommandModel command) =>
-        command.Path ?? throw new InvalidOperationException("Chemin manquant.");
+    private DebouncedWatcher? CreateWatcher(string path) =>
+        DebouncedWatcher.TryCreate(
+            Path.GetDirectoryName(path) ?? path,
+            Path.GetFileName(path),
+            NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.CreationTime,
+            WatcherChangeTypes.All,
+            Reload);
 
     public void Dispose()
     {
-        _changeTimer.Dispose();
         lock (_sync)
         {
             _watcher?.Dispose();

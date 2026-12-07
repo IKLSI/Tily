@@ -1,6 +1,6 @@
 import { produce } from 'immer'
 import { findGroup, settleGroups } from '../../model/workspaceGroups'
-import { activeTab, activeWorkspace, tabNameFor, panesOf, type ClosedTab, type Session, type Tab, type Workspace } from '../../model/session'
+import { activeTab, activeWorkspace, findHolderOfPane, tabNameFor, type ClosedTab, type Session, type Tab, type Workspace } from '../../model/session'
 
 interface MutateOptions {
   settle: boolean
@@ -18,6 +18,13 @@ export const mutateSession = (session: Session | null, mutate: (draft: Session) 
         }
       })
     : session
+
+export const applyIfChanged = (get: () => { session: Session | null }, set: (state: { session: Session | null }) => void, mutate: (draft: Session) => void): boolean => {
+  const before = get().session
+  const after = mutateSession(before, mutate)
+  set({ session: after })
+  return after !== before
+}
 
 export const mutateContent = (session: Session | null, mutate: (draft: Session) => void): Session | null => mutateSession(session, mutate, NON_STRUCTURAL)
 
@@ -41,10 +48,10 @@ export const rightPanelOpen = (session: Session | null): boolean => {
   return Boolean(workspace && activeTab(workspace).explorer)
 }
 
-export const pathChanges = (session: Session | null, paneId: string, path: string): boolean =>
-  (session?.workspaces ?? []).some((workspace) =>
-    workspace.tabs.some((tab) => panesOf(tab.tree).some((pane) => pane.id === paneId && (pane.path !== path || tabNameFor(tab, paneId, path) !== tab.name))),
-  )
+export const pathChanges = (session: Session | null, paneId: string, path: string): boolean => {
+  const holder = session ? findHolderOfPane(session, paneId) : undefined
+  return holder !== undefined && (holder.pane.path !== path || tabNameFor(holder.tab, paneId, path) !== holder.tab.name)
+}
 
 export const closedTabOf = (draft: Session, workspace: Workspace, tab: Tab, index: number, workspaceEmptied: boolean): ClosedTab => {
   const closed: ClosedTab = { workspaceId: workspace.id, workspaceName: workspace.name, index, tab }

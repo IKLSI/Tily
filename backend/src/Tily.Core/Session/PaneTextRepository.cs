@@ -31,10 +31,25 @@ public sealed class PaneTextRepository
                 break;
             }
 
-            text[PaneIdOf(file)] = File.ReadAllText(file.FullName);
+            if (ReadOrNull(file) is { } content)
+            {
+                text[PaneIdOf(file)] = content;
+            }
         }
 
         return text;
+    }
+
+    private static string? ReadOrNull(FileInfo file)
+    {
+        try
+        {
+            return File.ReadAllText(file.FullName);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     public void Save(IReadOnlyDictionary<string, string> text, IReadOnlyCollection<string> keep)

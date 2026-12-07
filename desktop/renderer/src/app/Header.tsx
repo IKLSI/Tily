@@ -28,8 +28,8 @@ export const Header = memo(function Header({ sidebarCollapsed, leaderActive, onT
   const settingsTip = useShortcutTip('Paramètres', Command.Settings)
   const paletteTip = useShortcutTip('Palette de commandes', Command.Palette)
   const waitingTip = useShortcutTip('Rejoindre l’agent en attente suivant', Command.JoinWaitingAgent)
-  const agents = useAgentStore((state) => state.agents)
-  const waitingCount = useSessionStore((state) => (state.session ? waitingPanes(state.session, agents).length : 0))
+  const session = useSessionStore((state) => state.session)
+  const waitingCount = useAgentStore((state) => (session ? waitingPanes(session, state.agents).length : 0))
   const handleOpenPalette = () => useUiStore.getState().openPalette()
   const handleJoinWaiting = () => runCommand(Command.JoinWaitingAgent)
   return (
@@ -38,7 +38,7 @@ export const Header = memo(function Header({ sidebarCollapsed, leaderActive, onT
         <button
           type="button"
           aria-label="Afficher les workspaces"
-          className="flex h-[28px] cursor-pointer items-center rounded-tily-sm px-2 text-tily-muted [-webkit-app-region:no-drag] hover:bg-tily-green-hover hover:text-tily-ink"
+          className={ACTION_BUTTON}
           data-tip={sidebarTip}
           onClick={onToggleSidebar}
         >
@@ -54,7 +54,7 @@ export const Header = memo(function Header({ sidebarCollapsed, leaderActive, onT
         </button>
         <button type="button" aria-label="Rejoindre l’agent en attente suivant" aria-disabled={waitingCount === 0} className={`${ACTION_BUTTON} relative aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent`} data-tip={waitingTip} onClick={handleJoinWaiting}>
           <Icon name={IconName.Agent} size={14} />
-          {waitingCount > 0 && <span className="absolute -top-[3px] -right-[3px] flex h-[14px] min-w-[14px] items-center justify-center rounded-full bg-tily-green px-[3px] text-[9px] leading-none font-semibold text-white">{waitingCount}</span>}
+          {waitingCount > 0 && <span className="absolute -top-[3px] -right-[3px] flex h-[14px] min-w-[14px] items-center justify-center rounded-full bg-tily-green px-[3px] text-tily-2xs leading-none font-semibold text-white">{waitingCount}</span>}
         </button>
         <button
           type="button"

@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 import type { SearchItem } from '../../palette/searchFilter'
 import { browseProjectRepository, closeProjectPicker, openProjectRepository } from '../projectOpenActions'
 import type { ProjectChoice } from '../projectOpenStore'
-import { repositoryLabel, sameFolder } from '../../worktrees/worktreePaths'
+import { sameFolder } from '../../../model/paths'
+import { repositoryLabel } from '../../worktrees/worktreePaths'
 import { SearchDialog } from '../../palette/components/SearchDialog'
 
 interface ProjectRepositoryPickerProps {

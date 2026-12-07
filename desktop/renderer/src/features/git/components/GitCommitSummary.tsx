@@ -1,7 +1,8 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { GitCommitDetails, GitFileChange } from '../../../bridge/gitMessages'
 import { CHANGE_CLASSES, CHANGE_LABELS, CHANGE_LETTERS, fileFolder, fileName, fullDate, plural, shortSha } from '../gitLabels'
-import { copyToClipboard, showCommitFile } from '../gitRequests'
+import { showCommitFile } from '../gitRequests'
+import { copyToClipboard } from '../../../stores/clipboard'
 import type { GitFileTarget } from '../gitStore'
 import { SECTION_TITLE } from '../../right-panel/components/rightPanelStyles'
 

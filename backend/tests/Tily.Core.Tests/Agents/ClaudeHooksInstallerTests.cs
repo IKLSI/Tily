@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Tily.Core.Agents;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Agents;
 
@@ -8,13 +9,13 @@ public sealed class ClaudeHooksInstallerTests : IDisposable
 {
     private const string Executable = "/Applications/Tily.app/Contents/Resources/backend/tily-mcp";
 
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "tily-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _directory = new();
     private readonly string _file;
     private readonly ClaudeHooksInstaller _installer;
 
     public ClaudeHooksInstallerTests()
     {
-        _file = Path.Combine(_directory, ".claude", "settings.json");
+        _file = Path.Combine(_directory.Path, ".claude", "settings.json");
         _installer = new ClaudeHooksInstaller(Executable, _file);
     }
 
@@ -55,7 +56,7 @@ public sealed class ClaudeHooksInstallerTests : IDisposable
         Assert.False(status.Installed);
     }
 
-    [Fact]
+    [MacFact]
     public void Install_WhenTilyGroupsExistForRemovedEvents_ThenRemovesThem()
     {
         _installer.Install();
@@ -75,7 +76,7 @@ public sealed class ClaudeHooksInstallerTests : IDisposable
         Assert.Equal("/usr/bin/autre", hooks["SubagentStop"]![0]!["hooks"]![0]!["command"]!.GetValue<string>());
     }
 
-    [Fact]
+    [MacFact]
     public void Install_WhenOtherSettingsExist_ThenPreservesThemAndForeignHooks()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
@@ -91,7 +92,7 @@ public sealed class ClaudeHooksInstallerTests : IDisposable
         Assert.Equal("echo fin", stop[0]!["hooks"]![0]!["command"]!.GetValue<string>());
     }
 
-    [Fact]
+    [MacFact]
     public void Install_WhenOtherTilyCopyInstalled_ThenReplacesItsHooks()
     {
         new ClaudeHooksInstaller("/Users/moi/Tily-dev/tily-mcp", _file).Install();
@@ -111,7 +112,7 @@ public sealed class ClaudeHooksInstallerTests : IDisposable
         Assert.Equal(_file, status.SettingsFile);
     }
 
-    [Fact]
+    [MacFact]
     public void Remove_WhenInstalledNextToForeignHooks_ThenKeepsOnlyForeignOnes()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
@@ -127,7 +128,7 @@ public sealed class ClaudeHooksInstallerTests : IDisposable
         Assert.False(_installer.Status().Installed);
     }
 
-    [Fact]
+    [MacFact]
     public void Remove_WhenOnlyTilyHooks_ThenDropsHooksKey()
     {
         _installer.Install();
@@ -150,7 +151,7 @@ public sealed class ClaudeHooksInstallerTests : IDisposable
         Assert.Equal(content, File.ReadAllText(_file));
     }
 
-    [Fact]
+    [MacFact]
     public void RemoveIfPresent_WhenTilyHooksInstalled_ThenRemovesThem()
     {
         _installer.Install();
@@ -172,11 +173,5 @@ public sealed class ClaudeHooksInstallerTests : IDisposable
         Assert.StartsWith($"Le fichier {_file} est illisible", exception.Message);
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_directory))
-        {
-            Directory.Delete(_directory, true);
-        }
-    }
+    public void Dispose() => _directory.Dispose();
 }

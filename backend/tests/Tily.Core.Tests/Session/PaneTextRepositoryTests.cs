@@ -1,16 +1,17 @@
 using Tily.Core.Session;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Session;
 
 public sealed class PaneTextRepositoryTests : IDisposable
 {
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "tily-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _directory = new();
 
     [Fact]
     public void Load_WhenNoFile_ThenReturnsEmpty()
     {
-        var repository = new PaneTextRepository(_directory, 1000);
+        var repository = new PaneTextRepository(_directory.Path, 1000);
 
         var loaded = repository.Load();
 
@@ -18,9 +19,9 @@ public sealed class PaneTextRepositoryTests : IDisposable
     }
 
     [Fact]
-    public void Save_ThenLoad_RoundTripsTextPerPane()
+    public void Save_WhenReloaded_ThenRoundTripsTextPerPane()
     {
-        var repository = new PaneTextRepository(_directory, 1000);
+        var repository = new PaneTextRepository(_directory.Path, 1000);
 
         repository.Save(new Dictionary<string, string> { ["p1"] = "ligne 1\r\nligne 2", ["p2"] = "autre" }, []);
         var loaded = repository.Load();
@@ -32,7 +33,7 @@ public sealed class PaneTextRepositoryTests : IDisposable
     [Fact]
     public void Save_WhenPaneOnlyKept_ThenKeepsItsPreviousText()
     {
-        var repository = new PaneTextRepository(_directory, 1000);
+        var repository = new PaneTextRepository(_directory.Path, 1000);
         repository.Save(new Dictionary<string, string> { ["p1"] = "ancien" }, []);
 
         repository.Save(new Dictionary<string, string> { ["p2"] = "nouveau" }, ["p1"]);
@@ -45,7 +46,7 @@ public sealed class PaneTextRepositoryTests : IDisposable
     [Fact]
     public void Save_WhenPaneNeitherSentNorKept_ThenDeletesItsText()
     {
-        var repository = new PaneTextRepository(_directory, 1000);
+        var repository = new PaneTextRepository(_directory.Path, 1000);
         repository.Save(new Dictionary<string, string> { ["p1"] = "gardé", ["p2"] = "fermé" }, []);
 
         repository.Save(new Dictionary<string, string>(), ["p1"]);
@@ -57,7 +58,7 @@ public sealed class PaneTextRepositoryTests : IDisposable
     [Fact]
     public void Save_WhenTotalExceedsLimit_ThenSkipsPanesBeyondLimit()
     {
-        var repository = new PaneTextRepository(_directory, 10);
+        var repository = new PaneTextRepository(_directory.Path, 10);
 
         repository.Save(new Dictionary<string, string> { ["p1"] = "123456", ["p2"] = "123456" }, []);
         var loaded = repository.Load();
@@ -68,18 +69,27 @@ public sealed class PaneTextRepositoryTests : IDisposable
     [Fact]
     public void Save_WhenPaneIdIsNotAFileName_ThenIgnoresIt()
     {
-        var repository = new PaneTextRepository(_directory, 1000);
+        var repository = new PaneTextRepository(_directory.Path, 1000);
 
         repository.Save(new Dictionary<string, string> { ["..\\hors"] = "texte" }, []);
 
-        Assert.Empty(Directory.GetFiles(_directory, "*", SearchOption.AllDirectories));
+        Assert.Empty(Directory.GetFiles(_directory.Path, "*", SearchOption.AllDirectories));
     }
 
-    public void Dispose()
+    [Fact]
+    public void Load_WhenOnePaneFileLocked_ThenSkipsItAndLoadsTheOthers()
     {
-        if (Directory.Exists(_directory))
+        var repository = new PaneTextRepository(_directory.Path, 1000);
+        repository.Save(new Dictionary<string, string> { ["p1"] = "verrouillé", ["p2"] = "lisible" }, []);
+        Dictionary<string, string> loaded;
+
+        using (new FileStream(Path.Combine(repository.DirectoryPath, "p1.txt"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            Directory.Delete(_directory, true);
+            loaded = repository.Load();
         }
+
+        Assert.Equal(["p2"], loaded.Keys);
     }
+
+    public void Dispose() => _directory.Dispose();
 }

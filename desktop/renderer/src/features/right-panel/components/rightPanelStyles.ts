@@ -14,10 +14,6 @@ export const DIFF_STAGE_BUTTON = `${BOXED_BUTTON} size-[16px] ${STAGE_COLORS}`
 
 export const DIFF_UNSTAGE_BUTTON = `${BOXED_BUTTON} size-[16px] ${UNSTAGE_COLORS}`
 
-export const ROW_STAGE_BUTTON = `${BOXED_BUTTON} mx-[1px] size-[18px] ${STAGE_COLORS}`
-
-export const ROW_UNSTAGE_BUTTON = `${BOXED_BUTTON} mx-[1px] size-[18px] ${UNSTAGE_COLORS}`
-
 export const SECTION_TITLE = 'text-tily-xs font-semibold tracking-[0.06em] text-tily-muted uppercase'
 
 export const SECTION_HEADING = 'text-tily-xs font-semibold tracking-[0.06em] text-tily-ink uppercase'

@@ -1,12 +1,12 @@
 import { bridge } from '../../bridge/bridge'
 import { UpdateStatus, type ReleaseHistoryEntry, type UpdateInfo } from '../../bridge/updateMessages'
-import { activePane, activeTab, activeWorkspace, allPanes } from '../../model/session'
+import { allPanes } from '../../model/session'
 import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
 import { useUpdateStore } from './updateStore'
 import { requestClose } from '../terminal/closeGuard'
-import { focusPane } from '../terminal/terminalActions'
+import { focusActivePane } from '../explorer/fileExplorerActions'
 import { closeApplication } from '../terminal/textPersistence'
 
 const MEBIBYTE = 1024 * 1024
@@ -84,11 +84,7 @@ export const showUpdateDialog = (): void => {
 
 export const closeUpdateDialog = (): void => {
   useUpdateStore.getState().closeDialog()
-  const { session } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  if (workspace) {
-    focusPane(activePane(activeTab(workspace)).id)
-  }
+  focusActivePane()
 }
 
 const reportManualCheck = (info: UpdateInfo): void => {

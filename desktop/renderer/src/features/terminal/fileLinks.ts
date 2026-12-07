@@ -1,7 +1,6 @@
 import type { IBufferLine, ILink, Terminal } from '@xterm/xterm'
 import { bridge } from '../../bridge/bridge'
-import { allPanes } from '../../model/session'
-import { useSessionStore } from '../../stores/sessionStore'
+import { currentPane } from '../../stores/sessionSelectors'
 
 const FILE_PATTERN = /(?:~?\/|\.{1,2}\/)?(?:[\p{L}\p{N}_.@+-]+\/)*[\p{L}\p{N}_@+-][\p{L}\p{N}_.@+-]*\.[A-Za-z][A-Za-z0-9]{0,9}(?::(\d+)(?::(\d+))?|\((\d+)(?:,\s*(\d+))?\))?/gu
 const SPACED_ABSOLUTE_PATTERN = /~?\/(?:[\p{L}\p{N}_.@+()-]+(?: [\p{L}\p{N}_.@+()-]+)*\/)+[\p{L}\p{N}_@+-][\p{L}\p{N}_.@+-]*\.[A-Za-z][A-Za-z0-9]{0,9}(?::(\d+)(?::(\d+))?|\((\d+)(?:,\s*(\d+))?\))?/gu
@@ -78,11 +77,6 @@ const columnsOf = (line: IBufferLine, cols: number): number[] => {
   return columns
 }
 
-const folderOf = (paneId: string): string | undefined => {
-  const { session } = useSessionStore.getState()
-  return session ? allPanes(session).find((pane) => pane.id === paneId)?.path : undefined
-}
-
 export const registerFileLinks = (terminal: Terminal, paneId: string): void => {
   terminal.registerLinkProvider({
     provideLinks: (lineNumber, callback) => {
@@ -105,7 +99,7 @@ export const registerFileLinks = (terminal: Terminal, paneId: string): void => {
             bridge.send({
               type: 'files.openAt',
               path: match.path,
-              cwd: folderOf(paneId),
+              cwd: currentPane(paneId)?.path,
               line: match.line,
               column: match.column,
               alternative: match.alternative?.path,

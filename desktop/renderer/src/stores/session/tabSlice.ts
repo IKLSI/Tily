@@ -1,33 +1,30 @@
 import { current } from 'immer'
-import { activePane, activeTab, CLOSED_TABS_MAX, cloneTabWithNewIds, createTab, disownTab, findWorkspace, mergedNote, tabAt, paneName, tabOfPane } from '../../model/session'
+import { activePane, activeTab, CLOSED_TABS_MAX, cloneTabWithNewIds, createTab, disownTab, findTab, findWorkspace, findWorkspaceOfTab, paneName, tabAt, tabOfPane } from '../../model/session'
+import { appendTab, insertTabAt, removeTabAt, shiftTabIn } from '../tabMutations'
 import { moveTabInto } from '../paneMoves'
 import { findGroup } from '../../model/workspaceGroups'
-import { closedTabOf, mutateContent, mutateSession, mutateWorkspace } from './helpers'
+import { applyIfChanged, closedTabOf, mutateContent, mutateSession, mutateWorkspace } from './helpers'
 import type { SessionSlice, TabSlice } from './types'
 
 export const createTabSlice: SessionSlice<TabSlice> = (set, get) => ({
   newTab: (shell) =>
     set((state) => ({
       session: mutateWorkspace(state.session, (workspace) => {
-        const tab = createTab(activePane(activeTab(workspace)).path, shell)
-        workspace.tabs.push(tab)
-        workspace.active = tab.id
+        appendTab(workspace, createTab(activePane(activeTab(workspace)).path, shell))
       }),
     })),
 
   newTabAt: (path, shell) =>
     set((state) => ({
       session: mutateWorkspace(state.session, (workspace) => {
-        const tab = createTab(path, shell)
-        workspace.tabs.push(tab)
-        workspace.active = tab.id
+        appendTab(workspace, createTab(path, shell))
       }),
     })),
 
   renameTab: (tabId, name) =>
     set((state) => ({
       session: mutateContent(state.session, (draft) => {
-        const tab = draft.workspaces.flatMap((workspace) => workspace.tabs).find((candidate) => candidate.id === tabId)
+        const tab = findTab(draft, tabId)
         const trimmed = name.trim()
         if (tab && trimmed.length > 0) {
           tab.name = trimmed
@@ -39,7 +36,7 @@ export const createTabSlice: SessionSlice<TabSlice> = (set, get) => ({
   resetTabName: (tabId) =>
     set((state) => ({
       session: mutateContent(state.session, (draft) => {
-        const tab = draft.workspaces.flatMap((workspace) => workspace.tabs).find((candidate) => candidate.id === tabId)
+        const tab = findTab(draft, tabId)
         if (tab) {
           tab.manual = false
           tab.name = paneName(activePane(tab)) || tab.name
@@ -50,75 +47,54 @@ export const createTabSlice: SessionSlice<TabSlice> = (set, get) => ({
   setTabColor: (tabId, color) =>
     set((state) => ({
       session: mutateContent(state.session, (draft) => {
-        const tab = draft.workspaces.flatMap((workspace) => workspace.tabs).find((candidate) => candidate.id === tabId)
+        const tab = findTab(draft, tabId)
         if (tab) {
           tab.color = color
         }
       }),
     })),
 
-  mergeTabIntoPane: (tabId, paneId, edge) => {
-    const before = get().session
-    const after = mutateSession(before, (draft) => moveTabInto(draft, tabId, paneId, edge))
-    set({ session: after })
-    return after !== before
-  },
+  mergeTabIntoPane: (tabId, paneId, edge) => applyIfChanged(get, set, (draft) => moveTabInto(draft, tabId, paneId, edge)),
 
   moveTab: (tabId, targetWorkspaceId, beforeTabId) =>
     set((state) => ({
       session: mutateSession(state.session, (draft) => {
-        const source = draft.workspaces.find((candidate) => candidate.tabs.some((tab) => tab.id === tabId))
+        const source = findWorkspaceOfTab(draft, tabId)
         const target = findWorkspace(draft, targetWorkspaceId)
         if (!source || !target || tabId === beforeTabId) {
           return
         }
         const sourceIndex = source.tabs.findIndex((candidate) => candidate.id === tabId)
         const tab = tabAt(source, sourceIndex)
-        source.tabs.splice(sourceIndex, 1)
-        if (source.tabs.length === 0 && source !== target) {
-          if (source.note) {
-            target.note = mergedNote(target.note, source.name, source.note)
-          }
-          draft.workspaces = draft.workspaces.filter((candidate) => candidate !== source)
-        } else if (source.active === tabId && source !== target) {
-          source.active = tabAt(source, 0).id
+        if (source === target) {
+          source.tabs.splice(sourceIndex, 1)
+        } else {
+          removeTabAt(draft, source, sourceIndex, target)
         }
-        const index = beforeTabId ? target.tabs.findIndex((candidate) => candidate.id === beforeTabId) : -1
-        target.tabs.splice(index < 0 ? target.tabs.length : index, 0, tab)
-        target.active = tab.id
+        insertTabAt(target, tab, beforeTabId)
         draft.active = target.id
       }),
     })),
 
   moveActiveTab: (offset) =>
     set((state) => ({
-      session: mutateWorkspace(state.session, (workspace) => {
-        const index = workspace.tabs.findIndex((tab) => tab.id === workspace.active)
-        const destination = index + offset
-        if (destination < 0 || destination >= workspace.tabs.length) {
-          return
-        }
-        workspace.tabs.splice(destination, 0, ...workspace.tabs.splice(index, 1))
-      }),
+      session: mutateWorkspace(state.session, (workspace) => shiftTabIn(workspace, workspace.tabs.findIndex((tab) => tab.id === workspace.active), offset)),
     })),
 
   shiftTab: (tabId, offset) =>
     set((state) => ({
       session: mutateSession(state.session, (draft) => {
-        const workspace = draft.workspaces.find((candidate) => candidate.tabs.some((tab) => tab.id === tabId))
-        const index = workspace ? workspace.tabs.findIndex((tab) => tab.id === tabId) : -1
-        const destination = index + offset
-        if (!workspace || index < 0 || destination < 0 || destination >= workspace.tabs.length) {
-          return
+        const workspace = findWorkspaceOfTab(draft, tabId)
+        if (workspace) {
+          shiftTabIn(workspace, workspace.tabs.findIndex((tab) => tab.id === tabId), offset)
         }
-        workspace.tabs.splice(destination, 0, ...workspace.tabs.splice(index, 1))
       }),
     })),
 
   duplicateTab: (tabId) =>
     set((state) => ({
       session: mutateSession(state.session, (draft) => {
-        const workspace = draft.workspaces.find((candidate) => candidate.tabs.some((tab) => tab.id === tabId))
+        const workspace = findWorkspaceOfTab(draft, tabId)
         const index = workspace ? workspace.tabs.findIndex((tab) => tab.id === tabId) : -1
         if (!workspace || index < 0) {
           return
@@ -142,24 +118,13 @@ export const createTabSlice: SessionSlice<TabSlice> = (set, get) => ({
   closeTab: (tabId) =>
     set((state) => ({
       session: mutateSession(state.session, (draft) => {
-        const workspace = draft.workspaces.find((candidate) => candidate.tabs.some((tab) => tab.id === tabId))
+        const workspace = findWorkspaceOfTab(draft, tabId)
         if (!workspace) {
           return
         }
         const index = workspace.tabs.findIndex((tab) => tab.id === tabId)
-        const tab = tabAt(workspace, index)
-        workspace.tabs.splice(index, 1)
-        draft.closed = [...draft.closed, closedTabOf(draft, workspace, tab, index, workspace.tabs.length === 0)].slice(-CLOSED_TABS_MAX)
-        if (workspace.tabs.length === 0) {
-          draft.workspaces = draft.workspaces.filter((candidate) => candidate.id !== workspace.id)
-          if (draft.active === workspace.id) {
-            draft.active = draft.workspaces[0]?.id ?? ''
-          }
-          return
-        }
-        if (workspace.active === tabId) {
-          workspace.active = tabAt(workspace, Math.min(index, workspace.tabs.length - 1)).id
-        }
+        draft.closed = [...draft.closed, closedTabOf(draft, workspace, tabAt(workspace, index), index, workspace.tabs.length === 1)].slice(-CLOSED_TABS_MAX)
+        removeTabAt(draft, workspace, index)
       }),
     })),
 
@@ -199,9 +164,7 @@ export const createTabSlice: SessionSlice<TabSlice> = (set, get) => ({
   newTabWithPane: (pane) =>
     set((state) => ({
       session: mutateWorkspace(state.session, (workspace) => {
-        const tab = tabOfPane(pane)
-        workspace.tabs.push(tab)
-        workspace.active = tab.id
+        appendTab(workspace, tabOfPane(pane))
       }),
     })),
 })

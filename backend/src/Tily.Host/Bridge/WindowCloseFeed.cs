@@ -36,7 +36,7 @@ public sealed class WindowCloseFeed
                 CancelClose();
                 break;
             default:
-                throw new InvalidOperationException($"Commande inconnue : {command.Type}");
+                throw command.Unknown();
         }
     }
 

@@ -1,3 +1,5 @@
+import { isMenuKey } from '../../../components/menuKeys'
+import { listTarget } from '../../../components/listNavigation'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { GitDiffSource, type GitState } from '../../../bridge/gitMessages'
@@ -77,7 +79,11 @@ export function GitChangesView({ state, busy, footer }: GitChangesViewProps) {
   const { file, commit, selection } = useGitStore(useShallow((store) => ({ file: store.file, commit: store.commit, selection: store.changeSelection.keys })))
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const pendingAdvance = useRef<PendingAdvance | null>(null)
-  const rows = useMemo(() => changeRows(state.conflicts, state.staged, state.unstaged), [state.conflicts, state.staged, state.unstaged])
+  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<GitRowGroup>>(new Set())
+  const rows = useMemo(
+    () => changeRows(state.conflicts, state.staged, state.unstaged).filter((row) => !collapsedGroups.has(row.group)),
+    [state.conflicts, state.staged, state.unstaged, collapsedGroups],
+  )
   const selectedKey = file && !commit ? rowKey(file.source === GitDiffSource.Staged ? GitRowGroup.Staged : GitRowGroup.Unstaged, file.path) : null
   const focusableKey = rows.find((row) => row.key === focusKey)?.key ?? rows.find((row) => row.key === selectedKey)?.key ?? rows[0]?.key
   const highlighted = useMemo(() => (rows.some((row) => selection.has(row.key)) ? selection : new Set(selectedKey ? [selectedKey] : [])), [rows, selection, selectedKey])
@@ -130,7 +136,15 @@ export function GitChangesView({ state, busy, footer }: GitChangesViewProps) {
     }),
     [rows, prepareAdvance],
   )
-  const empty = rows.length === 0
+  const empty = state.conflicts.length + state.stagedTotal + state.unstagedTotal === 0
+  const toggleGroup = (group: GitRowGroup) =>
+    setCollapsedGroups((current) => {
+      const next = new Set(current)
+      if (!next.delete(group)) {
+        next.add(group)
+      }
+      return next
+    })
 
   const moveTo = (row: GitChangeRow | undefined, extend: boolean) => {
     if (!row) {
@@ -148,17 +162,11 @@ export function GitChangesView({ state, busy, footer }: GitChangesViewProps) {
     const target = event.target as HTMLElement
     const index = rows.findIndex((row) => row.key === target.dataset.gitRow)
     const current = rows[index]
-    const extend = event.shiftKey
+    const step = listTarget(event.key, rows, index)
     if (event.ctrlKey && !event.shiftKey && event.key.toLowerCase() === 'a') {
       useGitStore.getState().setChangeSelection({ keys: new Set(rows.map((row) => row.key)), anchor: current?.key ?? rows[0]?.key ?? null })
-    } else if (event.key === 'ArrowDown') {
-      moveTo(rows[index < 0 ? 0 : Math.min(index + 1, rows.length - 1)], extend)
-    } else if (event.key === 'ArrowUp') {
-      moveTo(rows[Math.max(index - 1, 0)], extend)
-    } else if (event.key === 'Home') {
-      moveTo(rows[0], extend)
-    } else if (event.key === 'End') {
-      moveTo(rows.at(-1), extend)
+    } else if (step !== null) {
+      moveTo(step, event.shiftKey)
     } else if (!current) {
       return
     } else if (event.key === 'Enter') {
@@ -169,7 +177,7 @@ export function GitChangesView({ state, busy, footer }: GitChangesViewProps) {
       toggleSelection(acted)
     } else if (event.key === 'Delete') {
       discardSelection(actedRows(rows, current))
-    } else if (event.key === 'ContextMenu' || (extend && event.key === 'F10')) {
+    } else if (isMenuKey(event)) {
       const { left, bottom } = target.getBoundingClientRect()
       handlers.menu(current, left + MENU_OFFSET_PX, bottom)
     } else {
@@ -196,9 +204,20 @@ export function GitChangesView({ state, busy, footer }: GitChangesViewProps) {
             {renderRows(GitRowGroup.Conflict)}
           </>
         )}
+        {state.stagedTotal > 0 && (
+          <>
+            <GitGroupHeader title="Staged" count={state.stagedTotal} tip={KEYBOARD_TIP} collapsed={collapsedGroups.has(GitRowGroup.Staged)} onToggle={() => toggleGroup(GitRowGroup.Staged)}>
+              <button type="button" className={ROW_ACTION} aria-label="Unstage de tout" data-tip="Unstage de tout" onClick={handleUnstageAll}>
+                <Icon name={IconName.Minus} />
+              </button>
+            </GitGroupHeader>
+            {renderRows(GitRowGroup.Staged)}
+            {!collapsedGroups.has(GitRowGroup.Staged) && hiddenNote(state.staged.length, state.stagedTotal)}
+          </>
+        )}
         {state.unstagedTotal > 0 && (
           <>
-            <GitGroupHeader title="Unstaged" count={state.unstagedTotal} tip={KEYBOARD_TIP}>
+            <GitGroupHeader title="Unstaged" count={state.unstagedTotal} tip={KEYBOARD_TIP} collapsed={collapsedGroups.has(GitRowGroup.Unstaged)} onToggle={() => toggleGroup(GitRowGroup.Unstaged)}>
               <button type="button" className={`${ROW_ACTION} hover:text-tily-error`} aria-label="Tout abandonner" data-tip="Abandonner toutes les modifications unstaged" onClick={handleDiscardAll}>
                 <Icon name={IconName.Discard} />
               </button>
@@ -207,18 +226,7 @@ export function GitChangesView({ state, busy, footer }: GitChangesViewProps) {
               </button>
             </GitGroupHeader>
             {renderRows(GitRowGroup.Unstaged)}
-            {hiddenNote(state.unstaged.length, state.unstagedTotal)}
-          </>
-        )}
-        {state.stagedTotal > 0 && (
-          <>
-            <GitGroupHeader title="Staged" count={state.stagedTotal} tip={KEYBOARD_TIP}>
-              <button type="button" className={ROW_ACTION} aria-label="Unstage de tout" data-tip="Unstage de tout" onClick={handleUnstageAll}>
-                <Icon name={IconName.Minus} />
-              </button>
-            </GitGroupHeader>
-            {renderRows(GitRowGroup.Staged)}
-            {hiddenNote(state.staged.length, state.stagedTotal)}
+            {!collapsedGroups.has(GitRowGroup.Unstaged) && hiddenNote(state.unstaged.length, state.unstagedTotal)}
           </>
         )}
       </div>

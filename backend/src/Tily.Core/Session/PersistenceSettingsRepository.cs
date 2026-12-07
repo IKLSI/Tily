@@ -38,34 +38,13 @@ public sealed class PersistenceSettingsRepository
 {
     public const string FileName = "persistence.json";
 
-    private readonly string _filePath;
+    private readonly JsonSettingsFile<PersistenceSettingsModel> _file;
 
-    public PersistenceSettingsRepository(string directory)
-    {
-        Directory.CreateDirectory(directory);
-        _filePath = Path.Combine(directory, FileName);
-    }
+    public PersistenceSettingsRepository(string directory) => _file = new JsonSettingsFile<PersistenceSettingsModel>(directory, FileName, PersistenceSettingsModel.Default, loaded: settings => settings.Clamped(), saved: settings => settings.Clamped());
 
-    public string FilePath => _filePath;
+    public string FilePath => _file.FilePath;
 
-    public void Save(PersistenceSettingsModel settings) => AtomicFile.Write(_filePath, JsonSerializer.Serialize(settings.Clamped(), SessionRepository.JsonOptions));
+    public PersistenceSettingsModel Load() => _file.Load();
 
-    public PersistenceSettingsModel Load()
-    {
-        if (!File.Exists(_filePath))
-        {
-            File.WriteAllText(_filePath, JsonSerializer.Serialize(PersistenceSettingsModel.Default, SessionRepository.JsonOptions));
-            return PersistenceSettingsModel.Default;
-        }
-
-        try
-        {
-            var settings = JsonSerializer.Deserialize<PersistenceSettingsModel>(File.ReadAllText(_filePath), SessionRepository.JsonOptions);
-            return settings?.Clamped() ?? PersistenceSettingsModel.Default;
-        }
-        catch (JsonException)
-        {
-            return PersistenceSettingsModel.Default;
-        }
-    }
+    public void Save(PersistenceSettingsModel settings) => _file.Save(settings);
 }

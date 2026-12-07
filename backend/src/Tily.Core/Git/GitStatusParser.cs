@@ -42,8 +42,13 @@ public static class GitStatusParser
             }
         }
 
-        return new GitStatusModel(head.Build(), staged.Take(limit).ToList(), unstaged.Take(limit).ToList(), conflicts, staged.Count, unstaged.Count);
+        return Limit(new GitStatusModel(head.Build(), staged, unstaged, conflicts, staged.Count, unstaged.Count), limit);
     }
+
+    public static GitStatusModel Limit(GitStatusModel status, int limit) =>
+        status.Staged.Count <= limit && status.Unstaged.Count <= limit
+            ? status
+            : status with { Staged = status.Staged.Take(limit).ToList(), Unstaged = status.Unstaged.Take(limit).ToList() };
 
     private static void AddOrdinary(string[] parts, string? originalPath, List<GitFileChangeModel> staged, List<GitFileChangeModel> unstaged)
     {

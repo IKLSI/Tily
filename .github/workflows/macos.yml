@@ -16,7 +16,7 @@ concurrency:
 jobs:
   check:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -48,22 +48,38 @@ jobs:
         working-directory: desktop/renderer
         run: |
           pnpm install --frozen-lockfile
+          pnpm audit --audit-level high
           pnpm lint
-          pnpm test
+          pnpm knip
+          pnpm coverage
           pnpm build
       - name: Desktop
         working-directory: desktop
         run: |
           pnpm install --frozen-lockfile
+          pnpm audit --audit-level high
           pnpm build
+      - name: Taille des fichiers
+        run: sh scripts/check-size.sh
       - name: Configuration de packaging
         working-directory: desktop
         run: pnpm exec electron-builder --mac --dir --publish never -c.mac.identity=null
+      - name: Paquets NuGet vulnérables
+        run: |
+          dotnet list backend/Tily.slnx package --vulnerable --include-transitive | tee "$RUNNER_TEMP/vulnerable.txt"
+          ! grep -q "has the following vulnerable packages" "$RUNNER_TEMP/vulnerable.txt"
       - name: Tests
-        run: dotnet test backend/Tily.slnx
+        run: dotnet test backend/Tily.slnx --collect:"XPlat Code Coverage" --results-directory backend/TestResults
       - name: Test de bout en bout
         working-directory: desktop
         run: pnpm e2e
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: couverture
+          path: |
+            desktop/renderer/coverage
+            backend/TestResults/**/coverage.cobertura.xml
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')

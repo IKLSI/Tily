@@ -3,7 +3,7 @@ import { PickTarget, type Project } from '../../bridge/messages'
 import type { WorktreeSources } from '../../bridge/worktreeMessages'
 import { focusActivePane } from '../explorer/fileExplorerActions'
 import { activeWorkspace, DEFAULT_SHELL, folderName } from '../../model/session'
-import { useHostStore } from '../../stores/hostStore'
+import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { useProjectOpenStore } from './projectOpenStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
@@ -44,6 +44,13 @@ export const selectProject = (project: Project, inActiveWorkspace: boolean): voi
   const request = store.nextRequest()
   store.setChoice({ project, inActiveWorkspace, request, sources: null })
   bridge.send({ type: 'projects.repositories', request, project: project.path })
+}
+
+export const receiveProjectRepositoriesFailure = (request: number, error: string): void => {
+  if (pendingChoice()?.request === request) {
+    useProjectOpenStore.getState().setChoice(null)
+    useHostStore.getState().setStatus(error, StatusLevel.Error)
+  }
 }
 
 export const receiveProjectRepositories = (request: number, sources: WorktreeSources): void => {

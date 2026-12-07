@@ -11,7 +11,7 @@ export const findGroup = (session: Pick<Session, 'groups'>, groupId: string | un
 
 export const groupMembers = (session: Pick<Session, 'workspaces'>, groupId: string): Workspace[] => session.workspaces.filter((workspace) => workspace.group === groupId)
 
-export const groupOfWorkspace = (session: Pick<Session, 'workspaces' | 'groups'>, workspaceId: string): WorkspaceGroup | undefined =>
+const groupOfWorkspace = (session: Pick<Session, 'workspaces' | 'groups'>, workspaceId: string): WorkspaceGroup | undefined =>
   findGroup(session, session.workspaces.find((workspace) => workspace.id === workspaceId)?.group)
 
 let previousBlocks = new Map<string, WorkspaceBlock>()

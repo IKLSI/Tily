@@ -28,7 +28,8 @@ import {
   switchToBranch,
   switchToRemote,
 } from './gitRefActions'
-import { copyToClipboard, pushBranch, revealCommit, stageChanges } from './gitRequests'
+import { pushBranch, revealCommit, stageChanges } from './gitRequests'
+import { copyToClipboard } from '../../stores/clipboard'
 
 const copyName = (name: string): ActionMenuItem => ({ id: 'copy', label: 'Copier le nom', run: () => copyToClipboard(name, `Nom copié : ${name}`) })
 

@@ -11,7 +11,7 @@ public sealed record ValidationResultModel(bool IsValid, string? Error)
 
 public static class SessionValidator
 {
-    public static ValidationResultModel Validate(SessionModel? session)
+    public static ValidationResultModel ValidateAndNormalize(SessionModel? session)
     {
         if (session is null || session.Version != SessionLimits.CurrentVersion)
         {

@@ -16,7 +16,11 @@ public static class ProjectCatalog
     public static ProjectListModel List(string root, string? worktreeFolder = null, IReadOnlyList<WorktreeProjectFolderModel>? projectFolders = null)
     {
         var worktrees = worktreeFolder ?? Path.Combine(root, ExcludedFolder);
-        var dedicated = (projectFolders ?? []).Where(entry => !SamePath(entry.Folder, entry.Project)).Select(entry => entry.Folder).ToList();
+        var excluded = (projectFolders ?? [])
+            .Where(entry => !WorktreeTarget.SamePath(entry.Folder, entry.Project))
+            .Select(entry => WorktreeLister.NormalizePath(entry.Folder))
+            .Append(WorktreeLister.NormalizePath(worktrees))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (!Directory.Exists(root))
         {
             return new ProjectListModel(root, [], $"Le dossier des projets est introuvable : {root}");
@@ -25,12 +29,12 @@ public static class ProjectCatalog
         try
         {
             var projects = FoldersOf(root)
-                .Where(directory => !string.Equals(directory.Name, ExcludedFolder, StringComparison.OrdinalIgnoreCase) && !SamePath(directory.FullName, worktrees) && !dedicated.Any(folder => SamePath(directory.FullName, folder)))
+                .Where(directory => !string.Equals(directory.Name, ExcludedFolder, StringComparison.OrdinalIgnoreCase) && !excluded.Contains(WorktreeLister.NormalizePath(directory.FullName)))
                 .Select(directory => new ProjectModel(directory.Name, directory.FullName))
                 .ToList();
             var projectWorktrees = (projectFolders ?? [])
                 .Select(entry => entry.Folder)
-                .Where(folder => !SamePath(folder, worktrees))
+                .Where(folder => !WorktreeTarget.SamePath(folder, worktrees))
                 .SelectMany(folder => WorktreesOf(folder, IsLinkedWorktree));
             var listed = WorktreesOf(worktrees, _ => true)
                 .Concat(projectWorktrees)
@@ -48,9 +52,6 @@ public static class ProjectCatalog
             .EnumerateDirectories()
             .Where(directory => !directory.Attributes.HasFlag(FileAttributes.Hidden))
             .OrderBy(directory => directory.Name, StringComparer.CurrentCultureIgnoreCase);
-
-    private static bool SamePath(string first, string second) =>
-        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(first)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(second)), StringComparison.OrdinalIgnoreCase);
 
     private static bool IsLinkedWorktree(DirectoryInfo directory) => File.Exists(Path.Combine(directory.FullName, GitEntry));
 

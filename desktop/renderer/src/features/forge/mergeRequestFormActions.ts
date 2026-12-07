@@ -1,7 +1,7 @@
 import { bridge } from '../../bridge/bridge'
 import {
-  ForgeKind,
   MergeRequestState,
+  type ForgeKind,
   type MergeRequest,
   type MergeRequestBranchInfo,
   type MergeRequestCreated,
@@ -11,7 +11,7 @@ import {
   type MergeRequestUpdated,
 } from '../../bridge/forgeMessages'
 import { focusActivePane } from '../explorer/fileExplorerActions'
-import { branchKey, useForgeStore } from './forgeStore'
+import { branchKey, branchKeyParts, useForgeStore } from './forgeStore'
 import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { EMPTY_FIELDS, MergeRequestFormMode, useMergeRequestFormStore, type MergeRequestForm } from './mergeRequestFormStore'
 import { kindNoun } from './mergeRequestLabels'
@@ -170,15 +170,15 @@ const sameSet = (left: string[], right: string[]): boolean => left.length === ri
 
 const pushRequested = (form: MergeRequestForm): boolean => form.push && Boolean(form.branch?.publication.needsPush)
 
-const mergeRequestChanged = (form: MergeRequestForm): boolean => {
+const mergeRequestTouched = (form: MergeRequestForm): boolean => {
   const original = form.data?.edit?.input
   if (!original) {
     return true
   }
   const { fields } = form
   return (
-    fields.title.trim() !== original.title ||
-    fields.description.replace(/\r\n/g, '\n').trimEnd() !== original.description ||
+    fields.title !== original.title ||
+    fields.description !== original.description ||
     fields.targetBranch !== original.targetBranch ||
     fields.assignee !== original.assignee ||
     fields.draft !== original.draft ||
@@ -201,7 +201,7 @@ const fieldsValid = (form: MergeRequestForm): boolean => {
 }
 
 export const canSubmitMergeRequest = (form: MergeRequestForm): boolean =>
-  fieldsValid(form) && !form.branch?.error && (form.mode === MergeRequestFormMode.Create || mergeRequestChanged(form) || pushRequested(form))
+  fieldsValid(form) && !form.branch?.error && (form.mode === MergeRequestFormMode.Create || mergeRequestTouched(form) || pushRequested(form))
 
 export const canCloseMergeRequest = (form: MergeRequestForm): boolean => form.mode === MergeRequestFormMode.Edit && Boolean(form.data?.edit) && fieldsValid(form)
 
@@ -245,9 +245,9 @@ const refreshAfterChange = (path: string, source: string): void => {
   const { branches, listing } = useForgeStore.getState()
   const paths = new Set([path.toLowerCase()])
   for (const key of Object.keys(branches)) {
-    const separator = key.indexOf('\n')
-    if (key.slice(separator + 1) === source) {
-      paths.add(key.slice(0, separator))
+    const { path: known, branch } = branchKeyParts(key)
+    if (branch === source) {
+      paths.add(known)
     }
   }
   paths.forEach((known) => requestBranchMergeRequests(known, source, true))
@@ -256,44 +256,38 @@ const refreshAfterChange = (path: string, source: string): void => {
   }
 }
 
-export const receiveMergeRequestCreated = (request: number, path: string, source: string | undefined, created: MergeRequestCreated | undefined, error: string | undefined): void => {
+const failMergeRequestChange = (request: number, failure: (noun: string) => string, error: string | undefined): void => {
   const shown = currentForm()?.request === request
-  if (!created) {
-    const noun = kindNoun(shown ? currentForm()?.data?.forge.kind : undefined)
-    if (shown) {
-      updateForm(() => ({ submitting: false, submitError: error ?? `Création de la ${noun} impossible.` }))
-    } else {
-      useHostStore.getState().setStatus(error ?? `Création de la ${noun} impossible.`, StatusLevel.Error)
-    }
-    return
-  }
+  const message = error ?? failure(kindNoun(shown ? currentForm()?.data?.forge.kind : undefined))
   if (shown) {
+    updateForm(() => ({ submitting: false, closeArmed: false, submitError: message }))
+  } else {
+    useHostStore.getState().setStatus(message, StatusLevel.Error)
+  }
+}
+
+const announceMergeRequestChange = (request: number, path: string, source: string | undefined, announced: string, warnings: string[]): void => {
+  if (currentForm()?.request === request) {
     closeMergeRequestForm()
   }
-  const announced = `${kindNoun(created.reference.startsWith('!') ? ForgeKind.GitLab : ForgeKind.GitHub)} ${created.reference} créée.`
-  useHostStore.getState().setStatus(created.warnings.length > 0 ? `${announced} ${created.warnings.join(' ')}` : announced, created.warnings.length > 0 ? StatusLevel.Warning : StatusLevel.Info)
+  useHostStore.getState().setStatus(warnings.length > 0 ? `${announced} ${warnings.join(' ')}` : announced, warnings.length > 0 ? StatusLevel.Warning : StatusLevel.Info)
   if (source) {
     refreshAfterChange(path, source)
   }
 }
 
-export const receiveMergeRequestUpdated = (request: number, path: string, source: string | undefined, updated: MergeRequestUpdated | undefined, error: string | undefined): void => {
-  const shown = currentForm()?.request === request
-  if (!updated) {
-    const failure = error ?? `Modification de la ${kindNoun(shown ? currentForm()?.data?.forge.kind : undefined)} impossible.`
-    if (shown) {
-      updateForm(() => ({ submitting: false, closeArmed: false, submitError: failure }))
-    } else {
-      useHostStore.getState().setStatus(failure, StatusLevel.Error)
-    }
+export const receiveMergeRequestCreated = (request: number, path: string, source: string | undefined, created: MergeRequestCreated | undefined, error: string | undefined): void => {
+  if (!created) {
+    failMergeRequestChange(request, (noun) => `Création de la ${noun} impossible.`, error)
     return
   }
-  if (shown) {
-    closeMergeRequestForm()
+  announceMergeRequestChange(request, path, source, `${kindNoun(created.kind)} ${created.reference} créée.`, created.warnings)
+}
+
+export const receiveMergeRequestUpdated = (request: number, path: string, source: string | undefined, updated: MergeRequestUpdated | undefined, error: string | undefined): void => {
+  if (!updated) {
+    failMergeRequestChange(request, (noun) => `Modification de la ${noun} impossible.`, error)
+    return
   }
-  const announced = `${kindNoun(updated.reference.startsWith('!') ? ForgeKind.GitLab : ForgeKind.GitHub)} ${updated.reference} ${updated.closed ? 'fermée' : 'modifiée'}.`
-  useHostStore.getState().setStatus(updated.warnings.length > 0 ? `${announced} ${updated.warnings.join(' ')}` : announced, updated.warnings.length > 0 ? StatusLevel.Warning : StatusLevel.Info)
-  if (source) {
-    refreshAfterChange(path, source)
-  }
+  announceMergeRequestChange(request, path, source, `${kindNoun(updated.kind)} ${updated.reference} ${updated.closed ? 'fermée' : 'modifiée'}.`, updated.warnings)
 }

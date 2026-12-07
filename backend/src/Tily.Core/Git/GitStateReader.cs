@@ -4,14 +4,14 @@ namespace Tily.Core.Git;
 
 public static class GitStateReader
 {
-    public static GitStateModel Read(GitRepository repository, GitUndoRecordModel? undo, Func<string, bool> forcePushAllowed)
+    public static GitStateModel Read(GitRepository repository, GitUndoRecordModel? undo, Func<string, bool> forcePushAllowed, Func<GitStatusModel>? readStatus = null)
     {
-        var refsRead = Task.Run(() => GitRefsReader.Read(repository));
-        var stashesRead = Task.Run(() => GitRefsReader.ReadStashes(repository));
-        var messageRead = Task.Run(() => repository.Run("log", "-1", "--no-show-signature", "--format=%B", "HEAD"));
-        var worktreesRead = Task.Run(() => WorktreeLister.TryList(repository));
+        var refsRead = GitRefsReader.ReadAsync(repository);
+        var stashesRead = GitRefsReader.ReadStashesAsync(repository);
+        var messageRead = repository.RunAsync("log", "-1", "--no-show-signature", "--format=%B", "HEAD");
+        var worktreesRead = WorktreeLister.TryListAsync(repository);
         var publication = GitUndo.StartPublicationCheck(repository, undo);
-        var status = repository.Status();
+        var status = readStatus?.Invoke() ?? repository.Status();
         var operation = repository.Operation();
         var refs = refsRead.GetAwaiter().GetResult();
         var stashes = stashesRead.GetAwaiter().GetResult();
@@ -38,9 +38,9 @@ public static class GitStateReader
             worktreesRead.GetAwaiter().GetResult());
     }
 
-    public static GitStateModel? ReadWorkingTree(GitRepository repository, GitStateModel previous, GitUndoRecordModel? previousUndo, GitUndoRecordModel? undo, Func<string, bool> forcePushAllowed)
+    public static GitStateModel? ReadWorkingTree(GitRepository repository, GitStateModel previous, GitUndoRecordModel? previousUndo, GitUndoRecordModel? undo, Func<string, bool> forcePushAllowed, Func<GitStatusModel>? readStatus = null)
     {
-        var status = repository.Status();
+        var status = readStatus?.Invoke() ?? repository.Status();
         var operation = repository.Operation();
         if (status.Head != previous.Head || operation != previous.Operation)
         {

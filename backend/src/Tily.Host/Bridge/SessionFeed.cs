@@ -2,12 +2,14 @@ using System.Text.Json;
 using Tily.Core.Session;
 using Tily.Core.Settings;
 using Tily.Core.Shell;
+using Tily.Core.StatusLog;
 
 namespace Tily.Host.Bridge;
 
 public sealed class SessionFeed
 {
     public const string TextSavePrefix = """{"type":"text.save",""";
+    public const string SessionSavePrefix = """{"type":"session.save",""";
 
     private readonly string _dataDirectory;
     private readonly string _version;
@@ -30,19 +32,12 @@ public sealed class SessionFeed
         _texts = new PaneTextRepository(dataDirectory, PersistenceSettingsModel.Default.MaxTextBytes);
     }
 
-    public void Handle(BridgeCommandModel command)
+    public void ReceiveSession(string json) => _writes.Enqueue(() => SaveSession(json));
+
+    public void ReceiveText(string json)
     {
-        switch (command.Type)
-        {
-            case "session.save":
-                SaveSession(command);
-                break;
-            case "text.save":
-                SaveText(command);
-                break;
-            default:
-                throw new InvalidOperationException($"Commande inconnue : {command.Type}");
-        }
+        var texts = _texts;
+        _writes.Enqueue(() => SaveText(json, texts));
     }
 
     public void UsePersistence(PersistenceSettingsModel persistence) =>
@@ -53,7 +48,6 @@ public sealed class SessionFeed
         var loaded = _sessions.Load();
         var session = loaded.Session ?? SessionFactory.Initial();
         var text = _texts.Load();
-        var recovery = string.Join(" ", new[] { loaded.Error }.Where(error => error is not null));
         _post(new
         {
             type = "app.hello",
@@ -62,42 +56,56 @@ public sealed class SessionFeed
             shells = ShellCatalog.Profiles(_settings.ShellPaths),
             home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             text,
-            persistence = _settings.Persistence,
+            persistence = _settings.Current.Persistence,
             appearance = _settings.Current.Appearance,
             theme = _appearance.Hello(),
             shortcuts = _settings.Current.Shortcuts,
-            recovery = recovery.Length > 0 ? recovery : null
+            recovery = string.IsNullOrEmpty(loaded.Error) ? null : loaded.Error
         });
     }
 
-    private void SaveSession(BridgeCommandModel command)
+    private void SaveSession(string json)
     {
-        var element = command.Session ?? throw new InvalidOperationException("Session manquante.");
-        _writes.Enqueue(() =>
+        if (Read<SessionSaveCommandModel>(json) is not { } command)
         {
-            var session = element.Deserialize<SessionModel>(HostBridge.JsonOptions) ?? throw new InvalidOperationException("Session manquante.");
-            Persist(_sessions.FilePath, () =>
-            {
-                var result = _sessions.Save(session);
-                return result.IsValid ? null : $"Session refusée : {result.Error}";
-            });
+            return;
+        }
+
+        var session = command.Session ?? throw new InvalidOperationException("Session manquante.");
+        Persist(_sessions.FilePath, () =>
+        {
+            var result = _sessions.Save(session);
+            return result.IsValid ? null : $"Session refusée : {result.Error}";
         });
     }
 
-    private void SaveText(BridgeCommandModel command)
+    private void SaveText(string json, PaneTextRepository texts)
     {
-        var element = command.Text ?? throw new InvalidOperationException("Texte des terminaux manquant.");
+        if (Read<TextSaveCommandModel>(json) is not { } command)
+        {
+            return;
+        }
+
+        var text = command.Text ?? throw new InvalidOperationException("Texte des terminaux manquant.");
         var keep = command.Keep ?? throw new InvalidOperationException("Liste des panes à conserver manquante.");
-        var texts = _texts;
-        _writes.Enqueue(() =>
+        Persist(texts.DirectoryPath, () =>
         {
-            var text = element.Deserialize<Dictionary<string, string>>(HostBridge.JsonOptions) ?? throw new InvalidOperationException("Texte des terminaux manquant.");
-            Persist(texts.DirectoryPath, () =>
-            {
-                texts.Save(text, keep);
-                return null;
-            });
+            texts.Save(text, keep);
+            return null;
         });
+    }
+
+    private T? Read<T>(string json) where T : class
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<T>(json, HostBridge.JsonOptions);
+        }
+        catch (JsonException)
+        {
+            _post(BridgeError.Of(HostBridge.UnreadableMessage));
+            return null;
+        }
     }
 
     private void Persist(string filePath, Func<string?> write)
@@ -109,7 +117,7 @@ public sealed class SessionFeed
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            failure = $"Impossible d’écrire {filePath} : {exception.Message}";
+            failure = $"Impossible d’écrire {filePath} : {UserErrorMessage.Of(exception)}";
         }
 
         if (failure is null)

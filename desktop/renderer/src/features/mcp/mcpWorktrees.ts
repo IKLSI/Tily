@@ -1,14 +1,15 @@
 import { bridge } from '../../bridge/bridge'
 import type { HostMessageOf } from '../../bridge/messages'
-import { CANCELLED_REPLY, listenReplies, newAgentRequest } from '../../bridge/requestListeners'
+import { awaitReply, CANCELLED_REPLY, listenReplies, newAgentRequest } from '../../bridge/requestListeners'
 import { WorktreeBranchMode, WorktreeOperation, type Worktree } from '../../bridge/worktreeMessages'
-import { activePane, activeTab, createOwnedPane, createOwnedWorkspace, DEFAULT_SHELL, panesOf, splitLeaf, SplitAxis, type Session } from '../../model/session'
+import { activePane, activeTab, createOwnedPane, createOwnedWorkspace, DEFAULT_SHELL, panesOf, SplitAxis, type Session } from '../../model/session'
+import { splitLeaf } from '../../model/splitTree'
 import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useWorktreeStore } from '../worktrees/worktreeStore'
 import { terminalRegistry } from '../terminal/terminalRegistry'
 import { cancelWorktreeRemoval, queueWorktreeTask, requestWorktreeRemoval } from '../worktrees/worktreeActions'
-import { isWithinFolder, sameFolder } from '../worktrees/worktreePaths'
+import { isWithinFolder, sameFolder } from '../../model/paths'
 import { flagArgument, textArgument, type McpArguments } from './mcpArguments'
 import { agentLabel } from './mcpConsent'
 import { requireCaller } from './mcpOrganize'
@@ -54,22 +55,9 @@ interface CreationRequest {
   folder?: string
 }
 
-const askHost = <T>(type: string, send: (request: number) => void): Promise<T> =>
-  new Promise((resolve, reject) => {
-    const request = newAgentRequest()
-    const timer = setTimeout(() => {
-      stop()
-      reject(new Error('Tily n’a pas obtenu de réponse de Git à temps.'))
-    }, REPLY_TIMEOUT_MS)
-    const stop = listenReplies(request, (replyType, message) => {
-      if (replyType === type) {
-        clearTimeout(timer)
-        stop()
-        resolve(message as T)
-      }
-    })
-    send(request)
-  })
+const NO_GIT_ANSWER = 'Tily n’a pas obtenu de réponse de Git à temps.'
+
+const askHost = <T>(type: string, send: (request: number) => void): Promise<T> => awaitReply<T>(send, { type, timeoutMs: REPLY_TIMEOUT_MS, timeoutError: NO_GIT_ANSWER })
 
 const failureOf = (failed: Failed): string => (failed.output ? `${failed.message}\n${failed.output.slice(-MAX_OUTPUT_CHARS)}` : failed.message)
 
@@ -188,7 +176,7 @@ export const createWorktree = async (values: McpArguments, caller: string | unde
   const mode = modeOf(textArgument(values, 'mode'))
   const base = textArgument(values, 'base')
   const folder = textArgument(values, 'folder')
-  const { sources } = await askHost<HostMessageOf<'worktrees.sourcesFound'>>('worktrees.sourcesFound', (request) =>
+  const { sources } = await askHost<Exclude<HostMessageOf<'worktrees.sourcesFound'>, { error: string }>>('worktrees.sourcesFound', (request) =>
     bridge.send({ type: 'worktrees.sources', request, path: folderArgument(values, 'repository', caller) }),
   )
   const repository = sources.selected ?? sources.project

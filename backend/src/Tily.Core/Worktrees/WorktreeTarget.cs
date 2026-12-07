@@ -29,6 +29,11 @@ public static class WorktreeTarget
         worktrees.FirstOrDefault(worktree => worktree.IsMain)?.Path
         ?? WorktreeLister.NormalizePath(Path.GetDirectoryName(repository.Location.CommonDirectory.TrimEnd(Path.DirectorySeparatorChar)) ?? repository.Root);
 
+    public static GitRepository Main(GitRunner runner, GitRepository repository, string mainRoot) =>
+        SamePath(mainRoot, repository.Root)
+            ? repository
+            : GitRepository.Locate(runner, mainRoot) is { } mainLocation ? new GitRepository(runner, mainLocation) : repository;
+
     public static string Project(string mainRoot) => Path.GetFileName(mainRoot.TrimEnd(Path.DirectorySeparatorChar));
 
     public static string PathFor(string folder, string project, string branch)

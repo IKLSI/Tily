@@ -1,16 +1,12 @@
-import { allPanes, type Pane } from '../../model/session'
 import { useHostStore } from '../../stores/hostStore'
+import { queryContext } from './contextActions'
 import { usePaneStore } from './paneStore'
 import { useSessionStore } from '../../stores/sessionStore'
+import { currentPane } from '../../stores/sessionSelectors'
 import { terminalRegistry } from './terminalRegistry'
 
-const paneOf = (paneId: string): Pane | undefined => {
-  const { session } = useSessionStore.getState()
-  return session ? allPanes(session).find((pane) => pane.id === paneId) : undefined
-}
-
 const relaunch = (paneId: string): void => {
-  const pane = paneOf(paneId)
+  const pane = currentPane(paneId)
   if (!pane) {
     return
   }
@@ -24,6 +20,7 @@ export const restartPane = (paneId: string): void => relaunch(paneId)
 
 export const restartPaneIn = (paneId: string, path: string): void => {
   useSessionStore.getState().setPanePath(paneId, path)
+  queryContext(paneId)
   relaunch(paneId)
 }
 

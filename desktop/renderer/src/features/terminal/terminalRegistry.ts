@@ -1,6 +1,5 @@
-import { Terminal, type IMarker, type ITheme } from '@xterm/xterm'
+import { Terminal, type ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
-import { WebglAddon } from '@xterm/addon-webgl'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { ClipboardAddon } from '@xterm/addon-clipboard'
 import { SerializeAddon } from '@xterm/addon-serialize'
@@ -9,17 +8,18 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { bridge } from '../../bridge/bridge'
 import type { ExportedTerminal } from '../../bridge/windowMessages'
 import { DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE, fontStack } from '../../model/appearance'
-import { allPanes, type Pane } from '../../model/session'
-import { useSessionStore } from '../../stores/sessionStore'
+import type { Pane } from '../../model/session'
+import { Renderer, type TerminalHandle } from './terminalHandle'
+import { cacheStableLines, forgetChunks, snapshotOf } from './terminalSnapshot'
+import { showWithGpu } from './webglPool'
+import { currentPane } from '../../stores/sessionSelectors'
 import { COMMAND_DONE_OSC, receiveCommandDone } from './commandNotices'
 import { trackCommandOutput } from './commandOutput'
 import { registerFileLinks } from './fileLinks'
+import { dropPendingResize, queueResize, sendPendingResize } from './terminalResize'
 
 const ACK_THRESHOLD = 256 * 1024
-const MAX_WEBGL_CONTEXTS = 14
-const HIDDEN_WEBGL_CONTEXTS = 4
 const STABLE_CHUNK_LINES = 1000
-const CHUNK_SEPARATOR = '\x1b[0m\r\n'
 const SNAPSHOT_SCROLLBACK_LINES = 2000
 const DEFAULT_SCROLLBACK_LINES = 1000
 const SCROLL_SENSITIVITY = 2
@@ -38,32 +38,6 @@ const RESTORE_SEPARATORS: Record<RestoreKind, string> = {
 }
 const LINK_PATTERN = /(?:https?|HTTPS?|file|FILE):\/{2,3}[^\s"'!*(){}|\\^<>`]*[^\s"':,.!?{}|\\^~[\]`()<>]/
 
-enum Renderer {
-  WebGl = 'webgl',
-  Dom = 'dom',
-}
-
-interface TextChunk {
-  end: IMarker
-  text: string
-}
-
-export interface TerminalHandle {
-  paneId: string
-  terminal: Terminal
-  fit: FitAddon
-  serializer: SerializeAddon
-  search: SearchAddon
-  renderer: Renderer
-  rendererAddon?: WebglAddon
-  shownAt: number
-  started: boolean
-  unackedChars: number
-  dirty: boolean
-  chunks: TextChunk[]
-  keyHandler?: (event: KeyboardEvent) => boolean
-}
-
 const handles = new Map<string, TerminalHandle>()
 const primedText = new Map<string, { text: string; kind: RestoreKind }>()
 const initialCommands = new Map<string, string>()
@@ -79,7 +53,6 @@ let theme: ITheme = {
   scrollbarSliderHoverBackground: '#555e61',
   scrollbarSliderActiveBackground: '#555e61',
 }
-let webglUnavailable = false
 
 const start = (handle: TerminalHandle, pane: Pane): void => {
   handle.started = true
@@ -88,105 +61,13 @@ const start = (handle: TerminalHandle, pane: Pane): void => {
   bridge.send({ type: 'terminal.create', pane: pane.id, shell: pane.shell, cwd: pane.path, cols: handle.terminal.cols, rows: handle.terminal.rows, command })
 }
 
-const isShown = (handle: TerminalHandle): boolean => handle.terminal.element?.isConnected === true
-
-const releaseRenderer = (handle: TerminalHandle): void => {
-  handle.rendererAddon?.dispose()
-  handle.rendererAddon = undefined
-  handle.renderer = Renderer.Dom
-}
-
-const loadWebgl = (handle: TerminalHandle): void => {
-  releaseRenderer(handle)
-  try {
-    const webgl = new WebglAddon()
-    webgl.onContextLoss(() => {
-      if (handle.rendererAddon === webgl) {
-        releaseRenderer(handle)
-      }
-    })
-    handle.terminal.loadAddon(webgl)
-    handle.rendererAddon = webgl
-    handle.renderer = Renderer.WebGl
-  } catch {
-    webglUnavailable = true
-  }
-}
-
-const releaseLeastRecentlyShownWebgl = (): void => {
-  const withWebgl = [...handles.values()].filter((handle) => handle.renderer === Renderer.WebGl)
-  const hidden = withWebgl.filter((handle) => !isShown(handle))
-  const shownCount = withWebgl.length - hidden.length
-  const hiddenKept = Math.max(0, Math.min(HIDDEN_WEBGL_CONTEXTS, MAX_WEBGL_CONTEXTS - shownCount))
-  hidden
-    .sort((left, right) => right.shownAt - left.shownAt)
-    .slice(hiddenKept)
-    .forEach(releaseRenderer)
-}
-
-const showWithGpu = (handle: TerminalHandle): void => {
-  handle.shownAt = performance.now()
-  if (handle.renderer !== Renderer.WebGl && !webglUnavailable) {
-    loadWebgl(handle)
-    releaseLeastRecentlyShownWebgl()
-  }
-}
-
 const resyncViewportScroll = (terminal: Terminal): void => {
   const line = terminal.buffer.active.viewportY
   terminal.scrollToTop()
   terminal.scrollToLine(line)
 }
 
-const forgetChunks = (handle: TerminalHandle): void => {
-  handle.chunks.forEach((chunk) => chunk.end.dispose())
-  handle.chunks = []
-}
-
-const firstUncachedLine = (handle: TerminalHandle): number => {
-  const { terminal } = handle
-  handle.chunks = handle.chunks.filter((chunk) => !chunk.end.isDisposed)
-  const last = handle.chunks.at(-1)
-  return last ? last.end.line + 1 : Math.max(0, terminal.buffer.normal.length - terminal.rows - scrollbackLines)
-}
-
-const cacheStableLines = (handle: TerminalHandle, maxLines: number): boolean => {
-  const { terminal } = handle
-  const buffer = terminal.buffer.normal
-  if (terminal.buffer.active !== buffer) {
-    return false
-  }
-  const start = firstUncachedLine(handle)
-  const stableEnd = buffer.baseY - 1
-  let end = Math.min(stableEnd, start + maxLines - 1)
-  while (end >= start && buffer.getLine(end + 1)?.isWrapped) {
-    end--
-  }
-  if (end < start) {
-    return false
-  }
-  const marker = terminal.registerMarker(end - buffer.baseY - buffer.cursorY)
-  if (!marker) {
-    return false
-  }
-  handle.chunks.push({ end: marker, text: handle.serializer.serialize({ range: { start, end }, excludeAltBuffer: true, excludeModes: true }) })
-  return end < stableEnd
-}
-
-const snapshotOf = (handle: TerminalHandle): string => {
-  const { terminal, serializer } = handle
-  if (terminal.buffer.active !== terminal.buffer.normal) {
-    return serializer.serialize({ scrollback: scrollbackLines, excludeModes: true })
-  }
-  cacheStableLines(handle, Number.MAX_SAFE_INTEGER)
-  const tail = serializer.serialize({ range: { start: firstUncachedLine(handle), end: terminal.buffer.normal.length - 1 }, excludeAltBuffer: true, excludeModes: true })
-  return [...handle.chunks.map((chunk) => chunk.text), tail].join(CHUNK_SEPARATOR)
-}
-
-const currentPath = (pane: Pane): string => {
-  const { session } = useSessionStore.getState()
-  return (session ? allPanes(session).find((candidate) => candidate.id === pane.id)?.path : undefined) ?? pane.path
-}
+const currentPath = (pane: Pane): string => currentPane(pane.id)?.path ?? pane.path
 
 const openLinkOnCtrlClick = (event: MouseEvent, url: string): void => {
   if (event.ctrlKey) {
@@ -227,7 +108,7 @@ const createHandle = (pane: Pane): TerminalHandle => {
   terminal.onResize(({ cols, rows }) => {
     forgetChunks(handle)
     if (handle.started) {
-      bridge.send({ type: 'terminal.resize', pane: pane.id, cols, rows })
+      queueResize(handle, cols, rows)
     }
   })
   terminal.attachCustomKeyEventHandler((event) => handle.keyHandler?.(event) ?? true)
@@ -254,6 +135,10 @@ export const terminalRegistry = {
         handle.fit.fit()
       }
     })
+  },
+
+  currentTheme(): ITheme {
+    return theme
   },
 
   setTheme(next: ITheme): void {
@@ -298,10 +183,9 @@ export const terminalRegistry = {
       element.appendChild(handle.terminal.element)
       resyncViewportScroll(handle.terminal)
     }
-    showWithGpu(handle)
+    showWithGpu(handle, handles.values())
     handle.fit.fit()
     if (!handle.started) {
-      handle.started = true
       const restored = primedText.get(pane.id)
       if (restored !== undefined) {
         primedText.delete(pane.id)
@@ -346,13 +230,18 @@ export const terminalRegistry = {
     return text
   },
 
+  flushedSnapshot(paneIds: string[]): Promise<Record<string, string>> {
+    const pending = paneIds.map((paneId) => handles.get(paneId)).filter((handle): handle is TerminalHandle => handle !== undefined)
+    return Promise.all(pending.map((handle) => new Promise<void>((resolve) => handle.terminal.write('', resolve)))).then(() => this.snapshot(paneIds))
+  },
+
   dirtyPaneIds(): string[] {
     return [...handles.values()].filter((handle) => handle.dirty).map((handle) => handle.paneId)
   },
 
   cacheStableText(paneId: string): boolean {
     const handle = handles.get(paneId)
-    return handle ? cacheStableLines(handle, STABLE_CHUNK_LINES) : false
+    return handle ? cacheStableLines(handle, STABLE_CHUNK_LINES, scrollbackLines) : false
   },
 
   takeSnapshot(paneId: string): string | undefined {
@@ -361,7 +250,7 @@ export const terminalRegistry = {
       return undefined
     }
     handle.dirty = false
-    return snapshotOf(handle)
+    return snapshotOf(handle, scrollbackLines)
   },
 
   markAllDirty(): void {
@@ -402,6 +291,7 @@ export const terminalRegistry = {
     if (!handle) {
       return
     }
+    sendPendingResize(handle)
     bridge.send({ type: 'terminal.close', pane: paneId })
     handle.terminal.dispose()
     handles.delete(paneId)
@@ -413,6 +303,7 @@ export const terminalRegistry = {
       return Promise.resolve(null)
     }
     const { terminal } = handle
+    sendPendingResize(handle)
     return new Promise((resolve) => {
       terminal.write('', () => {
         if (handle.unackedChars > 0) {
@@ -430,6 +321,7 @@ export const terminalRegistry = {
       return
     }
     forgetChunks(handle)
+    dropPendingResize(handle)
     handle.terminal.dispose()
     handles.delete(paneId)
   },
@@ -446,6 +338,13 @@ export const terminalRegistry = {
   },
 
   disposeMissing(livePaneIds: Set<string>): boolean {
+    for (const pending of [primedText, initialCommands]) {
+      for (const paneId of [...pending.keys()]) {
+        if (!livePaneIds.has(paneId)) {
+          pending.delete(paneId)
+        }
+      }
+    }
     let removed = false
     for (const paneId of [...handles.keys()]) {
       if (!livePaneIds.has(paneId)) {

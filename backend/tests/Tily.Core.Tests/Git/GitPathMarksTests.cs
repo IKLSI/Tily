@@ -1,5 +1,6 @@
 using Tily.Core.Git;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Git;
 
@@ -12,7 +13,7 @@ public sealed class GitPathMarksTests
     private static GitStatusModel Status(GitFileChangeModel[] staged, GitFileChangeModel[] unstaged, GitConflictModel[]? conflicts = null) =>
         new(Head, staged, unstaged, conflicts ?? [], staged.Length, unstaged.Length);
 
-    [Fact]
+    [MacFact]
     public void From_WhenNestedPath_ThenGivesFullPath()
     {
         var status = Status([], [new GitFileChangeModel("dossier avec espace/é.txt", null, GitChangeKind.Modified)]);
@@ -22,7 +23,7 @@ public sealed class GitPathMarksTests
         Assert.Equal([new GitPathMarkModel("/dépôt/dossier avec espace/é.txt", GitChangeKind.Modified, false)], marks);
     }
 
-    [Fact]
+    [MacFact]
     public void From_WhenStagedAddedThenModified_ThenKeepsAdded()
     {
         var status = Status([new GitFileChangeModel("nouveau.txt", null, GitChangeKind.Added)], [new GitFileChangeModel("nouveau.txt", null, GitChangeKind.Modified)]);
@@ -32,7 +33,7 @@ public sealed class GitPathMarksTests
         Assert.Equal([new GitPathMarkModel("/dépôt/nouveau.txt", GitChangeKind.Added, false)], marks);
     }
 
-    [Fact]
+    [MacFact]
     public void From_WhenStagedModifiedThenDeleted_ThenKeepsDeleted()
     {
         var status = Status([new GitFileChangeModel("a.txt", null, GitChangeKind.Modified)], [new GitFileChangeModel("a.txt", null, GitChangeKind.Deleted)]);
@@ -42,7 +43,7 @@ public sealed class GitPathMarksTests
         Assert.Equal([new GitPathMarkModel("/dépôt/a.txt", GitChangeKind.Deleted, false)], marks);
     }
 
-    [Fact]
+    [MacFact]
     public void From_WhenConflict_ThenMarksConflicted()
     {
         var status = Status([], [], [new GitConflictModel("conflit.txt", GitConflictKind.BothModified)]);
@@ -52,7 +53,7 @@ public sealed class GitPathMarksTests
         Assert.Equal([new GitPathMarkModel("/dépôt/conflit.txt", GitChangeKind.Modified, true)], marks);
     }
 
-    [Fact]
+    [MacFact]
     public void DisplayRoot_WhenFolderIsRepositoryRoot_ThenKeepsFolder()
     {
         var root = GitPathMarks.DisplayRoot("/lien/dépôt/", string.Empty, "/réel/dépôt");
@@ -60,7 +61,7 @@ public sealed class GitPathMarksTests
         Assert.Equal("/lien/dépôt", root);
     }
 
-    [Fact]
+    [MacFact]
     public void DisplayRoot_WhenFolderIsNested_ThenRemovesPrefixFromFolder()
     {
         var root = GitPathMarks.DisplayRoot("/lien/dépôt/web/src", "web/src/", "/réel/dépôt");
@@ -76,7 +77,7 @@ public sealed class GitPathMarksTests
         Assert.Equal("/réel/dépôt", root);
     }
 
-    [Fact]
+    [MacFact]
     public void From_WhenRepositoryStatus_ThenMarksModifiedAndUntrackedFiles()
     {
         using var sandbox = new GitSandbox();
@@ -94,7 +95,7 @@ public sealed class GitPathMarksTests
             marks.OrderBy(mark => mark.Kind).ToList());
     }
 
-    [Fact]
+    [MacFact]
     public void DisplayRootFrom_WhenFolderIsNested_ThenGivesRootAsSeenFromFolder()
     {
         using var sandbox = new GitSandbox();

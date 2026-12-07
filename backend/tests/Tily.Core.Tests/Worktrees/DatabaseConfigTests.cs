@@ -1,13 +1,14 @@
 using Tily.Core.Worktrees;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Worktrees;
 
 public sealed class DatabaseConfigTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "tily-db-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _root = new("tily-db");
 
-    public DatabaseConfigTests() => Directory.CreateDirectory(_root);
+    public DatabaseConfigTests() => Directory.CreateDirectory(_root.Path);
 
     [Fact]
     public void Parse_WhenHostKey_ThenPostgreSql()
@@ -46,7 +47,7 @@ public sealed class DatabaseConfigTests : IDisposable
     {
         Write("server/Api/appsettings.json", "{\n  // commentaire\n  \"ConnectionStrings\": { /* bloc */ \"Autre\": \"Host=x;Database=autre\", \"DefaultConnection\": \"Host=localhost;Database=principale\", },\n}");
 
-        var info = DatabaseConfigLocator.Locate(_root);
+        var info = DatabaseConfigLocator.Locate(_root.Path);
 
         Assert.Equal(("principale", "DefaultConnection"), (info!.SourceDb, info.ConnKey));
     }
@@ -57,7 +58,7 @@ public sealed class DatabaseConfigTests : IDisposable
         Write("Api/appsettings.json", "{ \"ConnectionStrings\": { \"DefaultConnection\": \"Host=h;Database=base\" } }");
         Write("Api/appsettings.Development.json", "{ \"ConnectionStrings\": { \"DefaultConnection\": \"Host=h;Database=dev\" } }");
 
-        var info = DatabaseConfigLocator.Locate(_root);
+        var info = DatabaseConfigLocator.Locate(_root.Path);
 
         Assert.Equal("dev", info!.SourceDb);
     }
@@ -68,7 +69,7 @@ public sealed class DatabaseConfigTests : IDisposable
         Write("node_modules/pkg/appsettings.json", "{ \"ConnectionStrings\": { \"DefaultConnection\": \"Host=h;Database=ignoree\" } }");
         Write("Api/bin/Debug/appsettings.json", "{ \"ConnectionStrings\": { \"DefaultConnection\": \"Host=h;Database=ignoree\" } }");
 
-        var info = DatabaseConfigLocator.Locate(_root);
+        var info = DatabaseConfigLocator.Locate(_root.Path);
 
         Assert.Null(info);
     }
@@ -78,7 +79,7 @@ public sealed class DatabaseConfigTests : IDisposable
     {
         Write("Site/Web.config", "<configuration><connectionStrings><add name=\"Logs\" connectionString=\"Server=s;Database=Logs;Username=u\" /><add name=\"DomainContext\" connectionString=\"Server=s;Database=Metier;Username=u;Password=p\" /></connectionStrings></configuration>");
 
-        var info = DatabaseConfigLocator.Locate(_root);
+        var info = DatabaseConfigLocator.Locate(_root.Path);
 
         Assert.Equal(("Metier", DatabaseProvider.PostgreSql), (info!.SourceDb, info.Provider));
     }
@@ -88,11 +89,11 @@ public sealed class DatabaseConfigTests : IDisposable
     {
         var config = Write("Api/appsettings.Development.json", "{ \"ConnectionStrings\": { \"DefaultConnection\": \"Host=h;Database=app;Username=u\" } }");
         Write(".env", "PROJECT_NAME=app\r\nPOSTGRES_DB=app\r\nAUTRE=1\r\n");
-        var info = DatabaseConfigLocator.Locate(_root)!;
+        var info = DatabaseConfigLocator.Locate(_root.Path)!;
 
-        ConnectionRewriter.Rewrite(info, "app_vue", _root);
+        ConnectionRewriter.Rewrite(info, "app_vue", _root.Path);
 
-        Assert.Equal(("{ \"ConnectionStrings\": { \"DefaultConnection\": \"Host=h;Database=app_vue;Username=u\" } }", "PROJECT_NAME=app\r\nPOSTGRES_DB=app_vue\r\nAUTRE=1\r\n"), (File.ReadAllText(config), File.ReadAllText(Path.Combine(_root, ".env"))));
+        Assert.Equal(("{ \"ConnectionStrings\": { \"DefaultConnection\": \"Host=h;Database=app_vue;Username=u\" } }", "PROJECT_NAME=app\r\nPOSTGRES_DB=app_vue\r\nAUTRE=1\r\n"), (File.ReadAllText(config), File.ReadAllText(Path.Combine(_root.Path, ".env"))));
     }
 
     [Theory]
@@ -126,11 +127,11 @@ public sealed class DatabaseConfigTests : IDisposable
 
     private string Write(string relativePath, string content)
     {
-        var path = Path.Combine(_root, relativePath);
+        var path = Path.Combine(_root.Path, relativePath);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, content);
         return path;
     }
 
-    public void Dispose() => Directory.Delete(_root, true);
+    public void Dispose() => _root.Dispose();
 }

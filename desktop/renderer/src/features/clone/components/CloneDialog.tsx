@@ -1,4 +1,6 @@
-import { type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent, type SubmitEvent } from 'react'
+import { DialogBackdrop } from '../../../components/DialogBackdrop'
+import { DialogPlacement } from '../../../components/dialogLayout'
+import { type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type SubmitEvent } from 'react'
 import type { ClonePlan } from '../../../bridge/cloneMessages'
 import { keepTabInside } from '../../../components/focusTrap'
 import { InfoTip } from '../../../components/InfoTip'
@@ -47,16 +49,10 @@ const handleClaudeChange = (event: ChangeEvent<HTMLInputElement>) => changeClone
 export function CloneDialog({ draft, plan, planPending, roots, busy, progress, failure }: CloneDialogProps) {
   const canClone = draft.url.trim().length > 0 && Boolean(plan?.path) && !plan?.error && !planPending && !busy
   const destination = plan?.path ?? plan?.pathPreview ?? ''
-  const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.target === event.currentTarget && draft.url.trim().length === 0) {
-      closeCloneDialog()
-    }
-  }
-
   useEscapeKey(closeCloneDialog)
 
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/30 backdrop-blur-[3px]" onPointerDown={handleBackdropPointerDown}>
+    <DialogBackdrop placement={DialogPlacement.Center} onDismiss={draft.url.trim().length === 0 ? closeCloneDialog : undefined}>
       <form role="dialog" aria-label="Cloner un dépôt" className="flex max-h-[80vh] w-[560px] max-w-[94vw] flex-col rounded-tily-lg border border-tily-line bg-tily-raised shadow-tily-dialog" onKeyDown={handleFormKeyDown} onSubmit={handleSubmit}>
         <div className="flex items-center gap-2 border-b border-tily-line px-4 py-3">
           <h2 className="text-tily-lg font-semibold text-tily-ink">Cloner un dépôt</h2>
@@ -130,6 +126,6 @@ export function CloneDialog({ draft, plan, planPending, roots, busy, progress, f
           </button>
         </div>
       </form>
-    </div>
+    </DialogBackdrop>
   )
 }

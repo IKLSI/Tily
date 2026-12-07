@@ -4,6 +4,7 @@ import type { GitState } from '../../../bridge/gitMessages'
 import { plural } from '../gitLabels'
 import { commitChanges } from '../gitRequests'
 import { useGitStore } from '../gitStore'
+import { GitCommitResizer } from './GitCommitResizer'
 import { GitmojiButton } from './GitmojiButton'
 import { GIT_INPUT, GIT_PRIMARY, GIT_SECONDARY } from '../../right-panel/components/rightPanelStyles'
 
@@ -37,7 +38,7 @@ const pushBlocker = (state: GitState): string | null => {
 }
 
 export function GitCommitBox({ state, busy }: GitCommitBoxProps) {
-  const { message, amend } = useGitStore(useShallow((store) => ({ message: store.message, amend: store.amend })))
+  const { message, amend, messageHeight } = useGitStore(useShallow((store) => ({ message: store.message, amend: store.amend, messageHeight: store.messageHeight })))
   const blocker = commitBlocker(state, busy, message, amend)
   const pushBlocked = blocker ?? pushBlocker(state)
   const commitLabel = amend ? 'Amend' : 'Commit'
@@ -72,13 +73,15 @@ export function GitCommitBox({ state, busy }: GitCommitBoxProps) {
   }
 
   return (
-    <div className="flex shrink-0 flex-col gap-[6px] border-t border-tily-line px-[10px] py-[8px]">
+    <div className="relative flex shrink-0 flex-col gap-[6px] border-t border-tily-line px-[10px] py-[8px]">
+      <GitCommitResizer height={messageHeight} />
       <textarea
         value={message}
         rows={3}
         spellCheck={false}
         aria-label="Message du commit"
         placeholder={amend ? 'Message du commit (amend)' : 'Message du commit'}
+        style={messageHeight === null ? undefined : { height: messageHeight }}
         className={`${GIT_INPUT} resize-none leading-[17px]`}
         onChange={handleMessageChange}
         onKeyDown={handleKeyDown}

@@ -3,7 +3,8 @@ import type { ActionMenuItem } from '../../components/ActionMenu'
 import { useGitStore } from './gitStore'
 import { plural } from './gitLabels'
 import { deleteBranch, deleteRemoteBranch, deleteTag, dropStash } from './gitRefActions'
-import { askConfirmation, copyToClipboard, withRoot } from './gitRequests'
+import { askConfirmation, withRoot } from './gitRequests'
+import { copyToClipboard } from '../../stores/clipboard'
 import { GitSelectMode, nextSelection } from './gitRows'
 
 export enum GitRefScope {

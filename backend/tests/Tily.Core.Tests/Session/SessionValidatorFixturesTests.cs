@@ -15,7 +15,7 @@ public sealed class SessionValidatorFixturesTests
 
     [Theory]
     [MemberData(nameof(FixtureFiles))]
-    public void Validate_WhenFixtureIsApplied_ThenGroupsAndWorkspacesMatchExpected(string fileName)
+    public void ValidateAndNormalize_WhenFixtureIsApplied_ThenGroupsAndWorkspacesMatchExpected(string fileName)
     {
         var fixture = JsonSerializer.Deserialize<GroupFixture>(
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "session-groups", fileName)), Options)!;
@@ -32,7 +32,7 @@ public sealed class SessionValidatorFixturesTests
             }).ToList(),
         };
 
-        var result = SessionValidator.Validate(session);
+        var result = SessionValidator.ValidateAndNormalize(session);
 
         Assert.True(result.IsValid);
         Assert.Equal(fixture.Expected.Groups, session.Groups.Select(group => group.Id));

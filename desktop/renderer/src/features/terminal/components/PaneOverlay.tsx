@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FocusEvent, type Keyboar
 import type { ShellProfile } from '../../../bridge/messages'
 import { PaneStateKind, type PaneState } from '../paneStore'
 import { ShellMenu } from './ShellMenu'
-import { BUTTON_PRIMARY, BUTTON_SECONDARY } from '../../../components/buttonStyles'
+import { BUTTON_PRIMARY, BUTTON_SECONDARY } from '../../../components/controlStyles'
 
 interface PaneOverlayProps {
   state: PaneState

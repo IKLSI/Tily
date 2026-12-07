@@ -1,12 +1,13 @@
+import { currentShell, currentWorkspace } from '../../stores/sessionSelectors'
+import { createWorkspaceAndRename } from '../workspaces/workspaceTreeActions'
 import { bridge } from '../../bridge/bridge'
 import { BrowserPlacement, openBrowser } from '../browser/browserActions'
 import { useHostStore } from '../../stores/hostStore'
-import { activePane, activeTab, activeWorkspace, DEFAULT_SHELL, RightPanelView, SplitAxis, type Workspace } from '../../model/session'
+import { activeTab, RightPanelView, SplitAxis } from '../../model/session'
 import { Direction } from '../terminal/components/paneNavigation'
 import { equalizeActiveTab, focusPaneToward, selectTabNumber, swapPaneToward } from './paneCommands'
 import { focusWorkspacePanel } from '../workspaces/components/workspacePanel'
 import { useSessionStore } from '../../stores/sessionStore'
-import { requestApplicationClose } from '../terminal/closeGuard'
 import { closePaneKeepingText, movePaneToNewTab, openClaudeTab, restoreClosedTab } from '../terminal/tabLifecycle'
 import { openTabMergePicker } from '../terminal/tabMerge'
 import { focusPane, joinNextWaitingPane, scrollPaneToCommand } from '../terminal/terminalActions'
@@ -14,11 +15,11 @@ import { CommandDirection } from '../terminal/commandOutput'
 import { openTerminalSearch } from '../terminal/globalSearch'
 import { togglePaneZoom } from '../terminal/paneZoom'
 import { togglePanelView } from '../right-panel/rightPanel'
-import { RenameOrigin, useUiStore } from '../../stores/uiStore'
+import { useUiStore } from '../../stores/uiStore'
 import { startWorktreeCreation } from '../worktrees/worktreeActions'
 import { openProjectPicker } from '../projects/projectOpenActions'
 import { useShortcutStore } from '../../stores/shortcutStore'
-import { SettingsSection } from '../settings/components/settingsSections'
+import { SettingsSection } from '../../model/settingsSections'
 import { Command } from './commands'
 import { runContextCommand } from './contextCommands'
 import { chordOf, isModifierKey, leaderKeyOf } from './keyChords'
@@ -49,7 +50,6 @@ const isLeaderChord = (event: KeyboardEvent): boolean => {
   return chord === CONTROL_SPACE || chord === useShortcutStore.getState().settings.leader
 }
 
-const isCloseWindow = (event: KeyboardEvent): boolean => event.altKey && event.key === 'F4'
 const isCopy = (event: KeyboardEvent): boolean => event.ctrlKey && event.shiftKey && !event.altKey && letterOf(event) === 'c'
 const isPlainCtrlC = (event: KeyboardEvent): boolean => event.ctrlKey && !event.shiftKey && !event.altKey && letterOf(event) === 'c'
 const isPaste = (event: KeyboardEvent): boolean => event.ctrlKey && event.shiftKey && !event.altKey && letterOf(event) === 'v'
@@ -112,16 +112,6 @@ const decideInLeader = (event: KeyboardEvent): boolean => {
   return true
 }
 
-const currentWorkspace = (): Workspace | undefined => {
-  const { session } = useSessionStore.getState()
-  return session ? activeWorkspace(session) : undefined
-}
-
-const currentShell = (): string => {
-  const workspace = currentWorkspace()
-  return workspace ? activePane(activeTab(workspace)).shell : DEFAULT_SHELL
-}
-
 const currentPaneId = (): string => {
   const workspace = currentWorkspace()
   return workspace ? activeTab(workspace).active : ''
@@ -180,7 +170,6 @@ export const runCommand = (command: Command): void => {
     return
   }
   const sessionStore = useSessionStore.getState()
-  const hostStore = useHostStore.getState()
   switch (command) {
     case Command.Palette:
       useUiStore.getState().openPalette()
@@ -198,7 +187,7 @@ export const runCommand = (command: Command): void => {
       sessionStore.splitPane(SplitAxis.Vertical)
       break
     case Command.NewWorkspace:
-      useUiStore.getState().startRenamingWorkspace(sessionStore.newWorkspace(`Workspace ${(sessionStore.session?.workspaces.length ?? 0) + 1}`, hostStore.home, DEFAULT_SHELL), RenameOrigin.Panel)
+      createWorkspaceAndRename()
       break
     case Command.Settings:
       openSettings()
@@ -292,10 +281,6 @@ export const runCommand = (command: Command): void => {
 }
 
 export const handleForwardedKey = (event: KeyboardEvent): void => {
-  if (isCloseWindow(event)) {
-    requestApplicationClose()
-    return
-  }
   if (isLeaderChord(event)) {
     enterLeader()
     return
@@ -332,7 +317,7 @@ export const handleDocumentShortcut = (event: KeyboardEvent): void => {
 }
 
 const isReservedShortcut = (event: KeyboardEvent): boolean =>
-  isLeaderChord(event) || isCloseWindow(event) || isCopy(event) || isPaste(event) || directCommand(event) !== undefined
+  isLeaderChord(event) || isCopy(event) || isPaste(event) || directCommand(event) !== undefined
 
 const COMMAND_NAVIGATION = new Set([Command.PreviousCommand, Command.NextCommand])
 
@@ -360,10 +345,6 @@ const decide = (event: KeyboardEvent, actions: ShortcutActions): boolean => {
   }
   if (event.type !== 'keydown') {
     return !isReservedShortcut(event)
-  }
-  if (isCloseWindow(event)) {
-    requestApplicationClose()
-    return false
   }
   if (useHostStore.getState().leaderActive) {
     return decideInLeader(event)

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Tily.Core.Appearance;
 using Tily.Core.Session;
 
@@ -8,7 +7,6 @@ public sealed record NotificationSettingsModel(bool SystemNotification = true, s
 {
     public AttentionEffectModel DoneEffect { get; init; } = AttentionEffectModel.DefaultDone;
     public AttentionEffectModel WaitingEffect { get; init; } = AttentionEffectModel.DefaultWaiting;
-    public bool Companions { get; init; }
 
     public const string NoSound = "none";
     public const string DefaultSound = "Glass";
@@ -56,34 +54,13 @@ public sealed class NotificationSettingsRepository
 {
     public const string FileName = "notifications.json";
 
-    private readonly string _filePath;
+    private readonly JsonSettingsFile<NotificationSettingsModel> _file;
 
-    public NotificationSettingsRepository(string directory)
-    {
-        Directory.CreateDirectory(directory);
-        _filePath = Path.Combine(directory, FileName);
-    }
+    public NotificationSettingsRepository(string directory) => _file = new JsonSettingsFile<NotificationSettingsModel>(directory, FileName, NotificationSettingsModel.Default, loaded: settings => settings.Normalized(), saved: settings => settings.Normalized());
 
-    public string FilePath => _filePath;
+    public string FilePath => _file.FilePath;
 
-    public void Save(NotificationSettingsModel settings) => AtomicFile.Write(_filePath, JsonSerializer.Serialize(settings.Normalized(), SessionRepository.JsonOptions));
+    public NotificationSettingsModel Load() => _file.Load();
 
-    public NotificationSettingsModel Load()
-    {
-        if (!File.Exists(_filePath))
-        {
-            AtomicFile.Write(_filePath, JsonSerializer.Serialize(NotificationSettingsModel.Default, SessionRepository.JsonOptions));
-            return NotificationSettingsModel.Default;
-        }
-
-        try
-        {
-            var settings = JsonSerializer.Deserialize<NotificationSettingsModel>(File.ReadAllText(_filePath), SessionRepository.JsonOptions);
-            return settings?.Normalized() ?? NotificationSettingsModel.Default;
-        }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
-        {
-            return NotificationSettingsModel.Default;
-        }
-    }
+    public void Save(NotificationSettingsModel settings) => _file.Save(settings);
 }

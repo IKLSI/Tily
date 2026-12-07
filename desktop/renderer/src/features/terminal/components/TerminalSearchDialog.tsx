@@ -1,3 +1,5 @@
+import { moreResultsLabel, wrapIndex } from '../../../model/plural'
+import { DialogBackdrop } from '../../../components/DialogBackdrop'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { keepTabInside } from '../../../components/focusTrap'
 import { SearchOption, searchPattern } from '../../../model/textSearch'
@@ -51,7 +53,7 @@ function OpenTerminalSearchDialog() {
 
   const move = (offset: number) => {
     if (results.matches.length > 0) {
-      setSelected((current + offset + results.matches.length) % results.matches.length)
+      setSelected(wrapIndex(current + offset, results.matches.length))
     }
   }
   const handleQueryChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -82,15 +84,10 @@ function OpenTerminalSearchDialog() {
       }
     }
   }
-  const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.target === event.currentTarget) {
-      closeTerminalSearch()
-    }
-  }
   const handleResultPointerDown = (event: PointerEvent<HTMLButtonElement>) => event.preventDefault()
 
   return (
-    <div className="absolute inset-0 z-30 flex items-start justify-center bg-black/30 backdrop-blur-[3px] pt-[12vh]" onPointerDown={handleBackdropPointerDown}>
+    <DialogBackdrop onDismiss={closeTerminalSearch}>
       <div role="dialog" aria-label="Rechercher dans tous les terminaux" className="flex max-h-[70vh] w-[680px] max-w-[92vw] flex-col rounded-tily-lg border border-tily-line bg-tily-raised p-2 shadow-tily-dialog" onKeyDown={keepTabInside}>
         <div className="flex items-center gap-1">
           <input
@@ -139,12 +136,12 @@ function OpenTerminalSearchDialog() {
               </div>
             )
           })}
-          {hidden > 0 && <p className="px-3 py-2 text-tily-xs text-tily-muted">{hidden === 1 ? '1 autre résultat' : `${hidden} autres résultats`} : précisez la recherche.</p>}
+          {hidden > 0 && <p className="px-3 py-2 text-tily-xs text-tily-muted">{moreResultsLabel(hidden)} : précisez la recherche.</p>}
         </div>
         <p role="status" className="mt-2 border-t border-tily-line px-3 pt-2 text-tily-xs text-tily-muted">
           {summaryOf(query, valid, results.total, results.panes) || 'Entrée : aller à la ligne · Alt+C : casse · Alt+W : mot entier · Alt+R : expression régulière'}
         </p>
       </div>
-    </div>
+    </DialogBackdrop>
   )
 }

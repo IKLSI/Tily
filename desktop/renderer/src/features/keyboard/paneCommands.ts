@@ -1,16 +1,11 @@
+import { currentTab } from '../../stores/sessionSelectors'
 import { Direction, paneInDirection } from '../terminal/components/paneNavigation'
-import { activeTab, activeWorkspace, type Tab } from '../../model/session'
+import { activeWorkspace } from '../../model/session'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
 import { endPaneZoom } from '../terminal/paneZoom'
 import { focusPane } from '../terminal/terminalActions'
-
-const currentTab = (): Tab | undefined => {
-  const { session } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  return workspace ? activeTab(workspace) : undefined
-}
 
 const currentPaneId = (): string => currentTab()?.active ?? ''
 

@@ -28,10 +28,9 @@ public sealed class MergeRequestGit : IMergeRequestGit
 {
     public const int CommitLimit = 100;
     private const int TemplateMaxBytes = 64 * 1024;
-    private const string HeadsPrefix = "refs/heads/";
     private const string OriginPrefix = "refs/remotes/origin/";
     private const string OriginHead = "HEAD";
-    private const char FieldSeparator = '\u001f';
+    private const string RefsFormat = "--format=%(refname)%1f%(symref)";
     private const char RecordSeparator = '\u001e';
 
     private static readonly string[] GitHubTemplates =
@@ -44,6 +43,7 @@ public sealed class MergeRequestGit : IMergeRequestGit
     private static readonly string[] GitLabTemplates = [Path.Combine(".gitlab", "merge_request_templates", "Default.md")];
 
     private readonly GitRepository _repository;
+    private Dictionary<string, string>? _refs;
 
     public MergeRequestGit(GitRepository repository) => _repository = repository;
 
@@ -63,40 +63,41 @@ public sealed class MergeRequestGit : IMergeRequestGit
 
     public string? CurrentBranch() => _repository.CurrentBranch();
 
-    public IReadOnlyList<string> LocalBranches() => Refs(HeadsPrefix);
+    public IReadOnlyList<string> LocalBranches() => Refs(GitRefNames.Heads);
 
     public IReadOnlyList<string> OriginBranches() => Refs(OriginPrefix).Where(name => name != OriginHead).ToList();
 
     public string? OriginDefaultBranch()
     {
-        var target = GitRepository.ValueOf(_repository.Run("symbolic-ref", "-q", $"{OriginPrefix}{OriginHead}"));
+        var target = RefSnapshot().GetValueOrDefault($"{OriginPrefix}{OriginHead}");
         return target is not null && target.StartsWith(OriginPrefix, StringComparison.Ordinal) ? target[OriginPrefix.Length..] : null;
     }
 
     public BranchPublicationModel Publication(string branch)
     {
-        var local = _repository.RefValue($"{HeadsPrefix}{branch}") is not null;
-        var published = _repository.RefValue($"{OriginPrefix}{branch}") is not null;
+        var refs = RefSnapshot();
+        var local = refs.ContainsKey($"{GitRefNames.Heads}{branch}");
+        var published = refs.ContainsKey($"{OriginPrefix}{branch}");
         if (!local || !published)
         {
             return new BranchPublicationModel(local, published, 0);
         }
 
-        var count = GitRepository.ValueOf(_repository.Run("rev-list", "--count", $"{OriginPrefix}{branch}..{HeadsPrefix}{branch}"));
+        var count = GitRepository.ValueOf(_repository.Run("rev-list", "--count", $"{OriginPrefix}{branch}..{GitRefNames.Heads}{branch}"));
         return new BranchPublicationModel(true, true, int.TryParse(count, NumberStyles.None, CultureInfo.InvariantCulture, out var ahead) ? ahead : 0);
     }
 
     public IReadOnlyList<MergeRequestCommitModel> Commits(string source, string target)
     {
-        var sourceRef = FirstExisting($"{HeadsPrefix}{source}", $"{OriginPrefix}{source}");
-        var targetRef = FirstExisting($"{OriginPrefix}{target}", $"{HeadsPrefix}{target}");
+        var sourceRef = FirstExisting($"{GitRefNames.Heads}{source}", $"{OriginPrefix}{source}");
+        var targetRef = FirstExisting($"{OriginPrefix}{target}", $"{GitRefNames.Heads}{target}");
         if (sourceRef is null || targetRef is null)
         {
             return [];
         }
 
         var output = _repository.Run(
-            "log", "--no-merges", "--reverse", $"--max-count={CommitLimit}", $"--format=%s{FieldSeparator}%b{RecordSeparator}", $"{targetRef}..{sourceRef}", "--");
+            "log", "--no-merges", "--reverse", $"--max-count={CommitLimit}", $"--format=%s{GitText.FieldSeparator}%b{RecordSeparator}", $"{targetRef}..{sourceRef}", "--");
         if (!output.Succeeded)
         {
             return [];
@@ -107,7 +108,7 @@ public sealed class MergeRequestGit : IMergeRequestGit
             .Where(record => record.Length > 0)
             .Select(record =>
             {
-                var separator = record.IndexOf(FieldSeparator);
+                var separator = record.IndexOf(GitText.FieldSeparator);
                 return separator < 0
                     ? new MergeRequestCommitModel(record.Trim(), string.Empty)
                     : new MergeRequestCommitModel(record[..separator].Trim(), record[(separator + 1)..].Replace("\r\n", "\n").Trim());
@@ -144,6 +145,7 @@ public sealed class MergeRequestGit : IMergeRequestGit
         try
         {
             GitSyncCommands.PushBranch(_repository, branch);
+            _refs = null;
         }
         catch (GitCommandException exception)
         {
@@ -151,17 +153,34 @@ public sealed class MergeRequestGit : IMergeRequestGit
         }
     }
 
-    private IReadOnlyList<string> Refs(string prefix)
-    {
-        var output = _repository.Run("for-each-ref", "--format=%(refname)", prefix.TrimEnd('/'));
-        return output.Succeeded
-            ? output.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Where(name => name.StartsWith(prefix, StringComparison.Ordinal))
-                .Select(name => name[prefix.Length..])
-                .Order(StringComparer.OrdinalIgnoreCase)
-                .ToList()
-            : [];
-    }
+    private IReadOnlyList<string> Refs(string prefix) =>
+        RefSnapshot().Keys
+            .Where(name => name.StartsWith(prefix, StringComparison.Ordinal) && name.Length > prefix.Length)
+            .Select(name => name[prefix.Length..])
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
-    private string? FirstExisting(params string[] references) => references.FirstOrDefault(reference => _repository.RefValue(reference) is not null);
+    private string? FirstExisting(params string[] references) => references.FirstOrDefault(RefSnapshot().ContainsKey);
+
+    private Dictionary<string, string> RefSnapshot()
+    {
+        if (_refs is not null)
+        {
+            return _refs;
+        }
+
+        var refs = new Dictionary<string, string>(StringComparer.Ordinal);
+        var output = _repository.Run("for-each-ref", RefsFormat, GitRefNames.Heads.TrimEnd('/'), OriginPrefix.TrimEnd('/'));
+        if (output.Succeeded)
+        {
+            foreach (var line in GitText.Lines(output.Output))
+            {
+                var fields = line.Split(GitText.FieldSeparator);
+                refs[fields[0]] = fields.Length > 1 ? fields[1] : string.Empty;
+            }
+        }
+
+        _refs = refs;
+        return refs;
+    }
 }

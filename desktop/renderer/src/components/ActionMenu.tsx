@@ -1,4 +1,5 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { MenuAlign } from './menuAlign'
+import { useEffect, useEffectEvent, useRef, type KeyboardEvent, type ReactNode } from 'react'
 
 export interface ActionMenuItem {
   id: string
@@ -13,27 +14,28 @@ interface ActionMenuProps {
   items: ActionMenuItem[]
   emptyMessage?: string
   header?: ReactNode
-  align?: 'left' | 'right'
+  align?: MenuAlign
   scrollable?: boolean
   onClose: () => void
 }
 
 const itemsOf = (menu: HTMLDivElement | null): HTMLButtonElement[] => Array.from(menu?.querySelectorAll('button:not(:disabled)') ?? [])
 
-export function ActionMenu({ label, items, emptyMessage, header, align = 'left', scrollable = false, onClose }: ActionMenuProps) {
+export function ActionMenu({ label, items, emptyMessage, header, align = MenuAlign.Left, scrollable = false, onClose }: ActionMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null)
+  const closeMenu = useEffectEvent(onClose)
 
   useEffect(() => {
     const menu = menuRef.current
     itemsOf(menu)[0]?.focus({ focusVisible: false } as FocusOptions)
     const handleOutside = (event: PointerEvent) => {
       if (!menu?.contains(event.target as Node)) {
-        onClose()
+        closeMenu()
       }
     }
     document.addEventListener('pointerdown', handleOutside)
     return () => document.removeEventListener('pointerdown', handleOutside)
-  }, [onClose])
+  }, [])
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const focusable = itemsOf(menuRef.current)
@@ -56,7 +58,7 @@ export function ActionMenu({ label, items, emptyMessage, header, align = 'left',
       ref={menuRef}
       role="menu"
       aria-label={label}
-      className={`absolute top-full z-20 mt-1 w-max max-w-[360px] min-w-[190px] rounded-tily border border-tily-line bg-tily-raised p-1 shadow-tily-popover ${align === 'right' ? 'right-0' : 'left-0'} ${scrollable ? 'max-h-[min(50vh,360px)] overflow-y-auto' : ''}`}
+      className={`absolute top-full z-20 mt-1 w-max max-w-[360px] min-w-[190px] rounded-tily border border-tily-line bg-tily-raised p-1 shadow-tily-popover ${align} ${scrollable ? 'max-h-[min(50vh,360px)] overflow-y-auto' : ''}`}
       onKeyDown={handleKeyDown}
     >
       {header}

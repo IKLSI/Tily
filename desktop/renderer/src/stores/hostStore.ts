@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { GitContext, ImportedPreferences, PersistenceSettings, PickedPath, Project, SettingsSnapshot, ShellProfile } from '../bridge/messages'
+import { onlyLive } from '../model/paneRecords'
 
 export enum StatusLevel {
   Info = 'info',
@@ -32,6 +33,7 @@ interface HostState {
   setLeaderActive: (active: boolean) => void
   setProjects: (root: string, projects: Project[], error: string | null) => void
   setContext: (paneId: string, context: GitContext) => void
+  forgetContexts: (livePaneIds: ReadonlySet<string>) => void
 }
 
 export const useHostStore = create<HostState>()((set) => ({
@@ -63,5 +65,10 @@ export const useHostStore = create<HostState>()((set) => ({
       const known = state.contexts[paneId]
       const unchanged = known?.isRepository === context.isRepository && known.branch === context.branch && known.detachedHead === context.detachedHead && known.worktreeRoot === context.worktreeRoot
       return unchanged ? state : { contexts: { ...state.contexts, [paneId]: context } }
+    }),
+  forgetContexts: (livePaneIds) =>
+    set((state) => {
+      const contexts = onlyLive(state.contexts, livePaneIds)
+      return contexts === state.contexts ? state : { contexts }
     }),
 }))

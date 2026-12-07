@@ -12,7 +12,7 @@ import { GitGraphRow } from './GitGraphRow'
 import { fitGraphColumns, GRAPH_HEADER_HEIGHT, GRAPH_ROW_HEIGHT, graphRowId, WORKING_TREE_KEY, type GitGraphRowHandlers } from './gitGraphStyles'
 import { GitWorkingTreeRow } from './GitWorkingTreeRow'
 import { useVirtualRows } from '../../../components/useVirtualRows'
-import { isMenuKey } from '../../workspaces/components/workspacePanel'
+import { isMenuKey } from '../../../components/menuKeys'
 
 interface GitGraphTableProps {
   state: GitState

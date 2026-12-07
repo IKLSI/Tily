@@ -1,4 +1,4 @@
-import { EFFECT_MS, FRAME_MS, animateCanvas, easeOut, openCanvasLayer, pick, randomBetween, shadesOf } from './effectKit'
+import { EFFECT_MS, animateCanvas, easeOut, pick, randomBetween, shadesOf } from './effectKit'
 
 const CONFETTI_MS = 2600
 const CONFETTI_PIECES = 160
@@ -31,57 +31,42 @@ interface Spark {
   fill: string
 }
 
-export const playConfetti = (color: string): void => {
-  const layer = openCanvasLayer()
-  if (!layer) {
-    return
-  }
-  const { context, width, height } = layer
-  const shades = shadesOf(color)
-  const power = Math.sqrt(height) * 0.75
-  const pieces: ConfettiPiece[] = Array.from({ length: CONFETTI_PIECES }, (_, index) => {
-    const fromLeft = index % 2 === 0
-    return {
-      x: fromLeft ? 0 : width,
-      y: height,
-      vx: (fromLeft ? 1 : -1) * randomBetween(0.25, 0.75) * power,
-      vy: -randomBetween(0.7, 1.15) * power,
-      width: randomBetween(6, 11),
-      height: randomBetween(3, 6),
-      angle: randomBetween(0, Math.PI),
-      spin: randomBetween(-0.3, 0.3),
-      fill: shades[index % shades.length] ?? color,
+export const playConfetti = (color: string): void =>
+  animateCanvas(CONFETTI_MS, (context, width, height) => {
+    const shades = shadesOf(color)
+    const power = Math.sqrt(height) * 0.75
+    const pieces: ConfettiPiece[] = Array.from({ length: CONFETTI_PIECES }, (_, index) => {
+      const fromLeft = index % 2 === 0
+      return {
+        x: fromLeft ? 0 : width,
+        y: height,
+        vx: (fromLeft ? 1 : -1) * randomBetween(0.25, 0.75) * power,
+        vy: -randomBetween(0.7, 1.15) * power,
+        width: randomBetween(6, 11),
+        height: randomBetween(3, 6),
+        angle: randomBetween(0, Math.PI),
+        spin: randomBetween(-0.3, 0.3),
+        fill: shades[index % shades.length] ?? color,
+      }
+    })
+    return (_progress, step, fade) => {
+      context.clearRect(0, 0, width, height)
+      context.globalAlpha = fade
+      pieces.forEach((piece) => {
+        piece.vy += 0.35 * step
+        piece.vx *= 0.99 ** step
+        piece.x += piece.vx * step
+        piece.y += piece.vy * step
+        piece.angle += piece.spin * step
+        context.save()
+        context.translate(piece.x, piece.y)
+        context.rotate(piece.angle)
+        context.fillStyle = piece.fill
+        context.fillRect(-piece.width / 2, -piece.height / 2, piece.width, piece.height)
+        context.restore()
+      })
     }
   })
-  const start = performance.now()
-  let previous = start
-  const frame = (now: number) => {
-    const elapsed = now - start
-    if (elapsed >= CONFETTI_MS || !layer.isOpen()) {
-      layer.close()
-      return
-    }
-    const step = (now - previous) / FRAME_MS
-    previous = now
-    context.clearRect(0, 0, width, height)
-    context.globalAlpha = 1 - easeOut(Math.max(0, 1 - (CONFETTI_MS - elapsed) / (CONFETTI_MS * 0.3)))
-    pieces.forEach((piece) => {
-      piece.vy += 0.35 * step
-      piece.vx *= 0.99 ** step
-      piece.x += piece.vx * step
-      piece.y += piece.vy * step
-      piece.angle += piece.spin * step
-      context.save()
-      context.translate(piece.x, piece.y)
-      context.rotate(piece.angle)
-      context.fillStyle = piece.fill
-      context.fillRect(-piece.width / 2, -piece.height / 2, piece.width, piece.height)
-      context.restore()
-    })
-    requestAnimationFrame(frame)
-  }
-  requestAnimationFrame(frame)
-}
 
 export const playFireworks = (color: string): void =>
   animateCanvas(FIREWORKS_MS, (context, width, height) => {

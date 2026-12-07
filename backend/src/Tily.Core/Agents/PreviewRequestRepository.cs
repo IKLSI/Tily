@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Tily.Core.Files;
 using Tily.Core.Session;
 
@@ -10,14 +11,24 @@ public sealed record PreviewRequestFileModel(string? Pane, string? Path);
 
 public sealed class PreviewRequestRepository
 {
-    private const string RequestPattern = "*.json";
+    private const string DirectoryName = "previews";
+    private const string RequestExtension = ".json";
+    private const string RequestPattern = "*" + RequestExtension;
+    private static readonly JsonSerializerOptions RequestOptions = new() { Encoder = SessionRepository.JsonOptions.Encoder };
 
     public PreviewRequestRepository(string dataDirectory)
     {
-        Directory = System.IO.Path.Combine(dataDirectory, "previews");
+        Directory = System.IO.Path.Combine(dataDirectory, DirectoryName);
     }
 
     public string Directory { get; }
+
+    public void Submit(string paneId, string path)
+    {
+        System.IO.Directory.CreateDirectory(Directory);
+        var request = new JsonObject { ["pane"] = paneId, ["path"] = path };
+        AtomicFile.Write(System.IO.Path.Combine(Directory, $"{paneId}-{Guid.NewGuid():N}{RequestExtension}"), request.ToJsonString(RequestOptions));
+    }
 
     public void Clear()
     {
@@ -28,7 +39,7 @@ public sealed class PreviewRequestRepository
 
         foreach (var file in System.IO.Directory.EnumerateFiles(Directory))
         {
-            TryDelete(file);
+            AtomicFile.DeleteQuietly(file);
         }
     }
 
@@ -43,7 +54,7 @@ public sealed class PreviewRequestRepository
         foreach (var file in new DirectoryInfo(Directory).EnumerateFiles(RequestPattern).OrderBy(file => file.LastWriteTimeUtc).Select(file => file.FullName))
         {
             var request = Read(file);
-            TryDelete(file);
+            AtomicFile.DeleteQuietly(file);
             if (request is not null)
             {
                 requests.Add(request);
@@ -71,16 +82,5 @@ public sealed class PreviewRequestRepository
         }
 
         return new PreviewRequestModel(request.Pane.Trim(), System.IO.Path.GetFullPath(path));
-    }
-
-    private static void TryDelete(string file)
-    {
-        try
-        {
-            File.Delete(file);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-        }
     }
 }

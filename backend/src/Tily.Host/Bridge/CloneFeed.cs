@@ -36,14 +36,18 @@ public sealed class CloneFeed
                 _operations.Enqueue(() => Start(command));
                 break;
             default:
-                throw new InvalidOperationException($"Commande inconnue : {command.Type}");
+                throw command.Unknown();
         }
     }
 
     private void Plan(BridgeCommandModel command)
     {
         var roots = Roots();
-        _post(new { type = "clone.planned", request = command.Request, plan = ClonePlanner.Plan(RequestOf(command), roots[0]), roots });
+        BridgeReply.Post(
+            _post,
+            () => new { type = "clone.planned", request = command.Request, plan = ClonePlanner.Plan(RequestOf(command), roots[0]), roots },
+            error => new { type = "clone.planned", request = command.Request, plan = new ClonePlanModel(command.Name ?? string.Empty, command.Folder ?? string.Empty, null, null, error), roots },
+            exception => exception is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException);
     }
 
     private void Start(BridgeCommandModel command)
@@ -56,13 +60,9 @@ public sealed class CloneFeed
             var install = WorktreeCreator.InstallCommandFor(result.Path, command.Install);
             _post(new { type = "clone.done", request, path = result.Path, name = result.Name, install, claude, message = $"Dépôt « {result.Name} » cloné dans {result.Path}." });
         }
-        catch (CloneException failure)
-        {
-            _post(new { type = "clone.failed", request, message = failure.Message, output = failure.Output.Length > 0 ? failure.Output : null });
-        }
         catch (Exception exception)
         {
-            _post(new { type = "clone.failed", request, message = UserErrorMessage.Of(exception), output = (exception as GitCommandException)?.Output is { Length: > 0 } output ? output : null });
+            _post(new { type = "clone.failed", request, message = UserErrorMessage.Of(exception), output = BridgeReply.OutputOf(exception) });
         }
     }
 

@@ -1,9 +1,10 @@
 import { bridge } from '../../bridge/bridge'
 import { OpenTarget, type EntryKind, type FileEntry, type GitPathMark } from '../../bridge/messages'
-import { activeTab, activeWorkspace, folderName } from '../../model/session'
+import { folderName } from '../../model/session'
 import { useExplorerStore, type DeleteRequest } from './explorerStore'
-import { StatusLevel, useHostStore } from '../../stores/hostStore'
-import { useSessionStore } from '../../stores/sessionStore'
+import { useHostStore } from '../../stores/hostStore'
+import { copyToClipboard } from '../../stores/clipboard'
+import { currentTab } from '../../stores/sessionSelectors'
 import { insertPathIntoPane } from '../terminal/externalDrop'
 import { focusPane } from '../terminal/terminalActions'
 
@@ -25,10 +26,9 @@ export const watchFolders = (paths: string[]): void => {
 export const refreshFolders = (): void => bridge.send({ type: 'files.refresh' })
 
 export const focusActivePane = (): void => {
-  const { session } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  if (workspace) {
-    focusPane(activeTab(workspace).active)
+  const tab = currentTab()
+  if (tab) {
+    focusPane(tab.active)
   }
 }
 
@@ -78,9 +78,7 @@ export const openFile = (entry: FileEntry): void => {
 export const revealInExplorer = (path: string): void => bridge.send({ type: 'files.reveal', path })
 
 export const openFolderInEditor = (path: string): void => {
-  const { session } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  bridge.send({ type: 'context.open', pane: workspace ? activeTab(workspace).active : '', path, target: OpenTarget.Editor })
+  bridge.send({ type: 'context.open', pane: currentTab()?.active ?? '', path, target: OpenTarget.Editor })
   useHostStore.getState().setStatus(`Ouverture dans l’éditeur : ${folderName(path)}`)
 }
 
@@ -103,17 +101,11 @@ export const confirmDelete = (request: DeleteRequest): void => {
   bridge.send({ type: 'files.delete', path: request.path, parent: request.parent })
 }
 
-export const copyEntryPath = (path: string): void => {
-  void navigator.clipboard
-    .writeText(path)
-    .then(() => useHostStore.getState().setStatus(`Chemin copié : ${path}`))
-    .catch(() => useHostStore.getState().setStatus('Copie dans le presse-papiers impossible.', StatusLevel.Error))
-}
+export const copyEntryPath = (path: string): void => copyToClipboard(path, `Chemin copié : ${path}`)
 
 export const insertPathInActivePane = (path: string): void => {
-  const { session } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  if (workspace && !insertPathIntoPane(activeTab(workspace).active, path)) {
+  const tab = currentTab()
+  if (tab && !insertPathIntoPane(tab.active, path)) {
     useHostStore.getState().setStatus(PANE_BUSY_STATUS)
   }
 }

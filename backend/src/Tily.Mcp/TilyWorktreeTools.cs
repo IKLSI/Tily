@@ -24,36 +24,9 @@ internal static class TilyWorktreeTools
 
     public static IEnumerable<McpServerTool> Tools() =>
     [
-        McpServerTool.Create((Func<string?, CancellationToken, Task<CallToolResult>>)ListAsync, new McpServerToolCreateOptions
-        {
-            Name = "tily_worktrees",
-            Title = "Worktrees",
-            Description = ListDescription,
-            ReadOnly = true,
-            Idempotent = true,
-            Destructive = false,
-            OpenWorld = false
-        }),
-        McpServerTool.Create((Func<string, string, string?, string?, bool, bool, string?, bool, bool, string?, CancellationToken, Task<CallToolResult>>)CreateAsync, new McpServerToolCreateOptions
-        {
-            Name = "tily_create_worktree",
-            Title = "Créer un worktree",
-            Description = CreateDescription,
-            ReadOnly = false,
-            Idempotent = false,
-            Destructive = false,
-            OpenWorld = false
-        }),
-        McpServerTool.Create((Func<string, bool, bool, CancellationToken, Task<CallToolResult>>)RemoveAsync, new McpServerToolCreateOptions
-        {
-            Name = "tily_remove_worktree",
-            Title = "Supprimer un worktree",
-            Description = RemoveDescription,
-            ReadOnly = false,
-            Idempotent = false,
-            Destructive = true,
-            OpenWorld = false
-        })
+        McpServerTool.Create((Func<string?, CancellationToken, Task<CallToolResult>>)ListAsync, TilyToolOptions.Of("tily_worktrees", "Worktrees", ListDescription, readOnly: true, idempotent: true)),
+        McpServerTool.Create((Func<string, string, string?, string?, bool, bool, string?, bool, bool, string?, CancellationToken, Task<CallToolResult>>)CreateAsync, TilyToolOptions.Of("tily_create_worktree", "Créer un worktree", CreateDescription, destructive: true, openWorld: true)),
+        McpServerTool.Create((Func<string, bool, bool, CancellationToken, Task<CallToolResult>>)RemoveAsync, TilyToolOptions.Of("tily_remove_worktree", "Supprimer un worktree", RemoveDescription, destructive: true))
     ];
 
     private static string Folder(string? path) =>
@@ -79,7 +52,7 @@ internal static class TilyWorktreeTools
         TilyConnection.CallCheckedAsync(McpWorktrees.Create, () => TilyConnection.Arguments(
             ("branch", McpActions.Name(branch) ?? throw new InvalidOperationException("Indiquez la branche du worktree.")),
             ("mode", mode),
-            ("@base = McpActions.Name(@base)", @base = McpActions.Name(@base)),
+            ("base", McpActions.Name(@base)),
             ("repository", Folder(repository)),
             ("install", install),
             ("database", database),

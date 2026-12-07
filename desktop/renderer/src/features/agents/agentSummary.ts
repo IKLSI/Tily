@@ -1,5 +1,5 @@
 import { AgentState, type PaneAgent } from '../../bridge/messages'
-import { folderName, panesOf, type Pane, type Session, type Tab, type Workspace } from '../../model/session'
+import { allPanes, folderName, panesOf, type Pane, type Session, type Tab, type Workspace } from '../../model/session'
 
 const AGENT_LABELS: Record<string, string> = { claude: 'Claude Code', codex: 'Codex CLI' }
 
@@ -31,7 +31,7 @@ interface AttentionNotice {
 
 export type AgentMap = Record<string, PaneAgent>
 
-export const agentLabel = (agent: PaneAgent): string => AGENT_LABELS[agent.agent] ?? agent.agent
+const agentLabel = (agent: PaneAgent): string => AGENT_LABELS[agent.agent] ?? agent.agent
 
 const describeAgent = (agent: PaneAgent): string => {
   const base = `${agentLabel(agent)} : ${STATE_LABELS[agent.state]}`
@@ -72,7 +72,7 @@ const summarize = (panes: Pane[], agents: AgentMap): { state: AgentState; tip: s
 export const tabAgents = (tab: Tab, agents: AgentMap): { state: AgentState; tip: string } | null => summarize(panesOf(tab.tree), agents)
 
 export const workspacesAgents = (workspaces: Workspace[], agents: AgentMap): { state: AgentState; tip: string } | null =>
-  summarize(workspaces.flatMap((workspace) => workspace.tabs.flatMap((tab) => panesOf(tab.tree))), agents)
+  summarize(allPanes({ workspaces }), agents)
 
 export const nextPaneInState = (tabs: Tab[], agents: AgentMap, state: AgentState, currentPaneId?: string): string | undefined => {
   const candidates = tabs

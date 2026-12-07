@@ -1,6 +1,6 @@
 import { StateEffect, type Range } from '@codemirror/state'
 import { Decoration, ViewPlugin, type DecorationSet, type EditorView, type ViewUpdate } from '@codemirror/view'
-import { highlightText } from '../preview/renderPreview'
+import { highlightText } from '../preview/syntaxHighlight'
 import { diffLanguageOf } from './gitDiffSyntax'
 
 const REFRESH_DELAY_MS = 150

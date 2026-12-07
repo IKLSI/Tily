@@ -1,4 +1,4 @@
-import { BROADCAST_TYPES, isDetachedMessageAllowed } from './bridgeManifest'
+import { BROADCAST_TYPES } from './bridgeManifest'
 
 const OUTPUT_PREFIX = '{"type":"terminal.output","pane":"'
 const PANE_MARKER = '"pane":"'
@@ -53,10 +53,6 @@ const typeOfLine = (line: string): string | null => {
 export class WindowRouter {
   private readonly owners = new Map<string, number>()
   private readonly held = new Map<string, string[]>()
-
-  isDetachedMessageAllowed(type: string): boolean {
-    return isDetachedMessageAllowed(type)
-  }
 
   route(line: string, sinks: HostLineSinks): void {
     const type = typeOfLine(line)

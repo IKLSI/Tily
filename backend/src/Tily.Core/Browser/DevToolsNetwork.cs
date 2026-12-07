@@ -18,12 +18,8 @@ public sealed class DevToolsNetwork
     private readonly Dictionary<string, PendingRequest> _pending = new();
     private readonly Queue<string> _order = new();
 
-    public int PendingCount => _pending.Count;
-
-    public DevToolsNetworkEventModel? Handle(string eventName, string json)
+    public DevToolsNetworkEventModel? Handle(string eventName, JsonElement root)
     {
-        using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
         var requestId = Text(root, "requestId");
         if (requestId is null)
         {
@@ -40,10 +36,8 @@ public sealed class DevToolsNetwork
         };
     }
 
-    public static string? BodyOf(string json)
+    public static string? BodyOf(JsonElement root)
     {
-        using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
         var body = Text(root, "body");
         if (body is null)
         {

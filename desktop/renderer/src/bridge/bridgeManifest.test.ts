@@ -26,7 +26,7 @@ const sentTypes = (): string[] => {
 }
 
 const readHostBridge = (): string => {
-  let source = hostBridgeSource
+  let source = hostBridgeSource.replaceAll('\r\n', '\n')
   for (const [constant, literal] of Object.entries(HOST_BRIDGE_CONSTANTS)) {
     source = source.replaceAll(constant, literal)
   }
@@ -34,9 +34,11 @@ const readHostBridge = (): string => {
   return source
 }
 
+const dispatchMethods = (source: string): string =>
+  [...source.matchAll(/private void Dispatch\w*\(/g)].map((method) => source.slice(method.index, source.indexOf('\n    }\n', method.index))).join('\n')
+
 const dispatchPatterns = (source: string): Array<{ match: 'type' | 'prefix'; value: string }> => {
-  const start = source.indexOf('private void Dispatch(')
-  const dispatch = source.slice(start, source.indexOf('\n    }\n', start))
+  const dispatch = dispatchMethods(source)
   const patterns: Array<{ match: 'type' | 'prefix'; value: string }> = []
   for (const match of dispatch.matchAll(/case "([^"]+)":/g)) {
     patterns.push({ match: 'type', value: match[1] ?? '' })

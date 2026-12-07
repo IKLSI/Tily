@@ -1,18 +1,19 @@
 using Tily.Core.Worktrees;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Worktrees;
 
 public sealed class RepositoryFinderTests : IDisposable
 {
-    private readonly string _project = Path.Combine(Path.GetTempPath(), "tily-dépôts-" + Guid.NewGuid().ToString("N"), "App Starter Kit");
+    private readonly TemporaryDirectory _project = new("tily-dépôts", "App Starter Kit");
 
     [Fact]
     public void Find_WhenProjectContainsNestedRepository_ThenReturnsIt()
     {
         var repository = Repository("app-starter-kit");
 
-        var found = RepositoryFinder.Find(_project);
+        var found = RepositoryFinder.Find(_project.Path);
 
         Assert.Equal([repository], found);
     }
@@ -23,7 +24,7 @@ public sealed class RepositoryFinderTests : IDisposable
         var project = Repository(string.Empty);
         Repository("interne");
 
-        var found = RepositoryFinder.Find(_project);
+        var found = RepositoryFinder.Find(_project.Path);
 
         Assert.Equal([project], found);
     }
@@ -34,7 +35,7 @@ public sealed class RepositoryFinderTests : IDisposable
         var deep = Repository(Path.Combine("a", "profond"));
         var shallow = Repository("z-proche");
 
-        var found = RepositoryFinder.Find(_project);
+        var found = RepositoryFinder.Find(_project.Path);
 
         Assert.Equal([shallow, deep], found);
     }
@@ -44,7 +45,7 @@ public sealed class RepositoryFinderTests : IDisposable
     {
         Repository(Path.Combine("un", "deux", "trois", "quatre"));
 
-        var found = RepositoryFinder.Find(_project);
+        var found = RepositoryFinder.Find(_project.Path);
 
         Assert.Empty(found);
     }
@@ -55,7 +56,7 @@ public sealed class RepositoryFinderTests : IDisposable
         Repository(Path.Combine("node_modules", "paquet"));
         Repository(Path.Combine(".cache", "copie"));
 
-        var found = RepositoryFinder.Find(_project);
+        var found = RepositoryFinder.Find(_project.Path);
 
         Assert.Empty(found);
     }
@@ -63,27 +64,20 @@ public sealed class RepositoryFinderTests : IDisposable
     [Fact]
     public void Find_WhenWorktreeHasGitFile_ThenReturnsIt()
     {
-        var worktree = Path.Combine(_project, "worktree");
+        var worktree = Path.Combine(_project.Path, "worktree");
         Directory.CreateDirectory(worktree);
         File.WriteAllText(Path.Combine(worktree, ".git"), "gitdir: ailleurs");
 
-        var found = RepositoryFinder.Find(_project);
+        var found = RepositoryFinder.Find(_project.Path);
 
         Assert.Equal([worktree], found);
     }
 
-    public void Dispose()
-    {
-        var root = Path.GetDirectoryName(_project)!;
-        if (Directory.Exists(root))
-        {
-            Directory.Delete(root, true);
-        }
-    }
+    public void Dispose() => _project.Dispose();
 
     private string Repository(string relativePath)
     {
-        var folder = WorktreeLister.NormalizePath(Path.Combine(_project, relativePath));
+        var folder = WorktreeLister.NormalizePath(Path.Combine(_project.Path, relativePath));
         Directory.CreateDirectory(Path.Combine(folder, ".git"));
         return folder;
     }

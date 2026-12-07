@@ -79,6 +79,7 @@ interface WorktreeState {
   setCreateFailure: (createFailure: WorktreeFailure | null) => void
   addTask: (task: WorktreeTask) => void
   takeTask: (request: number | undefined) => WorktreeTask | undefined
+  detachTasks: () => void
   setPurge: (purge: WorktreePurge | null) => void
   setRemoval: (removal: WorktreeRemoval | null) => void
 }
@@ -125,6 +126,7 @@ export const useWorktreeStore = create<WorktreeState>()((set, get) => ({
     }
     return task
   },
+  detachTasks: () => set((current) => ({ tasks: current.tasks.map((task) => ({ ...task, fromDialog: false })) })),
   setPurge: (purge) => set({ purge }),
   setRemoval: (removal) => set({ removal }),
 }))

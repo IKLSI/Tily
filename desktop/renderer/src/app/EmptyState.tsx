@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Command } from '../features/keyboard/commands'
 import { useLeaderText, useShortcutText, useShortcutTip } from '../features/keyboard/shortcutLabels'
-import { BUTTON_PRIMARY, BUTTON_SECONDARY } from '../components/buttonStyles'
+import { BUTTON_PRIMARY, BUTTON_SECONDARY } from '../components/controlStyles'
 
 const KBD = 'rounded-tily-sm border border-tily-line bg-tily-raised px-[6px] py-[2px] font-sans text-tily-xs text-tily-ink-soft'
 

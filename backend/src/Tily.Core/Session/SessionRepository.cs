@@ -41,7 +41,7 @@ public sealed class SessionRepository
         try
         {
             var session = JsonSerializer.Deserialize<SessionModel>(File.ReadAllText(_filePath), JsonOptions);
-            var result = SessionValidator.Validate(session);
+            var result = SessionValidator.ValidateAndNormalize(session);
             if (result.IsValid)
             {
                 return new SessionLoadResultModel(session, null);
@@ -53,12 +53,28 @@ public sealed class SessionRepository
         {
             reason = "JSON illisible.";
         }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            reason = "Fichier de session illisible.";
+        }
 
-        var kept = CorruptedFiles.Quarantine(_filePath);
+        var kept = Quarantine() is { } copy ? $"copie conservée dans {copy}" : $"fichier laissé en place : {_filePath}";
         var previous = LoadPrevious();
         return previous is null
-            ? new SessionLoadResultModel(null, $"La session enregistrée était inutilisable ({reason}) ; copie conservée dans {kept}. Une session de secours a été ouverte.")
-            : new SessionLoadResultModel(previous, $"La session enregistrée était inutilisable ({reason}) ; copie conservée dans {kept}. L’avant-dernier enregistrement de la session a été restauré.");
+            ? new SessionLoadResultModel(null, $"La session enregistrée était inutilisable ({reason}) ; {kept}. Une session de secours a été ouverte.")
+            : new SessionLoadResultModel(previous, $"La session enregistrée était inutilisable ({reason}) ; {kept}. L’avant-dernier enregistrement de la session a été restauré.");
+    }
+
+    private string? Quarantine()
+    {
+        try
+        {
+            return CorruptedFiles.Quarantine(_filePath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private void KeepPrevious()
@@ -81,7 +97,7 @@ public sealed class SessionRepository
         try
         {
             var session = File.Exists(_previousPath) ? JsonSerializer.Deserialize<SessionModel>(File.ReadAllText(_previousPath), JsonOptions) : null;
-            return session is not null && SessionValidator.Validate(session).IsValid ? session : null;
+            return session is not null && SessionValidator.ValidateAndNormalize(session).IsValid ? session : null;
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -91,7 +107,7 @@ public sealed class SessionRepository
 
     public ValidationResultModel Save(SessionModel session)
     {
-        var result = SessionValidator.Validate(session);
+        var result = SessionValidator.ValidateAndNormalize(session);
         if (!result.IsValid)
         {
             return result;

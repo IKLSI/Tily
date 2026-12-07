@@ -42,17 +42,7 @@ public static class GitGraph
                 color = before[lane]!.Color;
             }
 
-            var segments = new List<GitGraphSegmentModel>();
-            for (var index = 0; index < before.Length; index++)
-            {
-                if (before[index] is { } passing)
-                {
-                    segments.Add(matches.Contains(index)
-                        ? new GitGraphSegmentModel(index, lane, passing.Color, GitSegmentKind.In, passing.Dashed)
-                        : new GitGraphSegmentModel(index, index, passing.Color, GitSegmentKind.Through, passing.Dashed));
-                }
-            }
-
+            var segments = IncomingSegments(before, matches, lane);
             foreach (var index in matches)
             {
                 lanes[index] = null;
@@ -64,18 +54,7 @@ public static class GitGraph
                 segments.Add(new GitGraphSegmentModel(lane, lane, color, GitSegmentKind.Out, node.Dashed));
             }
 
-            foreach (var parent in node.Parents.Skip(1))
-            {
-                var target = lanes.FindIndex(candidate => candidate?.Sha == parent);
-                if (target < 0)
-                {
-                    target = Claim(lanes);
-                    lanes[target] = new Lane(parent, nextColor++ % PaletteSize, false);
-                }
-
-                segments.Add(new GitGraphSegmentModel(lane, target, lanes[target]!.Color, GitSegmentKind.Out));
-            }
-
+            LinkMergeParents(lanes, node, lane, segments, ref nextColor);
             var width = Math.Max(before.Length, lanes.Count);
             while (lanes.Count > 0 && lanes[^1] is null)
             {
@@ -86,6 +65,37 @@ public static class GitGraph
         }
 
         return rows;
+    }
+
+    private static List<GitGraphSegmentModel> IncomingSegments(Lane?[] before, List<int> matches, int lane)
+    {
+        var segments = new List<GitGraphSegmentModel>();
+        for (var index = 0; index < before.Length; index++)
+        {
+            if (before[index] is { } passing)
+            {
+                segments.Add(matches.Contains(index)
+                    ? new GitGraphSegmentModel(index, lane, passing.Color, GitSegmentKind.In, passing.Dashed)
+                    : new GitGraphSegmentModel(index, index, passing.Color, GitSegmentKind.Through, passing.Dashed));
+            }
+        }
+
+        return segments;
+    }
+
+    private static void LinkMergeParents(List<Lane?> lanes, GitGraphNodeModel node, int lane, List<GitGraphSegmentModel> segments, ref int nextColor)
+    {
+        foreach (var parent in node.Parents.Skip(1))
+        {
+            var target = lanes.FindIndex(candidate => candidate?.Sha == parent);
+            if (target < 0)
+            {
+                target = Claim(lanes);
+                lanes[target] = new Lane(parent, nextColor++ % PaletteSize, false);
+            }
+
+            segments.Add(new GitGraphSegmentModel(lane, target, lanes[target]!.Color, GitSegmentKind.Out));
+        }
     }
 
     private static int Claim(List<Lane?> lanes)

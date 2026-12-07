@@ -15,7 +15,7 @@ export interface Pane {
   viewport?: BrowserViewport
 }
 
-interface SplitLeaf {
+export interface SplitLeaf {
   pane: Pane
 }
 
@@ -133,7 +133,7 @@ export const DEFAULT_GIT_GRAPH: GitGraphLayout = {
   authorShown: true,
   dateShown: true,
 }
-export const SESSION_VERSION = 2
+const SESSION_VERSION = 2
 export const emptySession = (): Session => ({
   version: SESSION_VERSION,
   workspaces: [],
@@ -158,9 +158,7 @@ export const SPLIT_RATIO_MIN = 0.15
 export const SPLIT_RATIO_MAX = 0.85
 export const SPLIT_RATIO_DEFAULT = 0.5
 
-const clampRatio = (ratio: number): number => Math.min(SPLIT_RATIO_MAX, Math.max(SPLIT_RATIO_MIN, ratio))
-
-const clampWidth = (width: number, min: number, max: number): number => Math.min(max, Math.max(min, Math.round(width)))
+export const clampWidth = (width: number, min: number, max: number): number => Math.min(max, Math.max(min, Math.round(width)))
 
 export const clampGitGraph = (layout: GitGraphLayout): GitGraphLayout => ({
   ...layout,
@@ -212,10 +210,9 @@ export const tabOfPane = (pane: Pane): Tab => ({ id: newId(), name: paneName(pan
 
 export const createTab = (path: string, shell: string): Tab => tabOfPane(createPane(path, shell))
 
-export const createWorkspace = (name: string, path: string, shell: string): Workspace => {
-  const tab = createTab(path, shell)
-  return { id: newId(), name, tabs: [tab], active: tab.id, expanded: true }
-}
+const workspaceWith = (name: string, tab: Tab): Workspace => ({ id: newId(), name, tabs: [tab], active: tab.id, expanded: true })
+
+export const createWorkspace = (name: string, path: string, shell: string): Workspace => workspaceWith(name, createTab(path, shell))
 
 export const createOwnedPane = (path: string, shell: string, owner: string): Pane => ({ ...createPane(path, shell), owner })
 
@@ -223,97 +220,21 @@ export const createOwnedBrowserPane = (path: string, shell: string, url: string,
 
 export const createOwnedTab = (path: string, shell: string, owner: string): Tab => ({ ...tabOfPane(createOwnedPane(path, shell, owner)), owner })
 
-export const createOwnedWorkspace = (name: string, path: string, shell: string, owner: string): Workspace => {
-  const tab = createOwnedTab(path, shell, owner)
-  return { id: newId(), name, tabs: [tab], active: tab.id, expanded: true }
-}
+export const createOwnedWorkspace = (name: string, path: string, shell: string, owner: string): Workspace => workspaceWith(name, createOwnedTab(path, shell, owner))
+
+export const nextWorkspaceName = (session: Pick<Session, 'workspaces'> | null): string => `Workspace ${(session?.workspaces.length ?? 0) + 1}`
 
 export const panesOf = (node: SplitNode): Pane[] => (isLeaf(node) ? [node.pane] : [...panesOf(node.a), ...panesOf(node.b)])
 
 export const firstPane = (node: SplitNode): Pane => (isLeaf(node) ? node.pane : firstPane(node.a))
 
-const replaceNode = (node: SplitNode, paneId: string, replacement: (leaf: SplitLeaf) => SplitNode): SplitNode => {
+export const containsPane = (node: SplitNode, paneId: string): boolean => (isLeaf(node) ? node.pane.id === paneId : containsPane(node.a, paneId) || containsPane(node.b, paneId))
+
+const findPaneIn = (node: SplitNode, paneId: string): Pane | undefined => {
   if (isLeaf(node)) {
-    return node.pane.id === paneId ? replacement(node) : node
+    return node.pane.id === paneId ? node.pane : undefined
   }
-  const a = replaceNode(node.a, paneId, replacement)
-  const b = replaceNode(node.b, paneId, replacement)
-  return a === node.a && b === node.b ? node : { ...node, a, b }
-}
-
-export const pruneNode = (node: SplitNode, paneId: string): SplitNode | null => {
-  if (isLeaf(node)) {
-    return node.pane.id === paneId ? null : node
-  }
-  const a = pruneNode(node.a, paneId)
-  const b = pruneNode(node.b, paneId)
-  if (a && b) {
-    return { ...node, a, b }
-  }
-  return a ?? b
-}
-
-export const updatePane = (node: SplitNode, paneId: string, patch: Partial<Pane>): SplitNode =>
-  replaceNode(node, paneId, (leaf) => ({ pane: { ...leaf.pane, ...patch } }))
-
-export const splitLeaf = (node: SplitNode, paneId: string, axis: SplitAxis, pane: Pane): SplitNode =>
-  replaceNode(node, paneId, (leaf): SplitNode => ({ axis, ratio: SPLIT_RATIO_DEFAULT, a: leaf, b: { pane } }))
-
-export const insertBeside = (node: SplitNode, paneId: string, edge: PaneEdge, inserted: SplitNode): SplitNode =>
-  replaceNode(node, paneId, (leaf): SplitNode => {
-    const axis = edge === PaneEdge.Left || edge === PaneEdge.Right ? SplitAxis.Horizontal : SplitAxis.Vertical
-    const insertedFirst = edge === PaneEdge.Left || edge === PaneEdge.Top
-    return { axis, ratio: SPLIT_RATIO_DEFAULT, a: insertedFirst ? inserted : leaf, b: insertedFirst ? leaf : inserted }
-  })
-
-export const splitDepth = (node: SplitNode): number => (isLeaf(node) ? 0 : 1 + Math.max(splitDepth(node.a), splitDepth(node.b)))
-
-const swappedLeaf = (leaf: SplitLeaf, first: Pane, second: Pane): SplitLeaf => {
-  if (leaf.pane.id === first.id) {
-    return { pane: second }
-  }
-  return leaf.pane.id === second.id ? { pane: first } : leaf
-}
-
-const mapLeaves = (node: SplitNode, map: (leaf: SplitLeaf) => SplitLeaf): SplitNode =>
-  isLeaf(node) ? map(node) : { ...node, a: mapLeaves(node.a, map), b: mapLeaves(node.b, map) }
-
-export const swapPanes = (node: SplitNode, firstId: string, secondId: string): SplitNode => {
-  const panes = panesOf(node)
-  const first = panes.find((pane) => pane.id === firstId)
-  const second = panes.find((pane) => pane.id === secondId)
-  return first && second && first !== second ? mapLeaves(node, (leaf) => swappedLeaf(leaf, first, second)) : node
-}
-
-export const setRatioAt = (node: SplitNode, path: SplitPath, ratio: number): SplitNode => {
-  if (isLeaf(node)) {
-    return node
-  }
-  const [side, ...rest] = path
-  if (side === undefined) {
-    return { ...node, ratio: clampRatio(ratio) }
-  }
-  return { ...node, [side]: setRatioAt(node[side], rest, ratio) }
-}
-
-const spanAlong = (node: SplitNode, axis: SplitAxis): number => {
-  if (isLeaf(node)) {
-    return 1
-  }
-  const a = spanAlong(node.a, axis)
-  const b = spanAlong(node.b, axis)
-  return node.axis === axis ? a + b : Math.max(a, b)
-}
-
-export const equalizeNode = (node: SplitNode): SplitNode => {
-  if (isLeaf(node)) {
-    return node
-  }
-  const a = equalizeNode(node.a)
-  const b = equalizeNode(node.b)
-  const spanA = spanAlong(a, node.axis)
-  const ratio = clampRatio(spanA / (spanA + spanAlong(b, node.axis)))
-  return a === node.a && b === node.b && ratio === node.ratio ? node : { ...node, ratio, a, b }
+  return findPaneIn(node.a, paneId) ?? findPaneIn(node.b, paneId)
 }
 
 const renewPaneIds = (node: SplitNode, paneIds: Record<string, string>): SplitNode => {
@@ -344,8 +265,7 @@ export const cloneTabWithNewIds = (tab: Tab): { tab: Tab; paneIds: Record<string
   return { tab: { ...tab, id: newId(), tree, active: paneIds[tab.active] ?? firstPane(tree).id }, paneIds }
 }
 
-export const isManuallyNamed = (session: Session | null, tabId: string): boolean =>
-  session?.workspaces.some((workspace) => workspace.tabs.some((tab) => tab.id === tabId && tab.manual)) ?? false
+export const isManuallyNamed = (session: Session | null, tabId: string): boolean => (session ? findTab(session, tabId)?.manual ?? false : false)
 
 export const findWorkspace = (session: Session, workspaceId: string): Workspace | undefined =>
   session.workspaces.find((workspace) => workspace.id === workspaceId)
@@ -374,11 +294,38 @@ export const restoredSessionLabel = (session: Session): string => {
 
 export const workspaceCountLabel = (count: number): string => countLabel(count, 'workspace', 'workspaces')
 
-export const paneCountLabel = (count: number): string => (count === 1 ? '1 pane' : `${count} panes`)
+export const paneCountLabel = (count: number): string => countLabel(count, 'pane', 'panes')
 
 export const activePane = (tab: Tab): Pane => panesOf(tab.tree).find((pane) => pane.id === tab.active) ?? firstPane(tab.tree)
 
 export const findPane = (session: Session, paneId: string): Pane | undefined => allPanes(session).find((pane) => pane.id === paneId)
 
-export const allPanes = (session: Session): Pane[] =>
+export const allTabs = (session: Pick<Session, 'workspaces'>): Tab[] => session.workspaces.flatMap((workspace) => workspace.tabs)
+
+export const findTab = (session: Session, tabId: string): Tab | undefined => allTabs(session).find((tab) => tab.id === tabId)
+
+export const findTabOfPane = (session: Session, paneId: string): Tab | undefined => allTabs(session).find((tab) => containsPane(tab.tree, paneId))
+
+export const findWorkspaceOfTab = (session: Pick<Session, 'workspaces'>, tabId: string): Workspace | undefined =>
+  session.workspaces.find((workspace) => workspace.tabs.some((tab) => tab.id === tabId))
+
+export interface PaneHolder {
+  workspace: Workspace
+  tab: Tab
+  pane: Pane
+}
+
+export const findHolderOfPane = (session: Pick<Session, 'workspaces'>, paneId: string): PaneHolder | undefined => {
+  for (const workspace of session.workspaces) {
+    for (const tab of workspace.tabs) {
+      const pane = findPaneIn(tab.tree, paneId)
+      if (pane) {
+        return { workspace, tab, pane }
+      }
+    }
+  }
+  return undefined
+}
+
+export const allPanes = (session: Pick<Session, 'workspaces'>): Pane[] =>
   session.workspaces.flatMap((workspace) => workspace.tabs.flatMap((tab) => panesOf(tab.tree)))

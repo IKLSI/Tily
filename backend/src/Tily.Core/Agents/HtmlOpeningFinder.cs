@@ -4,17 +4,14 @@ namespace Tily.Core.Agents;
 
 public sealed record HtmlOpeningModel(string Path, string? Target, bool Exists, bool Alone);
 
-public static class HtmlOpeningFinder
+public static partial class HtmlOpeningFinder
 {
     private const string HomePrefix = "~";
     private const string ChangeDirectory = "cd";
     private const string ShellPath = """(?:"(?<path>[^"]+)"|'(?<path>[^']+)'|(?<path>[^\s"'&|;<>`$-][^\s"'&|;<>`$]*))""";
     private const string Application = """(?:\s+-a\s+(?:"[^"]+"|'[^']+'|[^\s"'&|;<>`$-][^\s"'&|;<>`$]*))?""";
-
-    private static readonly Regex Opening = new($"^open{Application}\\s+{ShellPath}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex HtmlExtension = new(@"\.html?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex ChangedDirectory = new($"^cd\\s+{ShellPath}$", RegexOptions.CultureInvariant);
-    private static readonly Regex ChangeDirectoryCommand = new(@"^cd(?:\s|$)", RegexOptions.CultureInvariant);
+    private const string OpeningPattern = $"^open{Application}\\s+{ShellPath}$";
+    private const string ChangedDirectoryPattern = $"^cd\\s+{ShellPath}$";
 
     public static HtmlOpeningModel? Find(string command, string? workingDirectory, string home)
     {
@@ -22,15 +19,15 @@ public static class HtmlOpeningFinder
         var directory = workingDirectory;
         foreach (var segment in segments)
         {
-            var match = Opening.Match(segment);
-            if (match.Success && HtmlExtension.IsMatch(match.Groups["path"].Value))
+            var match = Opening().Match(segment);
+            if (match.Success && HtmlExtension().IsMatch(match.Groups["path"].Value))
             {
                 var path = match.Groups["path"].Value;
                 var target = Resolve(path, directory, home);
                 return new HtmlOpeningModel(path, target, target is not null && File.Exists(target), segments.Count == 1);
             }
 
-            if (ChangeDirectoryCommand.IsMatch(segment))
+            if (ChangeDirectoryCommand().IsMatch(segment))
             {
                 directory = ChangedDirectoryOf(segment, directory, home);
             }
@@ -46,7 +43,7 @@ public static class HtmlOpeningFinder
             return home;
         }
 
-        var match = ChangedDirectory.Match(segment);
+        var match = ChangedDirectory().Match(segment);
         return match.Success ? Resolve(match.Groups["path"].Value, directory, home) : null;
     }
 
@@ -74,4 +71,16 @@ public static class HtmlOpeningFinder
             return null;
         }
     }
+
+    [GeneratedRegex(OpeningPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Opening();
+
+    [GeneratedRegex(@"\.html?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HtmlExtension();
+
+    [GeneratedRegex(ChangedDirectoryPattern, RegexOptions.CultureInvariant)]
+    private static partial Regex ChangedDirectory();
+
+    [GeneratedRegex(@"^cd(?:\s|$)", RegexOptions.CultureInvariant)]
+    private static partial Regex ChangeDirectoryCommand();
 }

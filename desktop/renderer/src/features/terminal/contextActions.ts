@@ -1,18 +1,13 @@
 import { bridge } from '../../bridge/bridge'
 import { OpenTarget, type GitContext } from '../../bridge/messages'
 import { requestBranchMergeRequests } from '../forge/mergeRequestActions'
-import { allPanes, type Pane } from '../../model/session'
 import { StatusLevel, useHostStore } from '../../stores/hostStore'
-import { useSessionStore } from '../../stores/sessionStore'
+import { currentPane } from '../../stores/sessionSelectors'
+import { copyToClipboard } from '../../stores/clipboard'
 
 const pendingBranchCopies = new Set<string>()
 
-const paneById = (paneId: string): Pane | undefined => {
-  const { session } = useSessionStore.getState()
-  return session ? allPanes(session).find((pane) => pane.id === paneId) : undefined
-}
-
-export const gitSummary = (context: GitContext | undefined): string => {
+const gitSummary = (context: GitContext | undefined): string => {
   if (!context) {
     return 'Contexte Git en cours de lecture…'
   }
@@ -25,15 +20,8 @@ export const gitSummary = (context: GitContext | undefined): string => {
   return context.branch ? `Branche : ${context.branch}` : 'Aucune branche'
 }
 
-const copyText = (text: string, done: string): void => {
-  void navigator.clipboard
-    .writeText(text)
-    .then(() => useHostStore.getState().setStatus(done))
-    .catch(() => useHostStore.getState().setStatus('Copie dans le presse-papiers impossible.', StatusLevel.Error))
-}
-
 export const queryContext = (paneId: string): void => {
-  const pane = paneById(paneId)
+  const pane = currentPane(paneId)
   if (pane) {
     bridge.send({ type: 'context.query', pane: paneId, path: pane.path })
   }
@@ -51,21 +39,21 @@ export const receiveContext = (paneId: string, path: string, git: GitContext): v
 
 const copyBranchFrom = (git: GitContext, path: string): void => {
   if (git.branch) {
-    copyText(git.branch, `Branche « ${git.branch} » copiée.`)
+    copyToClipboard(git.branch, `Branche « ${git.branch} » copiée.`)
   } else {
     useHostStore.getState().setStatus(`${gitSummary(git)} dans ${path} : rien à copier.`, StatusLevel.Warning)
   }
 }
 
 export const copyPanePath = (paneId: string): void => {
-  const pane = paneById(paneId)
+  const pane = currentPane(paneId)
   if (pane) {
-    copyText(pane.path, `Chemin copié : ${pane.path}`)
+    copyToClipboard(pane.path, `Chemin copié : ${pane.path}`)
   }
 }
 
 export const copyPaneBranch = (paneId: string): void => {
-  const pane = paneById(paneId)
+  const pane = currentPane(paneId)
   if (!pane) {
     return
   }
@@ -79,7 +67,7 @@ export const copyPaneBranch = (paneId: string): void => {
 }
 
 export const openPaneFolder = (paneId: string, target: OpenTarget): void => {
-  const pane = paneById(paneId)
+  const pane = currentPane(paneId)
   if (pane) {
     bridge.send({ type: 'context.open', pane: paneId, path: pane.path, target })
     useHostStore.getState().setStatus(`${target === OpenTarget.Editor ? 'Éditeur' : 'Finder'} ouvert sur ${pane.path}`)

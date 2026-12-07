@@ -1,5 +1,6 @@
 using Tily.Core.Context;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Context;
 
@@ -11,7 +12,7 @@ public sealed class EditorLaunchTests : IDisposable
 
     public EditorLaunchTests() => Directory.CreateDirectory(_root);
 
-    [Fact]
+    [MacFact]
     public void OpenFileInEditor_WhenPathHasShellCharacters_ThenEditorReceivesWholePath()
     {
         var folder = Directory.CreateDirectory(Path.Combine(_root, "R&md;injecte $(x) 'q'")).FullName;
@@ -40,27 +41,19 @@ public sealed class EditorLaunchTests : IDisposable
         Assert.Equal($"L’éditeur « {editor} » est introuvable dans le PATH.", exception.Message);
     }
 
-    private static string WaitForText(string path)
+    private static string WaitForText(string path) => Eventually.Until(() => ReadText(path), Timeout, "L'éditeur de test n'a rien reçu.");
+
+    private static string? ReadText(string path)
     {
-        var deadline = DateTime.UtcNow + Timeout;
-        while (DateTime.UtcNow < deadline)
+        try
         {
-            try
-            {
-                var text = File.ReadAllText(path).Trim();
-                if (text.Length > 0)
-                {
-                    return text;
-                }
-            }
-            catch (IOException)
-            {
-            }
-
-            Thread.Sleep(100);
+            var text = File.ReadAllText(path).Trim();
+            return text.Length > 0 ? text : null;
         }
-
-        throw new TimeoutException("L'éditeur de test n'a rien reçu.");
+        catch (IOException)
+        {
+            return null;
+        }
     }
 
     public void Dispose()

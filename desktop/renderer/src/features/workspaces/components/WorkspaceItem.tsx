@@ -13,7 +13,8 @@ import { useCommandStore } from '../../terminal/commandStore'
 import { workspaceCommandNotice } from '../../terminal/commandNotices'
 import { WorkspaceTabRow } from './WorkspaceTabRow'
 import { WorkspaceNewTabButton } from './WorkspaceNewTabButton'
-import { COLLAPSE_KEY, EXPAND_KEY, isMenuKey, menuRequestFor, MOVE_KEYS, PANEL_CLOSE_BUTTON, PANEL_DROP_LINE, PANEL_NOTE_BUTTON, panelFiltered, type PanelMenuRequest, type WorkspacePanelActions } from './workspacePanel'
+import { COLLAPSE_KEY, EXPAND_KEY, menuRequestFor, MOVE_KEYS, PANEL_CLOSE_BUTTON, PANEL_DROP_LINE, PANEL_NOTE_BUTTON, panelFiltered, type PanelMenuRequest, type WorkspacePanelActions } from './workspacePanel'
+import { isMenuKey } from '../../../components/menuKeys'
 
 interface WorkspaceItemProps {
   workspace: Workspace

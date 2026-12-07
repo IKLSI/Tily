@@ -1,11 +1,12 @@
 using Tily.Core.Activity;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Activity;
 
 public sealed class MacProcessProbeTests
 {
-    [Fact]
+    [MacFact]
     public void Counters_WhenCurrentProcess_ThenReportsPhysicalFootprint()
     {
         var counters = new MacProcessProbe().Counters(Environment.ProcessId);
@@ -13,7 +14,7 @@ public sealed class MacProcessProbeTests
         Assert.True(counters!.PhysicalFootprintBytes > 1024 * 1024, "L'empreinte mémoire du processus courant doit dépasser 1 Mo.");
     }
 
-    [Fact]
+    [MacFact]
     public void Counters_WhenCurrentProcess_ThenReportsCpuTime()
     {
         var counters = new MacProcessProbe().Counters(Environment.ProcessId);
@@ -21,7 +22,7 @@ public sealed class MacProcessProbeTests
         Assert.True(counters!.CpuTime > TimeSpan.Zero, "Le temps CPU du processus courant doit être positif.");
     }
 
-    [Fact]
+    [MacFact]
     public void Counters_WhenProcessBurnsCpu_ThenCpuTimeGrowsAtLeastLikeWallTime()
     {
         var probe = new MacProcessProbe();
@@ -36,7 +37,7 @@ public sealed class MacProcessProbeTests
         Assert.True(grown.TotalMilliseconds >= 400, "Le temps CPU doit croître au moins comme le temps écoulé d'une boucle active.");
     }
 
-    [Fact]
+    [MacFact]
     public void Counters_WhenProcessDoesNotExist_ThenReturnsNull()
     {
         var counters = new MacProcessProbe().Counters(int.MaxValue);

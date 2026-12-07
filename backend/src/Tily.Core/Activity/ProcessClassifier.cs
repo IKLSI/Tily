@@ -9,13 +9,19 @@ public static class ProcessClassifier
     private static readonly HashSet<string> AgentNames = new(StringComparer.Ordinal) { "claude", "codex" };
     private static readonly HashSet<string> CommandShells = new(StringComparer.Ordinal) { "zsh", "bash", "sh" };
 
-    public static IReadOnlyList<(ProcessEntryModel Process, int Depth, string Category)> ClassifyPane(IReadOnlyList<ProcessEntryModel> snapshot, IReadOnlyCollection<int> paneProcessIds)
+    public static IReadOnlyList<(ProcessEntryModel Process, int Depth, string Category)> ClassifyPane(ProcessSnapshotIndex index, IReadOnlyCollection<int> paneProcessIds)
     {
-        var paneIds = paneProcessIds as IReadOnlySet<int> ?? paneProcessIds.ToHashSet();
-        var members = snapshot.Where(process => paneIds.Contains(process.Id)).ToList();
-        var memberIds = members.Select(process => process.Id).ToHashSet();
-        var children = members.Where(process => memberIds.Contains(process.ParentId) && process.ParentId != process.Id).ToLookup(process => process.ParentId);
-        var roots = members.Where(process => !memberIds.Contains(process.ParentId) || process.ParentId == process.Id);
+        var members = new List<ProcessEntryModel>(paneProcessIds.Count);
+        var memberIds = new HashSet<int>();
+        foreach (var processId in paneProcessIds)
+        {
+            if (index.Find(processId) is { } process && memberIds.Add(process.Id))
+            {
+                members.Add(process);
+            }
+        }
+
+        var roots = members.Where(process => !memberIds.Contains(process.ParentId) || process.ParentId == process.Id).ToList();
         var result = new List<(ProcessEntryModel, int, string)>();
         var visited = new HashSet<int>();
         foreach (var root in roots)
@@ -34,18 +40,15 @@ public static class ProcessClassifier
 
             var category = CategoryOf(process.Name, inherited);
             result.Add((process, depth, category == AgentCommand ? ProcessCategory.Claude : category));
-            foreach (var child in children[process.Id])
+            foreach (var child in index.ChildrenOf(process.Id))
             {
-                Visit(child, depth + 1, category);
+                if (memberIds.Contains(child.Id) && child.ParentId != child.Id)
+                {
+                    Visit(child, depth + 1, category);
+                }
             }
         }
     }
-
-    public static IReadOnlyList<(ProcessEntryModel Process, int Depth, string Category)> ClassifyHost(
-        IReadOnlyList<ProcessEntryModel> snapshot,
-        int hostProcessId,
-        IReadOnlySet<int> excludedProcessIds) =>
-        ClassifyHost(new ProcessSnapshotIndex(snapshot), hostProcessId, excludedProcessIds);
 
     public static IReadOnlyList<(ProcessEntryModel Process, int Depth, string Category)> ClassifyHost(
         ProcessSnapshotIndex index,

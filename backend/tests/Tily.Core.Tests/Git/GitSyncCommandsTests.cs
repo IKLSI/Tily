@@ -1,5 +1,6 @@
 using Tily.Core.Git;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Git;
 
@@ -23,7 +24,7 @@ public sealed class GitSyncCommandsTests : IDisposable
         _sandbox.GitIn(clone, "push", "-q");
     }
 
-    [Fact]
+    [MacFact]
     public void Push_WhenNoUpstream_ThenPublishesAndTracks()
     {
         var outcome = GitSyncCommands.Push(_sandbox.Repository, false, false, false);
@@ -32,7 +33,7 @@ public sealed class GitSyncCommandsTests : IDisposable
         Assert.Equal("origin/main", _sandbox.Repository.Status().Head.Upstream);
     }
 
-    [Fact]
+    [MacFact]
     public void Push_WhenRemoteMovedAhead_ThenRejectedWithoutForcing()
     {
         GitSyncCommands.Push(_sandbox.Repository, false, false, false);
@@ -45,7 +46,7 @@ public sealed class GitSyncCommandsTests : IDisposable
         Assert.StartsWith("Push refusé : la branche distante contient des commits absents", exception.Message);
     }
 
-    [Fact]
+    [MacFact]
     public void ForcePush_WhenNotAllowedYet_ThenRefuses()
     {
         GitSyncCommands.Push(_sandbox.Repository, false, false, false);
@@ -55,7 +56,7 @@ public sealed class GitSyncCommandsTests : IDisposable
         Assert.Equal("Le push forcé n’est proposé qu’après un push refusé.", exception.Message);
     }
 
-    [Fact]
+    [MacFact]
     public void ForcePush_WhenHistoryRewritten_ThenLeaseAllowsOverwrite()
     {
         GitSyncCommands.Push(_sandbox.Repository, false, false, false);
@@ -72,7 +73,7 @@ public sealed class GitSyncCommandsTests : IDisposable
         Assert.Equal(_sandbox.Head(), _sandbox.GitIn(_remote, "rev-parse", "main").Trim());
     }
 
-    [Fact]
+    [MacFact]
     public void ForcePush_WhenRemoteChangedSinceFetch_ThenLeaseRefuses()
     {
         GitSyncCommands.Push(_sandbox.Repository, false, false, false);
@@ -84,7 +85,7 @@ public sealed class GitSyncCommandsTests : IDisposable
         Assert.StartsWith("Push forcé refusé", exception.Message);
     }
 
-    [Fact]
+    [MacFact]
     public void PushUpTo_WhenBranchNotCurrent_ThenPublishesItWithoutCheckout()
     {
         _sandbox.Git("switch", "-q", "-c", "fonction");
@@ -96,7 +97,7 @@ public sealed class GitSyncCommandsTests : IDisposable
         Assert.Equal(("Branche « fonction » publiée sur origin.", tip, "main"), (outcome.Message, _sandbox.GitIn(_remote, "rev-parse", "fonction").Trim(), _sandbox.Branch()));
     }
 
-    [Fact]
+    [MacFact]
     public void PushUpTo_WhenCommitBeforeTip_ThenPushesOnlyUpToIt()
     {
         GitSyncCommands.Push(_sandbox.Repository, false, false, false);
@@ -108,7 +109,7 @@ public sealed class GitSyncCommandsTests : IDisposable
         Assert.Equal(($"Push vers origin/main jusqu’à {first[..7]} terminé.", first), (outcome.Message, _sandbox.GitIn(_remote, "rev-parse", "main").Trim()));
     }
 
-    [Fact]
+    [MacFact]
     public void PushUpTo_WhenUnpublishedBranchUpToCommit_ThenPublishesAndTracks()
     {
         _sandbox.Git("switch", "-q", "-c", "fonction");
@@ -120,7 +121,7 @@ public sealed class GitSyncCommandsTests : IDisposable
         Assert.Equal(($"Branche « fonction » publiée sur origin jusqu’à {first[..7]}.", "origin/fonction", 1), (outcome.Message, _sandbox.Repository.Status().Head.Upstream, _sandbox.Repository.Status().Head.Ahead));
     }
 
-    [Fact]
+    [MacFact]
     public void PushUpTo_WhenCommitNotOnBranch_ThenRefuses()
     {
         _sandbox.Git("switch", "-q", "-c", "fonction");
@@ -132,7 +133,7 @@ public sealed class GitSyncCommandsTests : IDisposable
         Assert.Equal($"Le commit {other[..7]} n’est pas sur la branche « main ».", exception.Message);
     }
 
-    [Fact]
+    [MacFact]
     public void PushUpTo_WhenRemoteMovedAheadOfOtherBranch_ThenRefusedWithoutOfferingForce()
     {
         GitSyncCommands.Push(_sandbox.Repository, false, false, false);
@@ -145,7 +146,7 @@ public sealed class GitSyncCommandsTests : IDisposable
         Assert.Equal("Push refusé : la branche distante contient des commits absents de « main ». Faites un checkout de « main » puis un pull pour les intégrer.", exception.Message);
     }
 
-    [Fact]
+    [MacFact]
     public void Pull_WhenBranchesDiverged_ThenMergesAndUndoRestores()
     {
         GitSyncCommands.Push(_sandbox.Repository, false, false, false);
@@ -161,7 +162,7 @@ public sealed class GitSyncCommandsTests : IDisposable
         Assert.False(_sandbox.Exists("b.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void DeleteRemoteBranch_WhenConfirmed_ThenRemovesItFromRemote()
     {
         GitSyncCommands.Push(_sandbox.Repository, false, false, false);

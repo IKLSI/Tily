@@ -1,8 +1,9 @@
-import type { IBuffer } from '@xterm/xterm'
-import { activeTab, activeWorkspace, folderName, panesOf } from '../../model/session'
+import { folderName, panesOf } from '../../model/session'
 import { useSessionStore } from '../../stores/sessionStore'
+import { currentTab } from '../../stores/sessionSelectors'
 import { focusActivePane } from '../explorer/fileExplorerActions'
 import { type TerminalLine } from './terminalLines'
+import { logicalLinesBetween } from './terminalText'
 import { useTerminalSearchStore } from './terminalSearchStore'
 import { joinPane } from './terminalActions'
 import { terminalRegistry } from './terminalRegistry'
@@ -10,32 +11,15 @@ import { terminalRegistry } from './terminalRegistry'
 const REVEAL_CONTEXT_ROWS = 3
 const SEPARATOR = ' · '
 
-const logicalLineAt = (buffer: IBuffer, row: number): string => {
-  let text = ''
-  for (let current = row; ; current++) {
-    const continues = buffer.getLine(current + 1)?.isWrapped === true
-    text += buffer.getLine(current)?.translateToString(!continues) ?? ''
-    if (!continues) {
-      return text
-    }
-  }
-}
-
 const linesOf = (paneId: string, location: string): TerminalLine[] => {
   const buffer = terminalRegistry.get(paneId)?.terminal.buffer.active
   if (!buffer) {
     return []
   }
-  const lines: TerminalLine[] = []
-  for (let row = buffer.length - 1; row >= 0; row--) {
-    if (buffer.getLine(row)?.isWrapped === false) {
-      const text = logicalLineAt(buffer, row)
-      if (text.trim() !== '') {
-        lines.push({ id: `${paneId}:${row}`, paneId, row, text, location })
-      }
-    }
-  }
-  return lines
+  return logicalLinesBetween(buffer, 0, buffer.length - 1)
+    .filter(({ row, text }) => !buffer.getLine(row)?.isWrapped && text.trim() !== '')
+    .toReversed()
+    .map(({ row, text }) => ({ id: `${paneId}:${row}`, paneId, row, text, location }))
 }
 
 export const collectTerminalLines = (): TerminalLine[] => {
@@ -43,8 +27,7 @@ export const collectTerminalLines = (): TerminalLine[] => {
   if (!session) {
     return []
   }
-  const workspace = activeWorkspace(session)
-  const activePaneId = workspace ? activeTab(workspace).active : ''
+  const activePaneId = currentTab()?.active ?? ''
   const located = session.workspaces.flatMap((candidate) =>
     candidate.tabs.flatMap((tab) => panesOf(tab.tree).map((pane) => ({ paneId: pane.id, location: `${candidate.name} / ${tab.name}${SEPARATOR}${folderName(pane.path)}` }))),
   )

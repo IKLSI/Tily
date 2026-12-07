@@ -1,4 +1,4 @@
-export type BridgeOwner = 'host' | 'shell'
+type BridgeOwner = 'host' | 'shell'
 
 export interface BridgeRoute {
   readonly match: 'type' | 'prefix'
@@ -55,13 +55,7 @@ const matches = (route: BridgeRoute, type: string): boolean => (route.match === 
 
 const accepts = (flag: 'web' | 'detached', type: string): boolean => BRIDGE_MANIFEST.some((route) => route[flag] === true && matches(route, type))
 
-export const WEB_MESSAGE_TYPES: ReadonlySet<string> = new Set(BRIDGE_MANIFEST.filter((route) => route.web && route.match === 'type').map((route) => route.value))
-
-export const WEB_MESSAGE_PREFIXES: readonly string[] = BRIDGE_MANIFEST.filter((route) => route.web && route.match === 'prefix').map((route) => route.value)
-
 export const BROADCAST_TYPES: ReadonlySet<string> = new Set(BRIDGE_MANIFEST.filter((route) => route.broadcast).map((route) => route.value))
-
-export const DETACHED_PREFIXES: readonly string[] = BRIDGE_MANIFEST.filter((route) => route.detached && route.match === 'prefix').map((route) => route.value)
 
 export const isWebMessageAllowed = (type: string): boolean => accepts('web', type)
 

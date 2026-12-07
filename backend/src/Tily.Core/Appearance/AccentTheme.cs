@@ -1,6 +1,6 @@
 namespace Tily.Core.Appearance;
 
-public sealed record TerminalThemeModel(string Background, string Foreground, string Cursor, string SelectionBackground);
+public sealed record TerminalThemeModel(string Background, string Foreground, string Cursor, string SelectionBackground, IReadOnlyDictionary<string, string>? Ansi = null);
 
 public sealed record AccentSchemeModel(IReadOnlyDictionary<string, string> Tokens, TerminalThemeModel Terminal);
 
@@ -19,6 +19,26 @@ public static class AccentTheme
     private const double MaxLightAccentLightness = 0.68;
     private const string SelectionAlpha = "40";
     private const string LightSelectionAlpha = "33";
+
+    private static readonly IReadOnlyDictionary<string, string> LightAnsi = new Dictionary<string, string>
+    {
+        ["black"] = "#1d1d1f",
+        ["red"] = "#c4261d",
+        ["green"] = "#1f8a3b",
+        ["yellow"] = "#8a6d00",
+        ["blue"] = "#0b5fd1",
+        ["magenta"] = "#a3329b",
+        ["cyan"] = "#0c7c8c",
+        ["white"] = "#8e8e93",
+        ["brightBlack"] = "#636366",
+        ["brightRed"] = "#e0352b",
+        ["brightGreen"] = "#248a3d",
+        ["brightYellow"] = "#a07800",
+        ["brightBlue"] = "#0a6cf0",
+        ["brightMagenta"] = "#bf3fb5",
+        ["brightCyan"] = "#0e8fa2",
+        ["brightWhite"] = "#48484a"
+    };
 
     private static readonly (string Token, double Lightness, double ChromaRatio)[] Shades =
     [
@@ -82,7 +102,7 @@ public static class AccentTheme
         var accentHex = new OklchColor(lightness, accentChroma, source.Hue).ToHex();
         var tokens = LightShades.ToDictionary(shade => shade.Token, shade => new OklchColor(shade.Lightness, ShadeChroma(shade.Token, accentChroma) * shade.ChromaRatio, source.Hue).ToHex());
         tokens[AccentToken] = accentHex;
-        var terminal = new TerminalThemeModel(tokens["terminal"], tokens["terminal-ink"], tokens["terminal-ink"], accentHex + LightSelectionAlpha);
+        var terminal = new TerminalThemeModel(tokens["terminal"], tokens["terminal-ink"], tokens["terminal-ink"], accentHex + LightSelectionAlpha, LightAnsi);
         return new AccentSchemeModel(tokens, terminal);
     }
 }

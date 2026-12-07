@@ -1,16 +1,17 @@
 using Tily.Core.Shortcuts;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Shortcuts;
 
 public sealed class ShortcutSettingsRepositoryTests : IDisposable
 {
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "tily-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _directory = new();
 
     [Fact]
     public void Load_WhenFileMissing_ThenWritesTemplateWithoutBindings()
     {
-        var repository = new ShortcutSettingsRepository(_directory);
+        var repository = new ShortcutSettingsRepository(_directory.Path);
 
         repository.Load();
 
@@ -18,9 +19,9 @@ public sealed class ShortcutSettingsRepositoryTests : IDisposable
     }
 
     [Fact]
-    public void Save_ThenLoad_KeepsChangesAndWritesOnlyDifferences()
+    public void Save_WhenReloaded_ThenKeepsChangesAndWritesOnlyDifferences()
     {
-        var repository = new ShortcutSettingsRepository(_directory);
+        var repository = new ShortcutSettingsRepository(_directory.Path);
         var settings = ShortcutRules.Resolve(new ShortcutSettingsModel
         {
             Leader = "Ctrl+Alt+Space",
@@ -38,7 +39,7 @@ public sealed class ShortcutSettingsRepositoryTests : IDisposable
     [Fact]
     public void Load_WhenFileUnreadable_ThenDefaults()
     {
-        var repository = new ShortcutSettingsRepository(_directory);
+        var repository = new ShortcutSettingsRepository(_directory.Path);
         File.WriteAllText(repository.FilePath, "{ pas du json");
 
         var settings = repository.Load();
@@ -46,11 +47,5 @@ public sealed class ShortcutSettingsRepositoryTests : IDisposable
         Assert.Equal(ShortcutCatalog.DefaultLeader, settings.Leader);
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_directory))
-        {
-            Directory.Delete(_directory, true);
-        }
-    }
+    public void Dispose() => _directory.Dispose();
 }

@@ -1,5 +1,6 @@
 using Tily.Core.Git;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Git;
 
@@ -9,7 +10,7 @@ public sealed class GitBranchCommandsTests : IDisposable
 
     public GitBranchCommandsTests() => _sandbox.Commit("Base", ("a.txt", "a\n"));
 
-    [Fact]
+    [MacFact]
     public void Create_WhenInvalidName_ThenRefusesInFrench()
     {
         var exception = Assert.Throws<GitCommandException>(() => GitBranchCommands.Create(_sandbox.Repository, "mauvais..nom", null, false));
@@ -17,7 +18,7 @@ public sealed class GitBranchCommandsTests : IDisposable
         Assert.Equal("Nom de branche invalide : « mauvais..nom ».", exception.Message);
     }
 
-    [Fact]
+    [MacFact]
     public void UndoCreate_WhenCreatedAndCheckedOut_ThenSwitchesBackAndDeletes()
     {
         var outcome = GitBranchCommands.Create(_sandbox.Repository, "feature/vue", null, true);
@@ -30,7 +31,7 @@ public sealed class GitBranchCommandsTests : IDisposable
         Assert.Null(_sandbox.Repository.RefValue("refs/heads/feature/vue"));
     }
 
-    [Fact]
+    [MacFact]
     public void Delete_WhenNotMerged_ThenRequiresConfirmationAndUndoRestores()
     {
         _sandbox.Git("switch", "-q", "-c", "isolée");
@@ -45,7 +46,7 @@ public sealed class GitBranchCommandsTests : IDisposable
         Assert.Equal(tip, _sandbox.Repository.RefValue("refs/heads/isolée"));
     }
 
-    [Fact]
+    [MacFact]
     public void UndoRename_WhenRenamed_ThenRestoresName()
     {
         _sandbox.Git("branch", "ancien");
@@ -57,7 +58,7 @@ public sealed class GitBranchCommandsTests : IDisposable
         Assert.Null(_sandbox.Repository.RefValue("refs/heads/nouveau"));
     }
 
-    [Fact]
+    [MacFact]
     public void SwitchRemote_WhenNoLocalBranch_ThenCreatesTrackingBranchAndUndoRemovesIt()
     {
         var remote = _sandbox.CreateRemote();
@@ -77,7 +78,7 @@ public sealed class GitBranchCommandsTests : IDisposable
         Assert.Null(_sandbox.Repository.RefValue("refs/heads/distante"));
     }
 
-    [Fact]
+    [MacFact]
     public void UndoStash_WhenStashed_ThenPopsChangesBack()
     {
         _sandbox.Write("a.txt", "modifié\n");
@@ -93,7 +94,7 @@ public sealed class GitBranchCommandsTests : IDisposable
         Assert.True(_sandbox.Exists("neuf.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void UndoDropStash_WhenDropped_ThenStoresItAgain()
     {
         _sandbox.Write("a.txt", "modifié\n");
@@ -106,7 +107,7 @@ public sealed class GitBranchCommandsTests : IDisposable
         Assert.Equal(stash.Sha, Assert.Single(GitRefsReader.ReadStashes(_sandbox.Repository)).Sha);
     }
 
-    [Fact]
+    [MacFact]
     public void Stash_WhenFilesGiven_ThenStashesOnlyThoseFiles()
     {
         _sandbox.Write("a.txt", "modifié\n");
@@ -124,7 +125,7 @@ public sealed class GitBranchCommandsTests : IDisposable
         Assert.Equal("indexé.txt | autre.txt", $"{string.Join(',', status.Staged.Select(change => change.Path))} | {string.Join(',', status.Unstaged.Select(change => change.Path))}");
     }
 
-    [Fact]
+    [MacFact]
     public void ApplyStash_WhenListChanged_ThenRefuses()
     {
         _sandbox.Write("a.txt", "modifié\n");
@@ -135,7 +136,7 @@ public sealed class GitBranchCommandsTests : IDisposable
         Assert.Equal("La liste des stashes a changé : actualisez puis réessayez.", exception.Message);
     }
 
-    [Fact]
+    [MacFact]
     public void UndoTags_WhenCreatedThenDeleted_ThenRestoresEachStep()
     {
         var head = _sandbox.Head();

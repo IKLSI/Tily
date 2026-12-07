@@ -1,16 +1,17 @@
 using Tily.Core.Context;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Context;
 
 public sealed class GitContextTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "tily-git-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _root = new("tily-git");
 
     [Fact]
     public void Resolve_WhenNoRepository_ThenNotARepository()
     {
-        var folder = Path.Combine(_root, "sans depot");
+        var folder = Path.Combine(_root.Path, "sans depot");
         Directory.CreateDirectory(folder);
 
         var context = GitContext.Resolve(folder);
@@ -22,7 +23,7 @@ public sealed class GitContextTests : IDisposable
     [Fact]
     public void Resolve_WhenNestedFolderInRepository_ThenReturnsBranch()
     {
-        var repository = Path.Combine(_root, "depot avec espaces");
+        var repository = Path.Combine(_root.Path, "depot avec espaces");
         Directory.CreateDirectory(Path.Combine(repository, ".git"));
         File.WriteAllText(Path.Combine(repository, ".git", "HEAD"), "ref: refs/heads/feature/x\n");
         var nested = Path.Combine(repository, "src", "web");
@@ -38,7 +39,7 @@ public sealed class GitContextTests : IDisposable
     [Fact]
     public void Resolve_WhenHeadIsCommit_ThenDetached()
     {
-        var repository = Path.Combine(_root, "detache");
+        var repository = Path.Combine(_root.Path, "detache");
         Directory.CreateDirectory(Path.Combine(repository, ".git"));
         File.WriteAllText(Path.Combine(repository, ".git", "HEAD"), "0123456789abcdef0123456789abcdef01234567\n");
 
@@ -52,11 +53,11 @@ public sealed class GitContextTests : IDisposable
     [Fact]
     public void Resolve_WhenWorktreeGitFile_ThenFollowsGitDir()
     {
-        var main = Path.Combine(_root, "principal");
+        var main = Path.Combine(_root.Path, "principal");
         var worktreeGitDir = Path.Combine(main, ".git", "worktrees", "wt");
         Directory.CreateDirectory(worktreeGitDir);
         File.WriteAllText(Path.Combine(worktreeGitDir, "HEAD"), "ref: refs/heads/wt-branch\n");
-        var worktree = Path.Combine(_root, "worktrees", "wt");
+        var worktree = Path.Combine(_root.Path, "worktrees", "wt");
         Directory.CreateDirectory(worktree);
         File.WriteAllText(Path.Combine(worktree, ".git"), $"gitdir: {worktreeGitDir}\n");
 
@@ -68,11 +69,11 @@ public sealed class GitContextTests : IDisposable
     [Fact]
     public void Resolve_WhenInsideLinkedWorktree_ThenGivesWorktreeRoot()
     {
-        var main = Path.Combine(_root, "principal");
+        var main = Path.Combine(_root.Path, "principal");
         var worktreeGitDir = Path.Combine(main, ".git", "worktrees", "wt");
         Directory.CreateDirectory(worktreeGitDir);
         File.WriteAllText(Path.Combine(worktreeGitDir, "HEAD"), "ref: refs/heads/wt-branch\n");
-        var worktree = Path.Combine(_root, "worktrees", "wt");
+        var worktree = Path.Combine(_root.Path, "worktrees", "wt");
         Directory.CreateDirectory(Path.Combine(worktree, "src"));
         File.WriteAllText(Path.Combine(worktree, ".git"), $"gitdir: {worktreeGitDir}\n");
 
@@ -84,7 +85,7 @@ public sealed class GitContextTests : IDisposable
     [Fact]
     public void Resolve_WhenMainRepository_ThenNoWorktreeRoot()
     {
-        var repository = Path.Combine(_root, "principal");
+        var repository = Path.Combine(_root.Path, "principal");
         Directory.CreateDirectory(Path.Combine(repository, ".git"));
         File.WriteAllText(Path.Combine(repository, ".git", "HEAD"), "ref: refs/heads/main\n");
 
@@ -93,11 +94,5 @@ public sealed class GitContextTests : IDisposable
         Assert.Null(context.WorktreeRoot);
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_root))
-        {
-            Directory.Delete(_root, true);
-        }
-    }
+    public void Dispose() => _root.Dispose();
 }

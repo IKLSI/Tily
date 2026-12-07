@@ -1,3 +1,5 @@
+using Tily.Core.Context;
+
 namespace Tily.Core.Files;
 
 public enum PreviewLinkKind
@@ -44,7 +46,7 @@ public static class PreviewLinks
         var query = location.IndexOf('?');
         var relative = Uri.UnescapeDataString(query < 0 ? location : location[..query]);
         var directory = Path.GetDirectoryName(currentFile) ?? currentFile;
-        var origin = relative.StartsWith('/') ? RepositoryRoot(directory) : directory;
+        var origin = relative.StartsWith('/') ? GitContext.RepositoryRoot(directory) ?? Path.GetPathRoot(directory) ?? directory : directory;
         return Path.GetFullPath(Path.Combine(origin, relative.TrimStart('/')));
     }
 
@@ -61,18 +63,4 @@ public static class PreviewLinks
     private static string ReadmeOf(string directory) =>
         FolderReadmes.Select(name => Path.Combine(directory, name)).FirstOrDefault(File.Exists)
         ?? throw new InvalidOperationException($"« {Path.GetFileName(directory)} » est un dossier sans README : aperçu impossible.");
-
-    private static string RepositoryRoot(string directory)
-    {
-        for (var current = new DirectoryInfo(directory); current is not null; current = current.Parent)
-        {
-            var marker = Path.Combine(current.FullName, ".git");
-            if (Directory.Exists(marker) || File.Exists(marker))
-            {
-                return current.FullName;
-            }
-        }
-
-        return Path.GetPathRoot(directory) ?? directory;
-    }
 }

@@ -1,6 +1,7 @@
 using Tily.Core.Tests.Git;
 using Tily.Core.Worktrees;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Worktrees;
 
@@ -21,7 +22,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         _remover = new WorktreeRemover(_sandbox.Runner, new WorktreeDatabase([_replicator]));
     }
 
-    [Fact]
+    [MacFact]
     public void Remove_WhenWorktree_ThenDeletesFolderAndBranch()
     {
         _remover.Remove(_worktree, false, false, true, _ => { });
@@ -30,7 +31,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         Assert.Null(_sandbox.Repository.RefValue("refs/heads/feat/vue"));
     }
 
-    [Fact]
+    [MacFact]
     public void Remove_WhenWorktree_ThenMovesFolderToTrashForPurge()
     {
         File.WriteAllText(Path.Combine(_worktree, "fichier.txt"), "x");
@@ -40,7 +41,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         Assert.Contains(Directory.EnumerateFiles(removal.Trash, "fichier.txt", SearchOption.AllDirectories), file => file.Contains("dépôt-vue"));
     }
 
-    [Fact]
+    [MacFact]
     public void Remove_WhenWorktree_ThenGitNoLongerListsIt()
     {
         _remover.Remove(_worktree, false, false, true, _ => { });
@@ -48,7 +49,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         Assert.DoesNotContain(WorktreeLister.List(_sandbox.Repository), worktree => WorktreeTarget.SamePath(worktree.Path, _worktree));
     }
 
-    [Fact]
+    [MacFact]
     public void Remove_WhenWorktreeLocked_ThenRemovesIt()
     {
         _sandbox.Git("worktree", "lock", _worktree);
@@ -58,7 +59,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         Assert.DoesNotContain(WorktreeLister.List(_sandbox.Repository), worktree => WorktreeTarget.SamePath(worktree.Path, _worktree));
     }
 
-    [Fact]
+    [MacFact]
     public void Purge_WhenWorktreeRemoved_ThenDeletesTrash()
     {
         var removal = _remover.Remove(_worktree, false, false, true, _ => { });
@@ -68,7 +69,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         Assert.False(Directory.Exists(removal.Trash));
     }
 
-    [Fact]
+    [MacFact]
     public void Purge_WhenWorktreeRemoved_ThenNamesWorktree()
     {
         var removal = _remover.Remove(_worktree, false, false, true, _ => { });
@@ -78,7 +79,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         Assert.Equal(["dépôt-vue"], purge.Names);
     }
 
-    [Fact]
+    [MacFact]
     public void Purge_WhenSymbolicLinkPointsOutside_ThenKeepsTargetFiles()
     {
         var outside = Path.Combine(_sandbox.Root, "dehors");
@@ -92,7 +93,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         Assert.True(File.Exists(Path.Combine(outside, "précieux.txt")));
     }
 
-    [Theory]
+    [MacTheory]
     [InlineData("R&D")]
     [InlineData("100%")]
     [InlineData("-rf")]
@@ -108,7 +109,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         Assert.False(Directory.Exists(root));
     }
 
-    [Fact]
+    [MacFact]
     public void Purge_WhenFolderNotWritable_ThenReportsRemainingFolder()
     {
         var removal = _remover.Remove(_worktree, false, false, true, _ => { });
@@ -130,7 +131,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         Assert.Equal([Path.Combine(kept, "dépôt-vue")], purge.Remaining);
     }
 
-    [Fact]
+    [MacFact]
     public void Remove_WhenKeepBranch_ThenKeepsBranch()
     {
         _remover.Remove(_worktree, true, false, true, _ => { });
@@ -138,7 +139,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         Assert.NotNull(_sandbox.Repository.RefValue("refs/heads/feat/vue"));
     }
 
-    [Fact]
+    [MacFact]
     public void Remove_WhenMainWorktree_ThenRefusesInFrench()
     {
         var failure = Assert.Throws<WorktreeException>(() => _remover.Remove(_sandbox.Work, false, false, true, _ => { }));
@@ -146,7 +147,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         Assert.Equal($"Refus : impossible de supprimer le dépôt principal ({_sandbox.Work}).", failure.Message);
     }
 
-    [Fact]
+    [MacFact]
     public void Remove_WhenNotConfirmed_ThenRefusesWithoutDeleting()
     {
         Assert.Throws<WorktreeException>(() => _remover.Remove(_worktree, false, false, false, _ => { }));
@@ -154,7 +155,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         Assert.True(Directory.Exists(_worktree));
     }
 
-    [Fact]
+    [MacFact]
     public void Remove_WhenDatabaseSameAsMain_ThenNeverDropsIt()
     {
         _remover.Remove(_worktree, false, true, true, _ => { });
@@ -162,7 +163,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         Assert.Empty(_replicator.Dropped);
     }
 
-    [Fact]
+    [MacFact]
     public void Remove_WhenDatabaseReplicated_ThenDropsWorktreeDatabase()
     {
         File.WriteAllText(Path.Combine(_worktree, "Api/appsettings.Development.json"), Config.Replace("Database=app;", "Database=app_vue;"));
@@ -172,7 +173,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         Assert.Equal(["app_vue"], _replicator.Dropped);
     }
 
-    [Fact]
+    [MacFact]
     public void Remove_WhenFileOpen_ThenStillRemovesWorktree()
     {
         var opened = Path.Combine(_worktree, "ouvert.txt");

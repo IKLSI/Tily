@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Collections.Concurrent;
 using System.Buffers.Binary;
 using System.Text;
 using Tily.Core.Native;
@@ -10,7 +11,25 @@ public static class ProcessCommandName
     private const int DefaultArgumentMaximum = 256 * 1024;
     private static readonly HashSet<string> Interpreters = new(StringComparer.Ordinal) { "node", "bun", "deno", "python", "python3", "ruby", "perl" };
     private static readonly string[] ScriptExtensions = [".js", ".mjs", ".cjs", ".ts", ".py", ".rb", ".pl"];
+    private const int CachedNamesLimit = 512;
     private static readonly Lazy<int> ArgumentMaximum = new(ReadArgumentMaximum);
+    private static readonly ConcurrentDictionary<(int Id, ulong StartTime, string Name), string> CachedNames = new();
+
+    public static string Of(ProcessEntryModel entry)
+    {
+        var key = (entry.Id, entry.StartTime, entry.Name);
+        if (CachedNames.TryGetValue(key, out var cached))
+        {
+            return cached;
+        }
+
+        if (CachedNames.Count >= CachedNamesLimit)
+        {
+            CachedNames.Clear();
+        }
+
+        return CachedNames[key] = Of(entry.Id, entry.Name);
+    }
 
     public static string Of(int processId, string fallback) =>
         Arguments(processId) is { Count: > 0 } arguments ? FromArguments(arguments) ?? fallback : fallback;

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Tily.Core.Agents;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Agents;
 
@@ -12,13 +13,13 @@ public sealed class ClaudeSessionRegistryTests : IDisposable
 
     private static readonly DateTime ProcessStart = new(2026, 9, 30, 20, 0, 0, DateTimeKind.Utc);
 
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "tily-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _directory = new();
     private readonly ClaudeSessionRegistry _registry;
 
     public ClaudeSessionRegistryTests()
     {
-        Directory.CreateDirectory(Path.Combine(_directory, "sessions"));
-        _registry = new ClaudeSessionRegistry(_directory, processId => processId == ProcessId ? ProcessStart : null);
+        Directory.CreateDirectory(Path.Combine(_directory.Path, "sessions"));
+        _registry = new ClaudeSessionRegistry(_directory.Path, processId => processId == ProcessId ? ProcessStart : null);
     }
 
     [Fact]
@@ -127,7 +128,7 @@ public sealed class ClaudeSessionRegistryTests : IDisposable
         Assert.Equal(ProcessId, session?.ProcessId);
     }
 
-    private string RegistryPath() => Path.Combine(_directory, "sessions", ProcessId.ToString(CultureInfo.InvariantCulture) + ".json");
+    private string RegistryPath() => Path.Combine(_directory.Path, "sessions", ProcessId.ToString(CultureInfo.InvariantCulture) + ".json");
 
     private void WriteRegistry(object registry) => File.WriteAllText(RegistryPath(), JsonSerializer.Serialize(registry));
 
@@ -142,11 +143,5 @@ public sealed class ClaudeSessionRegistryTests : IDisposable
 
     private static long UnixMillisecondsOf(DateTime time) => new DateTimeOffset(time).ToUnixTimeMilliseconds();
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_directory))
-        {
-            Directory.Delete(_directory, true);
-        }
-    }
+    public void Dispose() => _directory.Dispose();
 }

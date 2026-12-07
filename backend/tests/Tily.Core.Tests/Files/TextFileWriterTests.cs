@@ -1,16 +1,17 @@
 using System.Text;
 using Tily.Core.Files;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Files;
 
 public sealed class TextFileWriterTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "tily-writer-" + Guid.NewGuid().ToString("N"), "dossier été");
+    private readonly TemporaryDirectory _root = new("tily-writer", "dossier été");
 
-    public TextFileWriterTests() => Directory.CreateDirectory(_root);
+    public TextFileWriterTests() => Directory.CreateDirectory(_root.Path);
 
-    [Fact]
+    [MacFact]
     public void Save_WhenUtf8File_ThenWritesContentWithoutBom()
     {
         var path = Write("notes.txt", Encoding.UTF8.GetBytes("avant"));
@@ -21,7 +22,7 @@ public sealed class TextFileWriterTests : IDisposable
         Assert.Equal(Encoding.UTF8.GetBytes("après\nfin"), File.ReadAllBytes(path));
     }
 
-    [Fact]
+    [MacFact]
     public void Save_WhenFileUsesCrlf_ThenKeepsCrlf()
     {
         var path = Write("config.json", Encoding.UTF8.GetBytes("{\r\n}"));
@@ -31,7 +32,7 @@ public sealed class TextFileWriterTests : IDisposable
         Assert.Equal("{\r\n  \"a\": 1\r\n}", File.ReadAllText(path));
     }
 
-    [Fact]
+    [MacFact]
     public void Save_WhenFileUsesLf_ThenConvertsCrlfToLf()
     {
         var path = Write("README.md", Encoding.UTF8.GetBytes("# Titre\n"));
@@ -41,7 +42,7 @@ public sealed class TextFileWriterTests : IDisposable
         Assert.Equal("# Titre\ntexte\n", File.ReadAllText(path));
     }
 
-    [Fact]
+    [MacFact]
     public void Save_WhenUtf8WithBom_ThenKeepsBom()
     {
         var path = Write("script.ini", [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes("a=1")]);
@@ -51,7 +52,7 @@ public sealed class TextFileWriterTests : IDisposable
         Assert.Equal([.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes("a=é")], File.ReadAllBytes(path));
     }
 
-    [Fact]
+    [MacFact]
     public void Save_WhenUtf16_ThenKeepsEncoding()
     {
         var path = Write("sortie.log", [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes("ligne")]);
@@ -61,7 +62,7 @@ public sealed class TextFileWriterTests : IDisposable
         Assert.Equal([.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes("ligne é")], File.ReadAllBytes(path));
     }
 
-    [Fact]
+    [MacFact]
     public void Save_WhenLatin1_ThenKeepsLatin1()
     {
         var path = Write("ancien.txt", [0x63, 0x61, 0x66, 0xE9]);
@@ -94,7 +95,7 @@ public sealed class TextFileWriterTests : IDisposable
         Assert.Equal("avant", File.ReadAllText(path));
     }
 
-    [Fact]
+    [MacFact]
     public void Save_WhenModifiedSinceOpenedAndForced_ThenOverwrites()
     {
         var path = Write("notes.txt", Encoding.UTF8.GetBytes("avant"));
@@ -161,6 +162,28 @@ public sealed class TextFileWriterTests : IDisposable
     }
 
     [Fact]
+    public void Save_WhenLargerThanLimitAndLocked_ThenRefusesWithoutReading()
+    {
+        var path = Write("verrouillé.txt", Encoding.UTF8.GetBytes(new string('a', FilePreview.MaxBytes + 1)));
+        var version = TextFileWriter.VersionOf(path);
+        using var lockedFile = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        var error = TextFileWriter.Save(path, "a", version, false);
+
+        Assert.Equal("Fichier trop volumineux pour être modifié dans Tily (plus de 2 Mo).", error);
+    }
+
+    [MacFact]
+    public void Save_WhenSaved_ThenLeavesNoTemporaryFile()
+    {
+        var path = Write("notes.txt", Encoding.UTF8.GetBytes("avant"));
+
+        TextFileWriter.Save(path, "après", TextFileWriter.VersionOf(path), false);
+
+        Assert.Equal(["notes.txt"], Directory.GetFiles(_root.Path).Select(Path.GetFileName));
+    }
+
+    [MacFact]
     public void Read_WhenTextFile_ThenReturnsVersionForSave()
     {
         var path = Write("notes.txt", Encoding.UTF8.GetBytes("texte"));
@@ -172,10 +195,10 @@ public sealed class TextFileWriterTests : IDisposable
 
     private string Write(string name, byte[] bytes)
     {
-        var path = Path.Combine(_root, name);
+        var path = Path.Combine(_root.Path, name);
         File.WriteAllBytes(path, bytes);
         return path;
     }
 
-    public void Dispose() => Directory.Delete(Path.GetDirectoryName(_root)!, true);
+    public void Dispose() => _root.Dispose();
 }

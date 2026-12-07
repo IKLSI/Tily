@@ -50,6 +50,21 @@ export const folderMarksOf = (root: string | null, marks: GitPathMark[]): Map<st
   return folders
 }
 
+const sameMark = (known: GitPathMark, mark: GitPathMark): boolean => known.path === mark.path && known.kind === mark.kind && known.conflicted === mark.conflicted
+
+export const reuseMarks = (previous: Map<string, GitPathMark>, next: Map<string, GitPathMark>): Map<string, GitPathMark> => {
+  let unchanged = previous.size === next.size
+  for (const [key, mark] of next) {
+    const known = previous.get(key)
+    if (known && sameMark(known, mark)) {
+      next.set(key, known)
+    } else {
+      unchanged = false
+    }
+  }
+  return unchanged ? previous : next
+}
+
 export const fileMarkView = (mark: GitPathMark): MarkView =>
   mark.conflicted
     ? { letter: CONFLICT_LETTER, label: CONFLICT_LABEL, className: CONFLICT_CLASS }

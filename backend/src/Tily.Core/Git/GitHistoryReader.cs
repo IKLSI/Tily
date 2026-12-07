@@ -5,8 +5,7 @@ public static class GitHistoryReader
     public const int PageSize = 200;
     public const int MaxCommits = 10000;
 
-    private const char Separator = '\u001f';
-    private const string CommitFormat = "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%s";
+    private static readonly string CommitFormat = GitCommitFields.Format("%s");
     private static readonly GitGraphRowModel SingleNode = new(0, 0, 1, []);
 
     public static GitHistoryModel Read(GitRepository repository, GitHistoryScope scope, int count, GitStateModel state)
@@ -23,26 +22,26 @@ public static class GitHistoryReader
         arguments.AddRange(revisions);
         arguments.Add("--");
         var records = repository.Read(arguments.ToArray()).Split('\0', StringSplitOptions.RemoveEmptyEntries)
-            .Select(record => record.Trim('\n').Split(Separator))
-            .Where(fields => fields.Length >= 6)
+            .Select(record => GitCommitFields.Parse(record.Trim('\n')))
+            .OfType<GitCommitFieldsModel>()
             .ToList();
         var pushable = pushableRead.GetAwaiter().GetResult();
         var labels = Labels(state);
         var stashes = state.Stashes.Where(stash => stash.Base.Length > 0).ToLookup(stash => stash.Base, StringComparer.Ordinal);
         var entries = new List<GitCommitModel>();
-        foreach (var fields in records.Take(limit))
+        foreach (var commit in records.Take(limit))
         {
-            entries.AddRange(stashes[fields[0]].Select(StashEntry));
+            entries.AddRange(stashes[commit.Sha].Select(StashEntry));
             entries.Add(new GitCommitModel(
-                fields[0],
-                Parents(fields[1]),
-                fields[2],
-                fields[3],
-                long.TryParse(fields[4], out var date) ? date : 0,
-                fields[5],
-                labels.TryGetValue(fields[0], out var refLabels) ? refLabels : [],
+                commit.Sha,
+                commit.Parents,
+                commit.Author,
+                commit.Email,
+                commit.Date,
+                commit.Message,
+                labels.TryGetValue(commit.Sha, out var refLabels) ? refLabels : [],
                 SingleNode,
-                Pushable: pushable.Contains(fields[0])));
+                Pushable: pushable.Contains(commit.Sha)));
         }
 
         var nodes = entries.Select(entry => new GitGraphNodeModel(entry.Sha, entry.Parents, entry.Stash)).Prepend(WorkingTreeNode(state.Head)).ToList();
@@ -74,7 +73,7 @@ public static class GitHistoryReader
         var output = tracked
             ? repository.Run("rev-list", $"-n{limit}", "--ancestry-path", $"refs/remotes/{head.Upstream}..HEAD", "--")
             : repository.Run("rev-list", $"-n{limit}", "HEAD", "--not", "--remotes", "--");
-        return output.Succeeded ? [.. output.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)] : [];
+        return output.Succeeded ? [.. GitText.Lines(output.Output)] : [];
     }
 
     private static GitCommitModel StashEntry(GitStashModel stash) => new(stash.Sha, [stash.Base], stash.Author, stash.Email, stash.Date, stash.Message, [], SingleNode, true);
@@ -127,10 +126,11 @@ public static class GitHistoryReader
         }
 
         var paired = new HashSet<string>(StringComparer.Ordinal);
+        var remotesBySha = state.RemoteBranches.ToLookup(remote => remote.Sha, StringComparer.Ordinal);
         foreach (var branch in state.Branches.OrderByDescending(branch => branch.Current))
         {
-            var remotes = state.RemoteBranches
-                .Where(remote => remote.Sha == branch.Sha && (remote.Name == branch.Upstream || remote.Branch == branch.Name))
+            var remotes = remotesBySha[branch.Sha]
+                .Where(remote => remote.Name == branch.Upstream || remote.Branch == branch.Name)
                 .Select(remote => remote.Name)
                 .ToList();
             paired.UnionWith(remotes);

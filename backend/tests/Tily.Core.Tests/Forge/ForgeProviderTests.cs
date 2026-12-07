@@ -109,8 +109,8 @@ public sealed class ForgeProviderTests
         var created = new GitHubProvider(runner).Create(GitHubRemote, ".", Creation);
 
         Assert.Equal(
-            (42, "#42", "https://github.com/MaximeRazafinjato/tily/pull/42", 0, "repos/MaximeRazafinjato/tily/pulls POST,repos/MaximeRazafinjato/tily/issues/42 PATCH,repos/MaximeRazafinjato/tily/pulls/42/requested_reviewers POST"),
-            (created.Number, created.Reference, created.Url, created.Warnings.Count, string.Join(',', runner.Calls.Select(call => $"{call.Arguments[3]} {call.Arguments[5]}"))));
+            (42, "#42", "https://github.com/MaximeRazafinjato/tily/pull/42", 0, "repos/MaximeRazafinjato/tily/pulls POST", "repos/MaximeRazafinjato/tily/issues/42 PATCH,repos/MaximeRazafinjato/tily/pulls/42/requested_reviewers POST"),
+            (created.Number, created.Reference, created.Url, created.Warnings.Count, $"{runner.Calls[0].Arguments[3]} {runner.Calls[0].Arguments[5]}", string.Join(',', runner.Calls.Skip(1).Select(call => $"{call.Arguments[3]} {call.Arguments[5]}").Order(StringComparer.Ordinal))));
     }
 
     [Fact]
@@ -187,6 +187,16 @@ public sealed class ForgeProviderTests
     }
 
     [Fact]
+    public void GitLabCreate_WhenAssigneeAlsoReviewer_ThenResolvesEachUserOnce()
+    {
+        var runner = new FakeForgeRunner(arguments => new ForgeOutputModel(0, arguments[1].StartsWith("users?", StringComparison.Ordinal) ? """[{"id":8}]""" : """{"iid":12,"web_url":"u"}""", string.Empty));
+
+        new GitLabProvider(runner).Create(GitLabRemote, ".", Creation with { Assignee = "bob", Reviewers = ["bob"] });
+
+        Assert.Equal(("users?username=bob", """{"source_branch":"feat/creation","target_branch":"develop","title":"Draft: Créer des MR/PR","description":"## Résumé","assignee_ids":[8],"reviewer_ids":[8],"labels":"enhancement,git"}"""), (runner.Calls.Single(call => call.Arguments[1].StartsWith("users?", StringComparison.Ordinal)).Arguments[1], runner.Inputs.Last()));
+    }
+
+    [Fact]
     public void GitLabMembers_WhenInheritedDuplicatesAndBlocked_ThenKeepsActiveOnce()
     {
         var runner = FakeForgeRunner.Answering("""[{"username":"zoe","name":"Zoé","state":"active"},{"username":"bot","name":"Bot","state":"blocked"},{"username":"zoe","name":"Zoé","state":"active"},{"username":"adam","name":"Adam","state":"active"}]""");
@@ -233,10 +243,21 @@ public sealed class ForgeProviderTests
         var updated = new GitHubProvider(runner).Update(GitHubRemote, ".", changes);
 
         Assert.Equal(
-            ("#157", 0, "repos/MaximeRazafinjato/tily/pulls/157 PATCH,repos/MaximeRazafinjato/tily/issues/157 PATCH,repos/MaximeRazafinjato/tily/pulls/157/requested_reviewers DELETE,repos/MaximeRazafinjato/tily/pulls/157/requested_reviewers POST,ready 157",
+            ("#157", 0, "ready 157,repos/MaximeRazafinjato/tily/issues/157 PATCH,repos/MaximeRazafinjato/tily/pulls/157 PATCH,repos/MaximeRazafinjato/tily/pulls/157/requested_reviewers DELETE,repos/MaximeRazafinjato/tily/pulls/157/requested_reviewers POST",
                 """{"title":"Modifier les MR/PR"}""", """{"labels":["git","enhancement"]}""", """{"reviewers":["bob"]}"""),
-            (updated.Reference, updated.Warnings.Count, string.Join(',', runner.Calls.Select(call => call.Arguments[0] == "pr" ? $"{call.Arguments[1]} {call.Arguments[2]}" : $"{call.Arguments[3]} {call.Arguments[5]}")),
-                runner.Inputs[0], runner.Inputs[1], runner.Inputs[2]));
+            (updated.Reference, updated.Warnings.Count, string.Join(',', runner.Calls.Select(call => call.Arguments[0] == "pr" ? $"{call.Arguments[1]} {call.Arguments[2]}" : $"{call.Arguments[3]} {call.Arguments[5]}").Order(StringComparer.Ordinal)),
+                runner.Inputs[0], runner.InputOf("repos/MaximeRazafinjato/tily/issues/157", "PATCH"), runner.InputOf("repos/MaximeRazafinjato/tily/pulls/157/requested_reviewers", "DELETE")));
+    }
+
+    [Fact]
+    public void GitHubUpdate_WhenReviewersReplaced_ThenRemovesBeforeAdding()
+    {
+        var runner = FakeForgeRunner.Answering("{}");
+        var changes = MergeRequestChanges.Between(157, Edition, Edition with { Reviewers = ["carol"] }, false);
+
+        new GitHubProvider(runner).Update(GitHubRemote, ".", changes);
+
+        Assert.Equal(["DELETE", "POST"], runner.Calls.Where(call => call.Arguments[3].EndsWith("/requested_reviewers", StringComparison.Ordinal)).Select(call => call.Arguments[5]));
     }
 
     [Fact]
@@ -249,7 +270,7 @@ public sealed class ForgeProviderTests
 
         Assert.Equal(
             ("""{"assignees":[]}""", "pr ready 157 --repo github.com/MaximeRazafinjato/tily --undo"),
-            (runner.Inputs[0], string.Join(' ', runner.Calls[1].Arguments)));
+            (runner.Inputs.OfType<string>().Single(), string.Join(' ', runner.Calls.Single(call => call.Arguments[0] == "pr").Arguments)));
     }
 
     [Fact]

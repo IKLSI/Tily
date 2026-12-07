@@ -18,21 +18,21 @@ public sealed class ProcessUsageSampler
         _previousSample = _clock();
     }
 
-    public ActivityModel Sample(Func<IReadOnlyList<ProcessEntryModel>, IReadOnlyDictionary<string, IReadOnlyList<int>>> paneProcessIds, int hostProcessId)
+    public ActivityModel Sample(Func<ProcessSnapshotIndex, IReadOnlyDictionary<string, IReadOnlyList<int>>> paneProcessIds, int hostProcessId)
     {
         var now = _clock();
         var elapsedMilliseconds = Math.Max(1, (now - _previousSample).TotalMilliseconds);
         _previousSample = now;
-        var snapshot = _probe.Snapshot();
-        var panesById = paneProcessIds(snapshot);
+        var index = new ProcessSnapshotIndex(_probe.Snapshot());
+        var panesById = paneProcessIds(index);
         var seen = new HashSet<int>();
 
         var panes = panesById
-            .Select(pane => new PaneUsageModel(pane.Key, Measure(ProcessClassifier.ClassifyPane(snapshot, pane.Value), elapsedMilliseconds, seen)))
+            .Select(pane => new PaneUsageModel(pane.Key, Measure(ProcessClassifier.ClassifyPane(index, pane.Value), elapsedMilliseconds, seen)))
             .Where(pane => pane.Processes.Count > 0)
             .ToList();
         var paneProcesses = panesById.Values.SelectMany(ids => ids).ToHashSet();
-        var host = Measure(ProcessClassifier.ClassifyHost(new ProcessSnapshotIndex(snapshot), hostProcessId, paneProcesses), elapsedMilliseconds, seen);
+        var host = Measure(ProcessClassifier.ClassifyHost(index, hostProcessId, paneProcesses), elapsedMilliseconds, seen);
 
         foreach (var processId in _previousCpu.Keys.Where(processId => !seen.Contains(processId)).ToList())
         {

@@ -3,16 +3,17 @@ import { GitDiffSource, type GitFileChange, type GitState } from '../../bridge/g
 import { focusGitPanel, requestGraphFocus } from '../git/gitFocus'
 import { absolutePath } from '../git/gitLabels'
 import { showChange } from '../git/gitRequests'
-import { activePane, activeTab, activeWorkspace, RightPanelView } from '../../model/session'
+import { activePane, RightPanelView } from '../../model/session'
+import { isWithinFolder, sameFolder, withoutTrailingSeparators } from '../../model/paths'
 import { useExplorerStore } from '../explorer/explorerStore'
 import { useGitStore } from '../git/gitStore'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
+import { currentTab } from '../../stores/sessionSelectors'
 
 const PANEL_SELECTOR = '[data-right-panel], [data-git-graph]'
 const NOTE_SELECTOR = '[data-workspace-note]'
 const SLASH = '/'
-const TRAILING_SEPARATORS = /\/+$/
 
 const focusGit = (): void => (useGitStore.getState().graphOpen ? requestGraphFocus() : focusGitPanel())
 
@@ -51,52 +52,80 @@ export const toggleRightPanel = (): void => {
   }
 }
 
-export const showPanelView = (view: RightPanelView): void => {
+export const showPanelView = (view: RightPanelView, focusPanel = true): void => {
   if (view === RightPanelView.Git) {
     useGitStore.getState().setGraphOpen(true)
   }
   useSessionStore.getState().setPanelView(view)
-  requestAnimationFrame(() => focusView(view))
-}
-
-export const openPanelView = (view: RightPanelView): void => {
-  const { session, toggleExplorer } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  if (workspace && !activeTab(workspace).explorer) {
-    toggleExplorer()
+  if (focusPanel) {
+    requestAnimationFrame(() => focusView(view))
   }
-  showPanelView(view)
 }
 
-const REVEAL_RETRY_MS = 50
-const REVEAL_ATTEMPTS = 40
+export const openPanelView = (view: RightPanelView, focusPanel = true): void => {
+  const tab = currentTab()
+  if (tab && !tab.explorer) {
+    useSessionStore.getState().toggleExplorer()
+  }
+  showPanelView(view, focusPanel)
+}
+
+const REVEAL_TIMEOUT_MS = 2000
+const CHANGE_TIMEOUT_MS = 3000
 
 const FILE_TREE_SELECTOR = '[data-file-tree]'
+const stopNothing = (): void => undefined
 let revealGeneration = 0
-let changeGeneration = 0
+let stopReveal = stopNothing
+let stopChangeSearch = stopNothing
+
+type StoreSubscription = (listener: () => void) => () => void
+
+const watchUntil = (subscribe: StoreSubscription, attempt: () => boolean, timeoutMs: number, onTimeout?: () => void): (() => void) => {
+  if (attempt()) {
+    return stopNothing
+  }
+  let unsubscribe = stopNothing
+  const timer = setTimeout(() => {
+    unsubscribe()
+    onTimeout?.()
+  }, timeoutMs)
+  const stop = (): void => {
+    unsubscribe()
+    clearTimeout(timer)
+  }
+  unsubscribe = subscribe(() => {
+    if (attempt()) {
+      stop()
+    }
+  })
+  return stop
+}
+
+const afterFileTreeRender: StoreSubscription = (listener) => useExplorerStore.subscribe(() => requestAnimationFrame(listener))
 
 const focusIsFree = (): boolean => document.activeElement === document.body || Boolean(document.activeElement?.closest(FILE_TREE_SELECTOR))
 
-const focusRevealedRow = (path: string, attempts: number, generation: number): void => {
-  if (generation !== revealGeneration || !focusIsFree()) {
-    return
-  }
-  if (!focusFileRow(path) && attempts > 1) {
-    setTimeout(() => focusRevealedRow(path, attempts - 1, generation), REVEAL_RETRY_MS)
-  }
+const focusRevealedRow = (path: string): void => {
+  stopReveal()
+  revealGeneration += 1
+  const generation = revealGeneration
+  const attempt = (): boolean => generation !== revealGeneration || !focusIsFree() || focusFileRow(path)
+  requestAnimationFrame(() => {
+    if (generation === revealGeneration) {
+      stopReveal = watchUntil(afterFileTreeRender, attempt, REVEAL_TIMEOUT_MS)
+    }
+  })
 }
 
-const withoutTrailingSlash = (path: string): string => path.replace(TRAILING_SEPARATORS, '')
-
 export const revealInFileTree = (path: string): boolean => {
-  const { session } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  if (!workspace) {
+  const tab = currentTab()
+  if (!tab) {
     return false
   }
-  const root = withoutTrailingSlash(activePane(activeTab(workspace)).path)
-  const target = withoutTrailingSlash(path)
-  if (!target.toLowerCase().startsWith(`${root.toLowerCase()}${SLASH}`)) {
+  const root = withoutTrailingSeparators(activePane(tab).path)
+  const target = withoutTrailingSeparators(path)
+  if (!isWithinFolder(target, root) || sameFolder(target, root)) {
     useHostStore.getState().setStatus(`Fichier hors du dossier affiché par l’arbre des fichiers (${root}) : ${target}`)
     return false
   }
@@ -110,50 +139,36 @@ export const revealInFileTree = (path: string): boolean => {
   const file = `${root}${SLASH}${segments.join(SLASH)}`
   explorer.select(file)
   openPanelView(RightPanelView.Files)
-  revealGeneration += 1
-  const generation = revealGeneration
-  setTimeout(() => focusRevealedRow(file, REVEAL_ATTEMPTS, generation), REVEAL_RETRY_MS)
+  focusRevealedRow(file)
   return true
 }
 
-const CHANGE_ATTEMPTS = 60
-
-const showFoundChange = (target: string, attempts: number, generation: number, stale: GitState | null): void => {
-  if (generation !== changeGeneration) {
-    return
-  }
+const showFoundChange = (path: string, stale: GitState | null): boolean => {
   const { state, displayRoot } = useGitStore.getState()
   const current = state === stale ? null : state
   const root = current ? (displayRoot ?? current.root) : ''
-  const find = (changes: GitFileChange[]): GitFileChange | undefined => changes.find((change) => withoutTrailingSlash(absolutePath(root, change.path)).toLowerCase() === target)
+  const find = (changes: GitFileChange[]): GitFileChange | undefined => changes.find((change) => sameFolder(absolutePath(root, change.path), path))
   const unstaged = find(current?.unstaged ?? [])
   const change = unstaged ?? find(current?.staged ?? [])
   if (change) {
     showChange(change, unstaged ? GitDiffSource.Unstaged : GitDiffSource.Staged)
-  } else if (attempts > 1) {
-    setTimeout(() => showFoundChange(target, attempts - 1, generation, stale), REVEAL_RETRY_MS)
-  } else {
-    useHostStore.getState().setStatus('Aucune modification Git de ce fichier à afficher.')
   }
+  return change !== undefined
 }
+
+const reportMissingChange = (): void => useHostStore.getState().setStatus('Aucune modification Git de ce fichier à afficher.')
 
 export const showFileChanges = (path: string): void => {
   const { path: followed, state } = useGitStore.getState()
   const stale = followed === '' ? state : null
   showPanelView(RightPanelView.Git)
-  changeGeneration += 1
-  showFoundChange(withoutTrailingSlash(path).toLowerCase(), CHANGE_ATTEMPTS, changeGeneration, stale)
+  stopChangeSearch()
+  stopChangeSearch = watchUntil(useGitStore.subscribe, () => showFoundChange(path, stale), CHANGE_TIMEOUT_MS, reportMissingChange)
 }
 
 export const openWorkspaceNotes = (workspaceId: string): void => {
-  const store = useSessionStore.getState()
-  store.selectWorkspace(workspaceId)
-  const session = useSessionStore.getState().session
-  const workspace = session ? activeWorkspace(session) : undefined
-  if (workspace && !activeTab(workspace).explorer) {
-    store.toggleExplorer()
-  }
-  showPanelView(RightPanelView.Notes)
+  useSessionStore.getState().selectWorkspace(workspaceId)
+  openPanelView(RightPanelView.Notes)
 }
 
 export const hideGitGraph = (): void => {

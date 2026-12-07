@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Tily.Core.Mcp;
 using Tily.Core.Tests.Terminal;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Mcp;
 
@@ -21,7 +22,7 @@ public sealed class McpEndToEndTests : IClassFixture<McpEndToEndTests.HostFixtur
         _host = host;
     }
 
-    [Fact]
+    [MacFact]
     public async Task CallTool_WhenTilyMcpRunsInsidePane_ThenRequestReachesWebAndAnswerReturns()
     {
         await _host.CreatePaneAsync("pane-mcp");
@@ -33,7 +34,7 @@ public sealed class McpEndToEndTests : IClassFixture<McpEndToEndTests.HostFixtur
         Assert.Contains(_host.Requests, request => request["pane"]?.GetValue<string>() == "pane-mcp");
     }
 
-    [Fact]
+    [MacFact]
     public async Task Send_WhenClientIsOutsidePane_ThenRefused()
     {
         await _host.CreatePaneAsync("pane-cible");
@@ -45,7 +46,7 @@ public sealed class McpEndToEndTests : IClassFixture<McpEndToEndTests.HostFixtur
         Assert.Equal(requestsBefore, _host.Requests.Count);
     }
 
-    [Fact]
+    [MacFact]
     public async Task CallTool_WhenPaneSpoofedFromAnotherPane_ThenRefused()
     {
         await _host.CreatePaneAsync("pane-source");
@@ -110,7 +111,7 @@ public sealed class McpEndToEndTests : IClassFixture<McpEndToEndTests.HostFixtur
                 """{"jsonrpc":"2.0","method":"notifications/initialized"}""",
                 """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"tily_layout","arguments":{}}}"""
             ]);
-            var mcp = Path.Combine(AppContext.BaseDirectory, ClaudeMcpInstaller.ExecutableName);
+            var mcp = Path.Combine(AppContext.BaseDirectory, McpExecutable.Name);
             Send(new JsonObject { ["type"] = "terminal.input", ["pane"] = paneId, ["data"] = $"(cat '{input}'; sleep 20) | {environmentPrefix}'{mcp}' > '{output}' 2>&1 &\r" });
 
             JsonObject? result = null;
@@ -206,17 +207,5 @@ public sealed class McpEndToEndTests : IClassFixture<McpEndToEndTests.HostFixtur
         }
     }
 
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        var clock = Stopwatch.StartNew();
-        while (!condition())
-        {
-            if (clock.Elapsed > Timeout)
-            {
-                throw new TimeoutException("Condition non remplie dans le délai imparti.");
-            }
-
-            await Task.Delay(100);
-        }
-    }
+    private static Task WaitForAsync(Func<bool> condition) => Eventually.UntilAsync(condition, Timeout);
 }

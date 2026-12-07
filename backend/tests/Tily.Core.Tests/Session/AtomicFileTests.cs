@@ -1,29 +1,30 @@
 using Tily.Core.Session;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Session;
 
 public sealed class AtomicFileTests : IDisposable
 {
-    private readonly string _directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "tily-tests-" + Guid.NewGuid().ToString("N"))).FullName;
+    private readonly TemporaryDirectory _directory = new(create: true);
 
-    [Fact]
+    [MacFact]
     public void Write_WhenFileExists_ThenReplacesContentWithoutLeavingTemporaryFile()
     {
-        var filePath = Path.Combine(_directory, "réglages.json");
+        var filePath = Path.Combine(_directory.Path, "réglages.json");
         File.WriteAllText(filePath, "ancien");
 
         AtomicFile.Write(filePath, "nouveau");
 
         Assert.Equal("nouveau", File.ReadAllText(filePath));
-        Assert.Equal([filePath], Directory.GetFiles(_directory));
+        Assert.Equal([filePath], Directory.GetFiles(_directory.Path));
     }
 
-    [Fact]
+    [MacFact]
     public void Write_WhenFileIsSymbolicLink_ThenKeepsLinkAndWritesTarget()
     {
-        var target = Path.Combine(_directory, "cible.json");
-        var link = Path.Combine(_directory, "lien.json");
+        var target = Path.Combine(_directory.Path, "cible.json");
+        var link = Path.Combine(_directory.Path, "lien.json");
         File.WriteAllText(target, "ancien");
         File.CreateSymbolicLink(link, target);
 
@@ -33,10 +34,10 @@ public sealed class AtomicFileTests : IDisposable
         Assert.Equal("nouveau", File.ReadAllText(target));
     }
 
-    [Fact]
+    [MacFact]
     public void Write_WhenFileHasRestrictedMode_ThenKeepsMode()
     {
-        var filePath = Path.Combine(_directory, "secret.json");
+        var filePath = Path.Combine(_directory.Path, "secret.json");
         File.WriteAllText(filePath, "ancien");
         File.SetUnixFileMode(filePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
 
@@ -45,11 +46,5 @@ public sealed class AtomicFileTests : IDisposable
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(filePath));
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_directory))
-        {
-            Directory.Delete(_directory, true);
-        }
-    }
+    public void Dispose() => _directory.Dispose();
 }

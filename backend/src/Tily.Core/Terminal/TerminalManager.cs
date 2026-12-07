@@ -11,14 +11,13 @@ public sealed class TerminalManager : IDisposable
     private readonly ConcurrentDictionary<string, TerminalSession> _sessions = new();
     private static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(3);
     private readonly string _integrationDirectory;
-    private ShellPathsModel _paths;
+    private ShellPathsModel _paths = ShellPathsModel.Empty;
     private TerminalSettingsModel _terminalSettings = TerminalSettingsModel.Default;
     private int _integrationPrepared;
 
-    public TerminalManager(ShellPathsModel? paths = null, string? integrationDirectory = null)
+    public TerminalManager(string integrationDirectory)
     {
-        _paths = paths ?? ShellPathsModel.Empty;
-        _integrationDirectory = integrationDirectory ?? Path.Combine(Path.GetTempPath(), "tily-shell-integration");
+        _integrationDirectory = integrationDirectory;
     }
 
     public void UpdatePaths(ShellPathsModel paths) => _paths = paths;
@@ -50,20 +49,38 @@ public sealed class TerminalManager : IDisposable
             Columns = Math.Max(columns, 20),
             Rows = Math.Max(rows, 5)
         });
-        session.OutputReceived += data => OutputReceived?.Invoke(paneId, data);
-        session.CurrentDirectoryChanged += path => CurrentDirectoryChanged?.Invoke(paneId, path);
-        session.DevServerDetected += url => DevServerDetected?.Invoke(paneId, url);
+        _sessions[paneId] = session;
+        session.OutputReceived += data =>
+        {
+            if (IsCurrent(paneId, session))
+            {
+                OutputReceived?.Invoke(paneId, data);
+            }
+        };
+        session.CurrentDirectoryChanged += path =>
+        {
+            if (IsCurrent(paneId, session))
+            {
+                CurrentDirectoryChanged?.Invoke(paneId, path);
+            }
+        };
+        session.DevServerDetected += url =>
+        {
+            if (IsCurrent(paneId, session))
+            {
+                DevServerDetected?.Invoke(paneId, url);
+            }
+        };
         session.Exited += code =>
         {
-            if (_sessions.TryGetValue(paneId, out var current) && ReferenceEquals(current, session))
+            if (IsCurrent(paneId, session))
             {
                 Exited?.Invoke(paneId, code);
             }
         };
-        _sessions[paneId] = session;
         if (!string.IsNullOrWhiteSpace(initialCommand))
         {
-            RunWhenReady(session, shellId, initialCommand);
+            RunWhenReady(session, initialCommand);
         }
 
         return session;
@@ -101,15 +118,9 @@ public sealed class TerminalManager : IDisposable
         }
     }
 
-    private static void RunWhenReady(TerminalSession session, string shellId, string command)
+    private static void RunWhenReady(TerminalSession session, string command)
     {
         var input = Encoding.UTF8.GetBytes(command.ReplaceLineEndings(" ").Trim() + "\r");
-        if (!ShellCatalog.ReportsCurrentDirectory(shellId))
-        {
-            session.Write(input);
-            return;
-        }
-
         var pending = 1;
         session.CurrentDirectoryChanged += _ =>
         {
@@ -145,11 +156,10 @@ public sealed class TerminalManager : IDisposable
             return activity;
         }
 
-        var snapshot = ProcessTree.Snapshot();
-        var index = new ProcessSnapshotIndex(snapshot);
+        var index = ProcessTree.RecentIndex();
         foreach (var session in sessions)
         {
-            var processes = session.ActiveProcessNames(snapshot, index);
+            var processes = session.ActiveProcessNames(index);
             if (processes.Count > 0)
             {
                 activity.Add(new PaneActivityModel(session.PaneId, processes));
@@ -173,23 +183,21 @@ public sealed class TerminalManager : IDisposable
             return [];
         }
 
-        var snapshot = ProcessTree.Snapshot();
-        var index = new ProcessSnapshotIndex(snapshot);
-        return sessions.Select(session => Probe(session, snapshot, index)).ToList();
+        var index = ProcessTree.RecentIndex();
+        return sessions.Select(session => Probe(session, index)).ToList();
     }
 
-    private static PaneProbeModel Probe(TerminalSession session, IReadOnlyList<ProcessEntryModel> snapshot, ProcessSnapshotIndex index)
+    private static PaneProbeModel Probe(TerminalSession session, ProcessSnapshotIndex index)
     {
-        var processes = session.ActiveProcesses(snapshot, index);
+        var processes = session.ActiveProcesses(index);
         return new PaneProbeModel(session.PaneId, session.StartedAtUtc, TerminalSession.NamesOf(processes), processes.Select(process => process.Id).ToList());
     }
 
-    public IReadOnlyDictionary<string, IReadOnlyList<int>> PaneProcessIds(IReadOnlyList<ProcessEntryModel> snapshot)
+    public IReadOnlyDictionary<string, IReadOnlyList<int>> PaneProcessIds(ProcessSnapshotIndex index)
     {
-        var index = new ProcessSnapshotIndex(snapshot);
         return _sessions.Values
             .Where(session => !session.HasExited)
-            .ToDictionary(session => session.PaneId, session => (IReadOnlyList<int>)[session.ProcessId, .. session.Members(index).Select(entry => entry.Id)]);
+            .ToDictionary(session => session.PaneId, session => session.ProcessIds(index));
     }
 
     public bool PaneOwnsProcess(string paneId, int processId) =>
@@ -197,6 +205,9 @@ public sealed class TerminalManager : IDisposable
 
     public TerminalSession Require(string paneId) =>
         _sessions.TryGetValue(paneId, out var session) ? session : throw new InvalidOperationException($"Aucun terminal pour le pane {paneId}.");
+
+    private bool IsCurrent(string paneId, TerminalSession session) =>
+        _sessions.TryGetValue(paneId, out var current) && ReferenceEquals(current, session);
 
     public void Stop(string paneId)
     {
@@ -209,11 +220,13 @@ public sealed class TerminalManager : IDisposable
     public void Dispose()
     {
         var closing = new List<Task>();
-        foreach (var paneId in _sessions.Keys.ToList())
+        var paneIds = _sessions.Keys.ToList();
+        var index = paneIds.Count > 0 ? new ProcessSnapshotIndex(ProcessTree.Snapshot()) : null;
+        foreach (var paneId in paneIds)
         {
             if (_sessions.TryRemove(paneId, out var session))
             {
-                closing.Add(session.BeginClose());
+                closing.Add(session.BeginClose(index));
             }
         }
 

@@ -1,5 +1,6 @@
 using Tily.Core.Browser;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Browser;
 
@@ -32,7 +33,7 @@ public sealed class BrowserAddressTests
         Assert.Equal(BrowserAddress.Blank, url);
     }
 
-    [Fact]
+    [MacFact]
     public void Normalize_WhenAbsolutePath_ThenFileUrl()
     {
         var url = BrowserAddress.Normalize("/Rapports/été.html");

@@ -113,7 +113,6 @@ public sealed class McpPipeServer : IDisposable
                 var response = await RespondAsync(request is null ? null : request with { PeerProcessId = McpPeer.ProcessIdOf(stream) }, token);
                 await stream.WriteAsync(McpPipe.Line(response), token);
                 await stream.FlushAsync(token);
-                stream.WaitForPipeDrain();
             }
             catch (Exception exception) when (exception is IOException or OperationCanceledException or ObjectDisposedException)
             {

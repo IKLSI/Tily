@@ -1,16 +1,17 @@
 using Tily.Core.Session;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Session;
 
 public sealed class SessionRepositoryTests : IDisposable
 {
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "tily-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _directory = new();
 
     [Fact]
     public void Load_WhenNoFile_ThenReturnsNothingWithoutError()
     {
-        var repository = new SessionRepository(_directory);
+        var repository = new SessionRepository(_directory.Path);
 
         var loaded = repository.Load();
 
@@ -19,9 +20,9 @@ public sealed class SessionRepositoryTests : IDisposable
     }
 
     [Fact]
-    public void Save_ThenLoad_RoundTripsTheSession()
+    public void Save_WhenReloaded_ThenRoundTripsTheSession()
     {
-        var repository = new SessionRepository(_directory);
+        var repository = new SessionRepository(_directory.Path);
         var session = SessionFactory.Initial();
         session.Workspaces[0].Name = "Projet A";
 
@@ -35,9 +36,9 @@ public sealed class SessionRepositoryTests : IDisposable
     }
 
     [Fact]
-    public void Save_ThenLoad_KeepsTheAgentOwnerOfTabsAndPanes()
+    public void Save_WhenReloaded_ThenKeepsTheAgentOwnerOfTabsAndPanes()
     {
-        var repository = new SessionRepository(_directory);
+        var repository = new SessionRepository(_directory.Path);
         var session = SessionFactory.Initial();
         var tab = session.Workspaces[0].Tabs[0];
         tab.Owner = "pane-de-claude";
@@ -53,7 +54,7 @@ public sealed class SessionRepositoryTests : IDisposable
     [Fact]
     public void Save_WhenInvalid_ThenRefusesAndKeepsPreviousFile()
     {
-        var repository = new SessionRepository(_directory);
+        var repository = new SessionRepository(_directory.Path);
         repository.Save(SessionFactory.Initial());
         var invalid = SessionFactory.Initial();
         invalid.Active = "inconnu";
@@ -67,7 +68,7 @@ public sealed class SessionRepositoryTests : IDisposable
     [Fact]
     public void Load_WhenFileCorrupted_ThenQuarantinesItAndReportsError()
     {
-        var repository = new SessionRepository(_directory);
+        var repository = new SessionRepository(_directory.Path);
         File.WriteAllText(repository.FilePath, "{ pas du json");
 
         var loaded = repository.Load();
@@ -75,13 +76,13 @@ public sealed class SessionRepositoryTests : IDisposable
         Assert.Null(loaded.Session);
         Assert.Contains("copie conservée", loaded.Error);
         Assert.False(File.Exists(repository.FilePath));
-        Assert.Single(Directory.GetFiles(_directory, "session.corrompu-*.json"));
+        Assert.Single(Directory.GetFiles(_directory.Path, "session.corrompu-*.json"));
     }
 
-    [Fact]
+    [MacFact]
     public void Load_WhenFileEmptiedAfterTwoSaves_ThenRestoresPreviousSave()
     {
-        var repository = new SessionRepository(_directory);
+        var repository = new SessionRepository(_directory.Path);
         var first = SessionFactory.Initial();
         first.Workspaces[0].Name = "Avant-dernier";
         repository.Save(first);
@@ -94,15 +95,15 @@ public sealed class SessionRepositoryTests : IDisposable
 
         Assert.Equal("Avant-dernier", loaded.Session!.Workspaces[0].Name);
         Assert.Contains("L’avant-dernier enregistrement de la session a été restauré.", loaded.Error);
-        Assert.Single(Directory.GetFiles(_directory, "session.corrompu-*.json"));
+        Assert.Single(Directory.GetFiles(_directory.Path, "session.corrompu-*.json"));
     }
 
-    [Fact]
+    [MacFact]
     public void Save_WhenPreviousCopyReadOnly_ThenStillWritesTheSession()
     {
-        var repository = new SessionRepository(_directory);
+        var repository = new SessionRepository(_directory.Path);
         repository.Save(SessionFactory.Initial());
-        var previous = Path.Combine(_directory, SessionRepository.PreviousFileName);
+        var previous = Path.Combine(_directory.Path, SessionRepository.PreviousFileName);
         File.WriteAllText(previous, "{}");
         File.SetAttributes(previous, FileAttributes.ReadOnly);
         var session = SessionFactory.Initial();
@@ -118,21 +119,31 @@ public sealed class SessionRepositoryTests : IDisposable
     [Fact]
     public void Load_WhenSessionInvalid_ThenQuarantinesItWithTheValidationError()
     {
-        var repository = new SessionRepository(_directory);
+        var repository = new SessionRepository(_directory.Path);
         File.WriteAllText(repository.FilePath, """{ "version": 2, "workspaces": [], "active": "fantome" }""");
 
         var loaded = repository.Load();
 
         Assert.Null(loaded.Session);
         Assert.Contains("Workspace actif invalide.", loaded.Error);
-        Assert.Single(Directory.GetFiles(_directory, "session.corrompu-*.json"));
+        Assert.Single(Directory.GetFiles(_directory.Path, "session.corrompu-*.json"));
     }
 
-    public void Dispose()
+    [Fact]
+    public void Load_WhenFileLocked_ThenOpensRescueSessionWithUnreadableReason()
     {
-        if (Directory.Exists(_directory))
+        var repository = new SessionRepository(_directory.Path);
+        repository.Save(SessionFactory.Initial());
+        SessionLoadResultModel loaded;
+
+        using (new FileStream(repository.FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            Directory.Delete(_directory, true);
+            loaded = repository.Load();
         }
+
+        Assert.Null(loaded.Session);
+        Assert.Contains("Fichier de session illisible.", loaded.Error);
     }
+
+    public void Dispose() => _directory.Dispose();
 }

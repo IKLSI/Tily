@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent } from 'react'
+import { DialogBackdrop } from '../../../components/DialogBackdrop'
+import { DialogLayer, DialogPlacement } from '../../../components/dialogLayout'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { closeColorDialog, setProjectColor, setTabColor, setWorkspaceColor, workspacePath } from '../appearanceActions'
 import type { FolderProject } from '../../../bridge/appearanceMessages'
 import { findWorkspace, type Tab, type Workspace } from '../../../model/session'
@@ -41,11 +43,6 @@ function ColorContent({ workspace, tab, folder }: ColorContentProps) {
     closeRef.current?.focus()
   }, [])
 
-  const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.target === event.currentTarget) {
-      closeColorDialog()
-    }
-  }
   const handleScopeChange = (event: ChangeEvent<HTMLInputElement>) => setScope(event.target.value as ColorScope)
   const handleColorChange = (color: string | undefined) => {
     if (tab) {
@@ -58,7 +55,7 @@ function ColorContent({ workspace, tab, folder }: ColorContentProps) {
   }
 
   return (
-    <div className="absolute inset-0 z-40 flex items-start justify-center bg-black/30 backdrop-blur-[3px] pt-[12vh]" onPointerDown={handleBackdropPointerDown}>
+    <DialogBackdrop layer={DialogLayer.Alert} placement={DialogPlacement.Center} onDismiss={closeColorDialog}>
       <div role="dialog" aria-label={title} className="flex w-[460px] max-w-[94vw] flex-col rounded-tily-lg border border-tily-line bg-tily-raised shadow-tily-dialog" onKeyDown={keepTabInside}>
         <div className="flex items-center gap-1.5 border-b border-tily-line px-4 py-3">
           <h2 className="min-w-0 truncate text-tily-lg font-semibold text-tily-ink">{title}</h2>
@@ -86,7 +83,7 @@ function ColorContent({ workspace, tab, folder }: ColorContentProps) {
           </button>
         </div>
       </div>
-    </div>
+    </DialogBackdrop>
   )
 }
 

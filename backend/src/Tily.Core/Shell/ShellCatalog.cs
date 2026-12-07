@@ -40,6 +40,4 @@ public static class ShellCatalog
     }
 
     public static bool IsKnown(string? shellId) => shellId is DefaultShellId or BashShellId;
-
-    public static bool ReportsCurrentDirectory(string shellId) => IsKnown(shellId);
 }

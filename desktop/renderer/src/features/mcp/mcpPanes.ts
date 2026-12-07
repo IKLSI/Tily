@@ -1,6 +1,7 @@
 import { isBrowserPane, panesOf, type Pane, type Session, type Tab, type Workspace } from '../../model/session'
 import { useSessionStore } from '../../stores/sessionStore'
-import { terminalRegistry, type TerminalHandle } from '../terminal/terminalRegistry'
+import { terminalRegistry } from '../terminal/terminalRegistry'
+import type { TerminalHandle } from '../terminal/terminalHandle'
 
 export interface PanePlace {
   workspace: Workspace

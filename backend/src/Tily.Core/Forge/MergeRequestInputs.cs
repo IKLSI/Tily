@@ -20,7 +20,7 @@ public static class MergeRequestInputs
         var target = RequireBranch(input.TargetBranch, "cible");
         if (source == target)
         {
-            throw new ForgeException("La branche source et la branche cible sont identiques.");
+            throw new ForgeException(ForgeErrors.SameBranches);
         }
 
         var title = input.Title?.Trim() ?? string.Empty;

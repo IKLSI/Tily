@@ -1,35 +1,31 @@
 import { bridge } from '../../bridge/bridge'
 import type { PaneActivity } from '../../bridge/messages'
+import { awaitReply, dispatchReply } from '../../bridge/requestListeners'
 
 const ANSWER_TIMEOUT_MS = 3000
+const ACTIVITY_RESULT = 'terminal.activityResult'
+const NO_ACTIVITY_ANSWER = 'Tily n’a pas obtenu l’activité des terminaux à temps.'
 
-const waiting = new Map<number, (panes: PaneActivity[]) => void>()
-let nextRequest = 1
+interface ActivityAnswer {
+  panes: PaneActivity[]
+}
 
-export const queryActivity = (paneIds: string[]): Promise<PaneActivity[]> => {
+export const queryActivityOrTimeout = (paneIds: string[]): Promise<PaneActivity[] | null> => {
   if (paneIds.length === 0 || !bridge.available) {
     return Promise.resolve([])
   }
-  const request = nextRequest++
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      waiting.delete(request)
-      resolve([])
-    }, ANSWER_TIMEOUT_MS)
-    waiting.set(request, (panes) => {
-      clearTimeout(timer)
-      resolve(panes)
-    })
-    bridge.send({ type: 'terminal.activity', panes: paneIds, request })
-  })
+  return awaitReply<ActivityAnswer>((request) => bridge.send({ type: 'terminal.activity', panes: paneIds, request }), {
+    type: ACTIVITY_RESULT,
+    timeoutMs: ANSWER_TIMEOUT_MS,
+    timeoutError: NO_ACTIVITY_ANSWER,
+  }).then(
+    ({ panes }) => panes,
+    () => null,
+  )
 }
 
-export const receiveQueriedActivity = (request: number | undefined, panes: PaneActivity[]): boolean => {
-  const answer = request ? waiting.get(request) : undefined
-  if (!request || !answer) {
-    return false
-  }
-  waiting.delete(request)
-  answer(panes)
-  return true
+export const queryActivity = async (paneIds: string[]): Promise<PaneActivity[]> => (await queryActivityOrTimeout(paneIds)) ?? []
+
+export const receiveQueriedActivity = (request: number | undefined, panes: PaneActivity[]): void => {
+  dispatchReply(ACTIVITY_RESULT, request, { panes })
 }

@@ -47,8 +47,6 @@ internal static class TilyTools
         + "L’attente s’arrête au plus tard après timeoutSeconds, ou dès que la commande suivie se termine sans afficher le texte, "
         + "ou que le shell se ferme ; le résultat dit lequel et rend la fin de l’écran. Préférez cet outil à un sleep.";
 
-    private const string PaneDescription = "Identifiant du pane, donné par tily_layout.";
-
     public static McpServerPrimitiveCollection<McpServerTool> Collection() =>
     [
         McpServerTool.Create((Func<CancellationToken, Task<CallToolResult>>)LayoutAsync, ReadOnly("tily_layout", "Disposition de Tily", LayoutDescription)),
@@ -60,22 +58,14 @@ internal static class TilyTools
         .. TilyBrowserTools.Tools()
     ];
 
-    private static McpServerToolCreateOptions ReadOnly(string name, string title, string description) => new()
-    {
-        Name = name,
-        Title = title,
-        Description = description,
-        ReadOnly = true,
-        Idempotent = true,
-        Destructive = false,
-        OpenWorld = false
-    };
+    private static McpServerToolCreateOptions ReadOnly(string name, string title, string description) =>
+        TilyToolOptions.Of(name, title, description, readOnly: true, idempotent: true);
 
     private static Task<CallToolResult> LayoutAsync(CancellationToken token) =>
         TilyConnection.CallAsync(McpLayout.Tool, null, token);
 
     private static Task<CallToolResult> ReadPaneAsync(
-        [Description(PaneDescription)] string pane,
+        [Description(TilyToolOptions.PaneDescription)] string pane,
         [Description("Nombre de dernières lignes à lire, de 1 à 2000.")] int lines = McpReadPane.DefaultLines,
         [Description("Lire la sortie complète de la dernière commande terminée au lieu des dernières lignes.")] bool lastCommand = false,
         [Description("Identifiant d’une commande rendu par tily_commands : lire sa sortie complète.")] int? commandId = null,
@@ -90,7 +80,7 @@ internal static class TilyTools
         TilyConnection.CallAsync(McpCommands.Tool, TilyConnection.Arguments(("pane", pane), ("failedOnly", failedOnly), ("limit", McpCommands.Limit(limit))), token);
 
     private static Task<CallToolResult> WaitForAsync(
-        [Description(PaneDescription)] string pane,
+        [Description(TilyToolOptions.PaneDescription)] string pane,
         [Description("Texte attendu, sans tenir compte de la casse ; absent : attendre la fin de la commande en cours.")] string? pattern = null,
         [Description("Interpréter pattern comme une expression régulière JavaScript.")] bool regex = false,
         [Description("Délai maximal d’attente en secondes, de 1 à 300.")] int timeoutSeconds = McpWaitFor.DefaultTimeoutSeconds,

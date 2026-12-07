@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using Tily.Core.Session;
 
 namespace Tily.Core.Updates;
 
@@ -18,19 +19,19 @@ public sealed class UpdateClient(HttpClient http)
 
     public async Task<UpdateReleaseModel> LatestAsync(CancellationToken cancellationToken)
     {
-        return ReleaseParser.Parse(await ReadApiAsync(UpdateSource.LatestReleaseUrl, cancellationToken));
+        return ReleaseParser.Parse(await ReadApiAsync(UpdateSource.LatestReleaseUrl, cancellationToken).ConfigureAwait(false));
     }
 
     public async Task<IReadOnlyList<ReleaseHistoryModel>> HistoryAsync(CancellationToken cancellationToken) =>
-        ReleaseParser.ParseHistory(await ReadApiAsync(UpdateSource.HistoryUrl, cancellationToken));
+        ReleaseParser.ParseHistory(await ReadApiAsync(UpdateSource.HistoryUrl, cancellationToken).ConfigureAwait(false));
 
     private async Task<string> ReadApiAsync(string url, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
-        using var response = await SendAsync(request, cancellationToken);
-        return await response.Content.ReadAsStringAsync(cancellationToken);
+        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
+        return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<string> DownloadAsync(UpdateAssetModel asset, string directory, Action<long, long> progress, CancellationToken cancellationToken)
@@ -39,20 +40,22 @@ public sealed class UpdateClient(HttpClient http)
         var target = Path.Combine(directory, asset.Name);
         var partial = target + PartialExtension;
         using var request = new HttpRequestMessage(HttpMethod.Get, asset.Url);
-        using var response = await SendAsync(request, cancellationToken, HttpCompletionOption.ResponseHeadersRead);
+        using var response = await SendAsync(request, cancellationToken, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
         var total = response.Content.Headers.ContentLength ?? asset.Size;
         string digest;
         try
         {
-            await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
-            await using var file = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None, BufferSize, true);
+            var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            await using var sourceDisposal = source.ConfigureAwait(false);
+            var file = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None, BufferSize, true);
+            await using var fileDisposal = file.ConfigureAwait(false);
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             var buffer = new byte[BufferSize];
             long received = 0;
             int read;
-            while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+            while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
             {
-                await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                 hash.AppendData(buffer, 0, read);
                 received += read;
                 progress(received, total);
@@ -62,13 +65,13 @@ public sealed class UpdateClient(HttpClient http)
         }
         catch
         {
-            DeleteQuietly(partial);
+            AtomicFile.DeleteQuietly(partial);
             throw;
         }
 
         if (!string.Equals(digest, asset.Sha256, StringComparison.OrdinalIgnoreCase))
         {
-            DeleteQuietly(partial);
+            AtomicFile.DeleteQuietly(partial);
             throw new UpdateException("L’installeur téléchargé ne correspond pas à l’empreinte SHA-256 publiée : fichier supprimé, rien n’a été installé.");
         }
 
@@ -85,7 +88,7 @@ public sealed class UpdateClient(HttpClient http)
 
         foreach (var file in Directory.EnumerateFiles(directory))
         {
-            DeleteQuietly(file);
+            AtomicFile.DeleteQuietly(file);
         }
     }
 
@@ -94,7 +97,7 @@ public sealed class UpdateClient(HttpClient http)
         HttpResponseMessage response;
         try
         {
-            response = await http.SendAsync(request, completion, cancellationToken);
+            response = await http.SendAsync(request, completion, cancellationToken).ConfigureAwait(false);
         }
         catch (HttpRequestException exception)
         {
@@ -118,16 +121,5 @@ public sealed class UpdateClient(HttpClient http)
             HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests => "GitHub limite le nombre de vérifications : réessayez dans une heure.",
             _ => $"GitHub a répondu {(int)status} ({status})."
         });
-    }
-
-    private static void DeleteQuietly(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-        }
     }
 }

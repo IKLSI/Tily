@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { SettingsSection } from '../features/settings/components/settingsSections'
+import { SettingsSection } from '../model/settingsSections'
 import type { PaneEdge } from '../model/session'
 
 export enum RenameOrigin {

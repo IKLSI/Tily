@@ -58,7 +58,7 @@ public static class GitBranchCommands
                 output = repository.Run("switch", name);
                 break;
             case RemoteTarget:
-                var remote = GitRefsReader.RemoteOf(repository.Remotes(), name) ?? throw new GitCommandException($"Branche distante inconnue : « {name} ».", string.Empty);
+                var remote = GitRefNames.RemoteOf(repository.Remotes(), name) ?? throw new GitCommandException($"Branche distante inconnue : « {name} ».", string.Empty);
                 label = name[(remote.Length + 1)..];
                 if (label == branchBefore)
                 {

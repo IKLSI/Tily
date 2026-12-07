@@ -1,5 +1,6 @@
 using Tily.Core.Worktrees;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Worktrees;
 
@@ -16,7 +17,7 @@ public sealed class WorktreeTargetTests
         Assert.Equal(expected, slug);
     }
 
-    [Fact]
+    [MacFact]
     public void PathFor_WhenBranchGiven_ThenJoinsProjectAndSlug()
     {
         var path = WorktreeTarget.PathFor("/Files/Projects/worktrees", "tily", "feat/worktrees");
@@ -24,7 +25,7 @@ public sealed class WorktreeTargetTests
         Assert.Equal("/Files/Projects/worktrees/tily-worktrees", path);
     }
 
-    [Fact]
+    [MacFact]
     public void FolderFor_WhenFolderEmpty_ThenDerivesFromProjectsRoot()
     {
         var folder = WorktreeSettingsModel.Default.FolderFor("/Projets");

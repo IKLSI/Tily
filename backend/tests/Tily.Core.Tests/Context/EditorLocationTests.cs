@@ -1,11 +1,12 @@
 using Tily.Core.Context;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Context;
 
 public sealed class EditorLocationTests
 {
-    [Fact]
+    [MacFact]
     public void Resolve_WhenRelativePath_ThenCombinesWithFolder()
     {
         var path = EditorLocation.Resolve("/Users/moi/Projets/dépôt", "src/app.ts");
@@ -13,7 +14,7 @@ public sealed class EditorLocationTests
         Assert.Equal("/Users/moi/Projets/dépôt/src/app.ts", path);
     }
 
-    [Fact]
+    [MacFact]
     public void Resolve_WhenParentPath_ThenNormalizes()
     {
         var path = EditorLocation.Resolve("/Users/moi/Projets/dépôt/web", "../src/Program.cs");
@@ -21,7 +22,7 @@ public sealed class EditorLocationTests
         Assert.Equal("/Users/moi/Projets/dépôt/src/Program.cs", path);
     }
 
-    [Fact]
+    [MacFact]
     public void Resolve_WhenAbsolutePath_ThenIgnoresFolder()
     {
         var path = EditorLocation.Resolve("/Users/moi/ailleurs", "/Users/moi/dépôt/a.cs");
@@ -69,7 +70,7 @@ public sealed class EditorLocationTests
         Assert.Equal(["/Users/moi/dépôt/a.cs"], arguments);
     }
 
-    [Fact]
+    [MacFact]
     public void ResolveExisting_WhenGitDiffSidePrefix_ThenFallsBackToFileWithoutPrefix()
     {
         var path = EditorLocation.ResolveExisting("/Users/moi/dépôt", "b/web/src/a.ts", candidate => candidate == "/Users/moi/dépôt/web/src/a.ts");
@@ -77,7 +78,7 @@ public sealed class EditorLocationTests
         Assert.Equal("/Users/moi/dépôt/web/src/a.ts", path);
     }
 
-    [Fact]
+    [MacFact]
     public void ResolveExisting_WhenPrefixedFolderExists_ThenKeepsIt()
     {
         var path = EditorLocation.ResolveExisting("/Users/moi/dépôt", "a/b.ts", candidate => candidate == "/Users/moi/dépôt/a/b.ts");
@@ -85,7 +86,7 @@ public sealed class EditorLocationTests
         Assert.Equal("/Users/moi/dépôt/a/b.ts", path);
     }
 
-    [Fact]
+    [MacFact]
     public void ResolveExisting_WhenSpacedPathExists_ThenKeepsIt()
     {
         var path = EditorLocation.ResolveExisting("/Users/moi/ailleurs", "/Users/moi/Projet T/src/a.cs", candidate => candidate == "/Users/moi/Projet T/src/a.cs");
@@ -93,7 +94,7 @@ public sealed class EditorLocationTests
         Assert.Equal("/Users/moi/Projet T/src/a.cs", path);
     }
 
-    [Fact]
+    [MacFact]
     public void ResolveExisting_WhenSpacedPathIsSentence_ThenFallsBackToPathAfterSpace()
     {
         var path = EditorLocation.ResolveExisting("/Users/moi/dépôt", "/Users/moi/Projets then src/a.cs", candidate => candidate == "/Users/moi/dépôt/src/a.cs");
@@ -109,7 +110,7 @@ public sealed class EditorLocationTests
         Assert.Null(path);
     }
 
-    [Fact]
+    [MacFact]
     public void ExistingExactly_WhenDottedFolderPathExists_ThenReturnsIt()
     {
         var path = EditorLocation.ExistingExactly(null, "/Users/moi/Node.js Apps/index.ts", candidate => candidate == "/Users/moi/Node.js Apps/index.ts");

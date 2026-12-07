@@ -1,12 +1,12 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
-import { panesOf } from '../../../model/session'
+import { containsPane, findTab, findWorkspaceOfTab } from '../../../model/session'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { useUiStore, type PaneDropTarget, type TabDropTarget } from '../../../stores/uiStore'
 import { mergeTabIntoPane } from '../../terminal/tabMerge'
 import { trackPointerDrag } from '../../../components/pointerDrag'
 import { nearestEdge, sameDropTarget, samePaneDropTarget } from './dropGeometry'
 
-export { isDropTarget, sameDropTarget, samePaneDropTarget } from './dropGeometry'
+export { isDropTarget } from './dropGeometry'
 
 const SPRING_DELAY_MS = 600
 const PANE_SELECTOR = '[data-pane-id]'
@@ -23,7 +23,7 @@ interface SpringTarget {
   open: () => void
 }
 
-export const dropTargetAt = (x: number, y: number): TabDropTarget | null => {
+const dropTargetAt = (x: number, y: number): TabDropTarget | null => {
   const element = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-drop-workspace]')
   if (!element?.dataset.dropWorkspace) {
     return null
@@ -31,10 +31,13 @@ export const dropTargetAt = (x: number, y: number): TabDropTarget | null => {
   return { workspaceId: element.dataset.dropWorkspace, beforeTabId: element.dataset.dropTab }
 }
 
-const ownsPane = (tabId: string, paneId: string): boolean =>
-  useSessionStore.getState().session?.workspaces.some((workspace) => workspace.tabs.some((tab) => tab.id === tabId && panesOf(tab.tree).some((pane) => pane.id === paneId))) ?? false
+const ownsPane = (tabId: string, paneId: string): boolean => {
+  const { session } = useSessionStore.getState()
+  const tab = session ? findTab(session, tabId) : undefined
+  return tab !== undefined && containsPane(tab.tree, paneId)
+}
 
-export const paneDropTargetFor = (x: number, y: number, isExcluded: (paneId: string) => boolean): PaneDropTarget | null => {
+const paneDropTargetFor = (x: number, y: number, isExcluded: (paneId: string) => boolean): PaneDropTarget | null => {
   const element = document.elementFromPoint(x, y)?.closest<HTMLElement>(PANE_SELECTOR)
   const paneId = element?.dataset.paneId
   if (!element || !paneId || isExcluded(paneId)) {
@@ -45,7 +48,7 @@ export const paneDropTargetFor = (x: number, y: number, isExcluded: (paneId: str
 
 const showTab = (tabId: string): void => {
   const { session, selectWorkspace, selectTab } = useSessionStore.getState()
-  const workspace = session?.workspaces.find((candidate) => candidate.tabs.some((tab) => tab.id === tabId))
+  const workspace = session ? findWorkspaceOfTab(session, tabId) : undefined
   if (workspace) {
     selectWorkspace(workspace.id)
     selectTab(tabId)

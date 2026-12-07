@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Tily.Core.Session;
 
 namespace Tily.Core.Terminal;
@@ -22,33 +21,13 @@ public sealed class TerminalSettingsRepository
 {
     public const string FileName = "terminal.json";
 
-    private readonly string _filePath;
+    private readonly JsonSettingsFile<TerminalSettingsModel> _file;
 
-    public TerminalSettingsRepository(string directory)
-    {
-        Directory.CreateDirectory(directory);
-        _filePath = Path.Combine(directory, FileName);
-    }
+    public TerminalSettingsRepository(string directory) => _file = new JsonSettingsFile<TerminalSettingsModel>(directory, FileName, TerminalSettingsModel.Default);
 
-    public string FilePath => _filePath;
+    public string FilePath => _file.FilePath;
 
-    public TerminalSettingsModel Load()
-    {
-        if (!File.Exists(_filePath))
-        {
-            Save(TerminalSettingsModel.Default);
-            return TerminalSettingsModel.Default;
-        }
+    public TerminalSettingsModel Load() => _file.Load();
 
-        try
-        {
-            return JsonSerializer.Deserialize<TerminalSettingsModel>(File.ReadAllText(_filePath), SessionRepository.JsonOptions) ?? TerminalSettingsModel.Default;
-        }
-        catch (JsonException)
-        {
-            return TerminalSettingsModel.Default;
-        }
-    }
-
-    public void Save(TerminalSettingsModel settings) => AtomicFile.Write(_filePath, JsonSerializer.Serialize(settings, SessionRepository.JsonOptions));
+    public void Save(TerminalSettingsModel settings) => _file.Save(settings);
 }

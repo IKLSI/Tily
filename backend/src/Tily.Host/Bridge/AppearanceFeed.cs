@@ -1,6 +1,4 @@
-using System.Text.Json;
 using Tily.Core.Appearance;
-using Tily.Core.Session;
 using Tily.Core.Settings;
 
 namespace Tily.Host.Bridge;
@@ -11,8 +9,8 @@ public sealed class AppearanceFeed
     private readonly Action<object> _post;
     private readonly BackgroundQueue _queue;
     private IReadOnlyList<string> _paths = [];
-    private string? _postedState;
-    private string? _postedProjects;
+    private SerializedJson? _postedState;
+    private SerializedJson? _postedProjects;
 
     public AppearanceFeed(SettingsFeed settings, Action<object> post, Action<Exception> onError)
     {
@@ -23,8 +21,8 @@ public sealed class AppearanceFeed
 
     public object Hello()
     {
-        var state = AccentResolver.Resolve(_settings.Current.Appearance);
-        _postedState = JsonSerializer.Serialize(state, SessionRepository.JsonOptions);
+        var state = SerializedJson.Of(AccentResolver.Resolve(_settings.Current.Appearance));
+        _postedState = state;
         _queue.Enqueue(() => _postedProjects = null);
         return new { state, accentPresets = AccentPresets.All };
     }
@@ -45,7 +43,7 @@ public sealed class AppearanceFeed
                 Preview(command.Color, command.ColorScheme);
                 break;
             default:
-                throw new InvalidOperationException($"Commande inconnue : {command.Type}");
+                throw command.Unknown();
         }
     }
 
@@ -59,11 +57,10 @@ public sealed class AppearanceFeed
 
     private void PostTheme(AppearanceSettingsModel appearance)
     {
-        var state = AccentResolver.Resolve(appearance);
-        var serialized = JsonSerializer.Serialize(state, SessionRepository.JsonOptions);
-        if (serialized != _postedState)
+        var state = SerializedJson.Of(AccentResolver.Resolve(appearance));
+        if (!state.SameAs(_postedState))
         {
-            _postedState = serialized;
+            _postedState = state;
             _post(new { type = "appearance.theme", state });
         }
 
@@ -76,14 +73,13 @@ public sealed class AppearanceFeed
         var paths = _paths;
         _queue.Enqueue(() =>
         {
-            var projects = AccentResolver.ProjectsOf(settings, paths);
-            var serialized = JsonSerializer.Serialize(projects, SessionRepository.JsonOptions);
-            if (serialized == _postedProjects)
+            var projects = SerializedJson.Of(AccentResolver.ProjectsOf(settings, paths));
+            if (projects.SameAs(_postedProjects))
             {
                 return;
             }
 
-            _postedProjects = serialized;
+            _postedProjects = projects;
             _post(new { type = "appearance.projectsResolved", projects });
         });
     }

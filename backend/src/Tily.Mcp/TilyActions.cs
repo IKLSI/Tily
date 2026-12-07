@@ -51,30 +51,18 @@ internal static class TilyActions
     private const string ShellDescription = "Shell : zsh ou bash.";
     private const string CommandDescription = "Commande d’une ligne lancée dès la première invite du nouveau shell.";
     private const string ShowDescription = "Afficher l’élément créé et lui donner le focus clavier, même sans commande.";
-    private const string TargetPaneDescription = "Identifiant du pane, donné par tily_layout.";
 
     public static IEnumerable<McpServerTool> Tools() =>
     [
-        McpServerTool.Create((Func<string, string?, string?, string?, bool, CancellationToken, Task<CallToolResult>>)OpenWorkspaceAsync, Options("tily_open_workspace", "Ouvrir un workspace", OpenWorkspaceDescription, false, false)),
-        McpServerTool.Create((Func<string?, string?, string?, string?, string?, bool, CancellationToken, Task<CallToolResult>>)NewTabAsync, Options("tily_new_tab", "Ouvrir un onglet", NewTabDescription, false, false)),
-        McpServerTool.Create((Func<string?, string, string?, string?, string?, bool, CancellationToken, Task<CallToolResult>>)SplitAsync, Options("tily_split", "Partager un pane", SplitDescription, false, false)),
-        McpServerTool.Create((Func<string?, string?, string?, CancellationToken, Task<CallToolResult>>)FocusAsync, Options("tily_focus", "Afficher dans Tily", FocusDescription, false, true)),
-        McpServerTool.Create((Func<string, string?, string?, CancellationToken, Task<CallToolResult>>)RenameAsync, Options("tily_rename", "Renommer", RenameDescription, false, true)),
-        McpServerTool.Create((Func<string, string, CancellationToken, Task<CallToolResult>>)RunAsync, Options("tily_run", "Lancer une commande", RunDescription, true, false)),
-        McpServerTool.Create((Func<string, CancellationToken, Task<CallToolResult>>)InterruptAsync, Options("tily_interrupt", "Interrompre (Ctrl + C)", InterruptDescription, true, false)),
-        McpServerTool.Create((Func<string?, string?, CancellationToken, Task<CallToolResult>>)CloseAsync, Options("tily_close", "Fermer un pane ou un onglet", CloseDescription, true, false))
+        McpServerTool.Create((Func<string, string?, string?, string?, bool, CancellationToken, Task<CallToolResult>>)OpenWorkspaceAsync, TilyToolOptions.Of("tily_open_workspace", "Ouvrir un workspace", OpenWorkspaceDescription, destructive: true)),
+        McpServerTool.Create((Func<string?, string?, string?, string?, string?, bool, CancellationToken, Task<CallToolResult>>)NewTabAsync, TilyToolOptions.Of("tily_new_tab", "Ouvrir un onglet", NewTabDescription, destructive: true)),
+        McpServerTool.Create((Func<string?, string, string?, string?, string?, bool, CancellationToken, Task<CallToolResult>>)SplitAsync, TilyToolOptions.Of("tily_split", "Partager un pane", SplitDescription, destructive: true)),
+        McpServerTool.Create((Func<string?, string?, string?, CancellationToken, Task<CallToolResult>>)FocusAsync, TilyToolOptions.Of("tily_focus", "Afficher dans Tily", FocusDescription, idempotent: true)),
+        McpServerTool.Create((Func<string, string?, string?, CancellationToken, Task<CallToolResult>>)RenameAsync, TilyToolOptions.Of("tily_rename", "Renommer", RenameDescription, idempotent: true)),
+        McpServerTool.Create((Func<string, string, CancellationToken, Task<CallToolResult>>)RunAsync, TilyToolOptions.Of("tily_run", "Lancer une commande", RunDescription, destructive: true)),
+        McpServerTool.Create((Func<string, CancellationToken, Task<CallToolResult>>)InterruptAsync, TilyToolOptions.Of("tily_interrupt", "Interrompre (Ctrl + C)", InterruptDescription, destructive: true)),
+        McpServerTool.Create((Func<string?, string?, CancellationToken, Task<CallToolResult>>)CloseAsync, TilyToolOptions.Of("tily_close", "Fermer un pane ou un onglet", CloseDescription, destructive: true))
     ];
-
-    private static McpServerToolCreateOptions Options(string name, string title, string description, bool destructive, bool idempotent) => new()
-    {
-        Name = name,
-        Title = title,
-        Description = description,
-        ReadOnly = false,
-        Idempotent = idempotent,
-        Destructive = destructive,
-        OpenWorld = false
-    };
 
     private static string? Folder(string? path) => McpFolder.Resolve(path, Environment.CurrentDirectory);
 
@@ -128,7 +116,7 @@ internal static class TilyActions
             token);
 
     private static Task<CallToolResult> FocusAsync(
-        [Description(TargetPaneDescription)] string? pane = null,
+        [Description(TilyToolOptions.PaneDescription)] string? pane = null,
         [Description("Identifiant de l’onglet, donné par tily_layout.")] string? tab = null,
         [Description("Identifiant du workspace, donné par tily_layout.")] string? workspace = null,
         CancellationToken token = default) =>
@@ -146,7 +134,7 @@ internal static class TilyActions
             token);
 
     private static Task<CallToolResult> RunAsync(
-        [Description(TargetPaneDescription)] string pane,
+        [Description(TilyToolOptions.PaneDescription)] string pane,
         [Description("Commande d’une ligne à lancer.")] string command,
         CancellationToken token = default) =>
         TilyConnection.CallCheckedAsync(McpActions.Run, () => TilyConnection.Arguments(
@@ -155,7 +143,7 @@ internal static class TilyActions
             token);
 
     private static Task<CallToolResult> InterruptAsync(
-        [Description(TargetPaneDescription)] string pane,
+        [Description(TilyToolOptions.PaneDescription)] string pane,
         CancellationToken token = default) =>
         TilyConnection.CallAsync(McpActions.Interrupt, TilyConnection.Arguments(("pane", pane)), token);
 

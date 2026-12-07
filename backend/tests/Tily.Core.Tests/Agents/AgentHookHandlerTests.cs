@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Tily.Core.Agents;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Agents;
 
@@ -10,14 +11,14 @@ public sealed class AgentHookHandlerTests : IDisposable
 {
     private const string PaneId = "pane-hook";
 
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "tily-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _directory = new();
     private readonly string _home;
     private readonly AgentHookHandler _handler;
 
     public AgentHookHandlerTests()
     {
-        _home = Path.Combine(_directory, "maison");
-        _handler = new AgentHookHandler(PaneId, _directory, _home);
+        _home = Path.Combine(_directory.Path, "maison");
+        _handler = new AgentHookHandler(PaneId, _directory.Path, _home);
     }
 
     [Fact]
@@ -56,8 +57,8 @@ public sealed class AgentHookHandlerTests : IDisposable
     [Fact]
     public void Handle_WhenStopped_ThenWritesLastAssistantTextFromTranscript()
     {
-        Directory.CreateDirectory(_directory);
-        var transcript = Path.Combine(_directory, "session.jsonl");
+        Directory.CreateDirectory(_directory.Path);
+        var transcript = Path.Combine(_directory.Path, "session.jsonl");
         File.WriteAllLines(transcript,
         [
             "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Corrige le bug\"}}",
@@ -116,7 +117,7 @@ public sealed class AgentHookHandlerTests : IDisposable
     {
         var page = Page("plan.html");
 
-        _handler.Handle(OpenPayload("open -a \"Google Chrome\" plan.html", _directory));
+        _handler.Handle(OpenPayload("open -a \"Google Chrome\" plan.html", _directory.Path));
 
         Assert.Equal(page, RequestedPaths().Single());
     }
@@ -132,7 +133,7 @@ public sealed class AgentHookHandlerTests : IDisposable
         Page("plan.html");
         Page("rapport.pdf");
 
-        var output = _handler.Handle(OpenPayload(command, _directory));
+        var output = _handler.Handle(OpenPayload(command, _directory.Path));
 
         Assert.Equal((null, 0), (output, RequestedPaths().Count));
     }
@@ -142,7 +143,7 @@ public sealed class AgentHookHandlerTests : IDisposable
     {
         var page = Page(Path.Combine("Projet Terminal", "b.html"));
 
-        var output = _handler.Handle(OpenPayload("cd \"Projet Terminal\" && git check-ignore -q x ; open \"b.html\"", _directory));
+        var output = _handler.Handle(OpenPayload("cd \"Projet Terminal\" && git check-ignore -q x ; open \"b.html\"", _directory.Path));
 
         Assert.Equal(page, RequestedPaths().Single());
         Assert.EndsWith("relance le reste de la commande sans ce `open`.", Reason(output));
@@ -157,7 +158,7 @@ public sealed class AgentHookHandlerTests : IDisposable
     {
         var page = Page("plan.html");
 
-        var output = _handler.Handle(OpenPayload(command.Replace("{page}", page), _directory));
+        var output = _handler.Handle(OpenPayload(command.Replace("{page}", page), _directory.Path));
 
         Assert.Equal(page, RequestedPaths().Single());
         Assert.Equal("deny", JsonNode.Parse(output!)!["hookSpecificOutput"]!["permissionDecision"]!.GetValue<string>());
@@ -166,9 +167,9 @@ public sealed class AgentHookHandlerTests : IDisposable
     [Fact]
     public void Handle_WhenCompoundCommandOpensHtmlNotYetGenerated_ThenDeniesWithStandaloneOpenToRun()
     {
-        var page = Path.Combine(_directory, "rapport.html");
+        var page = Path.Combine(_directory.Path, "rapport.html");
 
-        var output = _handler.Handle(OpenPayload("node build.js && open \"rapport.html\"", _directory));
+        var output = _handler.Handle(OpenPayload("node build.js && open \"rapport.html\"", _directory.Path));
 
         Assert.Empty(RequestedPaths());
         Assert.Contains($"puis lance `open \"{page}\"` seul", Reason(output));
@@ -176,7 +177,7 @@ public sealed class AgentHookHandlerTests : IDisposable
 
     private string Page(string name)
     {
-        var path = Path.Combine(_directory, name);
+        var path = Path.Combine(_directory.Path, name);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "<h1>Plan</h1>");
         return path;
@@ -194,98 +195,10 @@ public sealed class AgentHookHandlerTests : IDisposable
             : [];
 
     [Fact]
-    public void Handle_WhenToolFinished_ThenKeepsToolUntilStop()
-    {
-        Run("{ \"hook_event_name\": \"UserPromptSubmit\" }");
-        var afterTool = Run("{ \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Edit\" }");
-        var afterStop = Run("{ \"hook_event_name\": \"Stop\" }");
-
-        Assert.Equal("Edit", afterTool["tool"]!.GetValue<string>());
-        Assert.Null(afterStop["tool"]);
-    }
-
-    [Fact]
-    public void Handle_WhenStopped_ThenWritesContextTokensFromTranscriptUsage()
-    {
-        Directory.CreateDirectory(_directory);
-        var transcript = Path.Combine(_directory, "usage.jsonl");
-        File.WriteAllText(transcript, "{\"type\":\"assistant\",\"message\":{\"usage\":{\"input_tokens\":10,\"cache_read_input_tokens\":1000,\"cache_creation_input_tokens\":90},\"content\":[]}}\n");
-
-        var state = Run(JsonSerializer.Serialize(new { hook_event_name = "Stop", transcript_path = transcript }));
-
-        Assert.Equal(1100, state["contextTokens"]!.GetValue<int>());
-    }
-
-    [Fact]
-    public void Handle_WhenOtherEventFollows_ThenKeepsContextTokens()
-    {
-        Directory.CreateDirectory(_directory);
-        var transcript = Path.Combine(_directory, "usage.jsonl");
-        File.WriteAllText(transcript, "{\"type\":\"assistant\",\"message\":{\"usage\":{\"input_tokens\":500},\"content\":[]}}\n");
-        Run(JsonSerializer.Serialize(new { hook_event_name = "Stop", transcript_path = transcript }));
-
-        var state = Run("{ \"hook_event_name\": \"UserPromptSubmit\" }");
-
-        Assert.Equal(500, state["contextTokens"]!.GetValue<int>());
-    }
-
-    [Fact]
-    public void Handle_WhenTranscriptModelIsExtended_ThenWritesMillionTokenWindow()
-    {
-        Directory.CreateDirectory(_directory);
-        var transcript = Path.Combine(_directory, "extended.jsonl");
-        File.WriteAllText(transcript, "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-opus[1m]\",\"usage\":{\"input_tokens\":300000},\"content\":[]}}\n");
-
-        var state = Run(JsonSerializer.Serialize(new { hook_event_name = "Stop", transcript_path = transcript }));
-
-        Assert.Equal(1_000_000, state["contextWindow"]!.GetValue<int>());
-    }
-
-    [Fact]
-    public void Handle_WhenConfiguredModelIsExtended_ThenWritesMillionTokenWindow()
-    {
-        Directory.CreateDirectory(Path.Combine(_home, ".claude"));
-        File.WriteAllText(Path.Combine(_home, ".claude", "settings.json"), "{ \"model\": \"opus[1m]\" }");
-        var transcript = Path.Combine(_directory, "configured.jsonl");
-        File.WriteAllText(transcript, "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-opus-4-5\",\"usage\":{\"input_tokens\":300000},\"content\":[]}}\n");
-
-        var state = Run(JsonSerializer.Serialize(new { hook_event_name = "Stop", transcript_path = transcript }));
-
-        Assert.Equal(1_000_000, state["contextWindow"]!.GetValue<int>());
-    }
-
-    [Fact]
-    public void Handle_WhenSessionStarts_ThenResetsContext()
-    {
-        Directory.CreateDirectory(_directory);
-        var transcript = Path.Combine(_directory, "usage.jsonl");
-        File.WriteAllText(transcript, "{\"type\":\"assistant\",\"message\":{\"usage\":{\"input_tokens\":500},\"content\":[]}}\n");
-        Run(JsonSerializer.Serialize(new { hook_event_name = "Stop", transcript_path = transcript }));
-
-        var state = Run("{ \"hook_event_name\": \"SessionStart\" }");
-
-        Assert.Null(state["contextTokens"]);
-        Assert.Null(state["contextWindow"]);
-    }
-
-    [Fact]
-    public void Handle_WhenSessionResumesWithTranscript_ThenReadsContext()
-    {
-        Directory.CreateDirectory(_directory);
-        var transcript = Path.Combine(_directory, "resume.jsonl");
-        File.WriteAllText(transcript, "{\"type\":\"assistant\",\"message\":{\"usage\":{\"input_tokens\":500,\"cache_read_input_tokens\":1500},\"content\":[]}}\n");
-
-        var state = Run(JsonSerializer.Serialize(new { hook_event_name = "SessionStart", transcript_path = transcript }));
-
-        Assert.Equal(2000, (int?)state["contextTokens"]);
-        Assert.NotNull(state["contextWindow"]);
-    }
-
-    [Fact]
     public void TailLines_WhenLineExceedsChunkSize_ThenReturnsItWhole()
     {
-        Directory.CreateDirectory(_directory);
-        var path = Path.Combine(_directory, "long.jsonl");
+        Directory.CreateDirectory(_directory.Path);
+        var path = Path.Combine(_directory.Path, "long.jsonl");
         var longLine = new string('x', 100 * 1024);
         File.WriteAllText(path, "premiere\n" + longLine + "\nderniere\n");
 
@@ -297,8 +210,8 @@ public sealed class AgentHookHandlerTests : IDisposable
     [Fact]
     public void TailLines_WhenNoFinalNewline_ThenKeepsLastLine()
     {
-        Directory.CreateDirectory(_directory);
-        var path = Path.Combine(_directory, "sansfin.jsonl");
+        Directory.CreateDirectory(_directory.Path);
+        var path = Path.Combine(_directory.Path, "sansfin.jsonl");
         File.WriteAllText(path, "un\ndeux\ntrois");
 
         Assert.Equal(["deux", "trois"], AgentHookInput.TailLines(path, 2));
@@ -307,8 +220,8 @@ public sealed class AgentHookHandlerTests : IDisposable
     [Fact]
     public void TailLines_WhenLinesEndWithCarriageReturn_ThenTrimsThem()
     {
-        Directory.CreateDirectory(_directory);
-        var path = Path.Combine(_directory, "crlf.jsonl");
+        Directory.CreateDirectory(_directory.Path);
+        var path = Path.Combine(_directory.Path, "crlf.jsonl");
         File.WriteAllText(path, "un\r\ndeux\r\n");
 
         Assert.Equal(["un", "deux"], AgentHookInput.TailLines(path, 5));
@@ -320,11 +233,5 @@ public sealed class AgentHookHandlerTests : IDisposable
         return JsonNode.Parse(File.ReadAllText(_handler.StateFile, Encoding.UTF8))!;
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_directory))
-        {
-            Directory.Delete(_directory, true);
-        }
-    }
+    public void Dispose() => _directory.Dispose();
 }

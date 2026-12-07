@@ -1,6 +1,6 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { trackPointerDrag } from '../../components/pointerDrag'
-import { panesOf } from '../../model/session'
+import { panesOf, findTabOfPane } from '../../model/session'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
@@ -31,7 +31,8 @@ const dropPane = (paneId: string): void => {
 }
 
 export const beginPaneDrag = (event: ReactPointerEvent<HTMLElement>, paneId: string): void => {
-  const tab = useSessionStore.getState().session?.workspaces.flatMap((workspace) => workspace.tabs).find((candidate) => panesOf(candidate.tree).some((pane) => pane.id === paneId))
+  const { session } = useSessionStore.getState()
+  const tab = session ? findTabOfPane(session, paneId) : undefined
   if (!tab) {
     return
   }

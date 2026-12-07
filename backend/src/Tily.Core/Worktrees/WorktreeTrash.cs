@@ -12,6 +12,7 @@ public static class WorktreeTrash
     public const string FolderName = ".tily-corbeille";
     private const string RemoveCommand = "/bin/rm";
     private static readonly TimeSpan ProgressInterval = TimeSpan.FromSeconds(1);
+    private const int CountCostFactor = 4;
 
     public static string RootFor(string target) => Path.Combine(Path.GetDirectoryName(target.TrimEnd(Path.DirectorySeparatorChar)) ?? target, FolderName);
 
@@ -76,7 +77,7 @@ public static class WorktreeTrash
     private static int Erase(string folder, Action<int> erased)
     {
         var total = CountFiles(folder);
-        RemoveWithShell(folder, () => erased(total - CountFiles(folder)));
+        RemoveWithShell(folder, Throttled(() => erased(total - CountFiles(folder))));
         if (!Directory.Exists(folder))
         {
             return total;
@@ -104,6 +105,23 @@ public static class WorktreeTrash
         catch (Win32Exception)
         {
         }
+    }
+
+    private static Action Throttled(Action tick)
+    {
+        var clock = Stopwatch.StartNew();
+        var next = TimeSpan.Zero;
+        return () =>
+        {
+            if (clock.Elapsed < next)
+            {
+                return;
+            }
+
+            var started = clock.Elapsed;
+            tick();
+            next = clock.Elapsed + (clock.Elapsed - started) * CountCostFactor;
+        };
     }
 
     private static int CountFiles(string folder)

@@ -48,14 +48,6 @@ export const readResourceResult = (value: Record<string, unknown>): ResourceResu
   return { id: String(id), path: path ?? null, contentType: contentType ?? null }
 }
 
-export const readPreviewUrl = (value: unknown): string | null => {
-  if (!isRecord(value) || !isRecord(value.preview)) {
-    return null
-  }
-
-  return typeof value.preview.url === 'string' ? value.preview.url : null
-}
-
 export const isWebMessage = (value: unknown): value is WebMessage => isRecord(value) && typeof value.type === 'string'
 
 export const readPickRequest = (message: WebMessage): PickRequest | null =>

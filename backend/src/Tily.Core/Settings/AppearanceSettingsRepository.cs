@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Tily.Core.Appearance;
 using Tily.Core.Session;
 
@@ -66,33 +65,13 @@ public sealed class AppearanceSettingsRepository
 {
     public const string FileName = "appearance.json";
 
-    private readonly string _filePath;
+    private readonly JsonSettingsFile<AppearanceSettingsModel> _file;
 
-    public AppearanceSettingsRepository(string directory)
-    {
-        Directory.CreateDirectory(directory);
-        _filePath = Path.Combine(directory, FileName);
-    }
+    public AppearanceSettingsRepository(string directory) => _file = new JsonSettingsFile<AppearanceSettingsModel>(directory, FileName, AppearanceSettingsModel.Default, loaded: settings => settings.Normalized());
 
-    public string FilePath => _filePath;
+    public string FilePath => _file.FilePath;
 
-    public void Save(AppearanceSettingsModel settings) => AtomicFile.Write(_filePath, JsonSerializer.Serialize(settings, SessionRepository.JsonOptions));
+    public AppearanceSettingsModel Load() => _file.Load();
 
-    public AppearanceSettingsModel Load()
-    {
-        if (!File.Exists(_filePath))
-        {
-            File.WriteAllText(_filePath, JsonSerializer.Serialize(AppearanceSettingsModel.Default, SessionRepository.JsonOptions));
-            return AppearanceSettingsModel.Default;
-        }
-
-        try
-        {
-            return (JsonSerializer.Deserialize<AppearanceSettingsModel>(File.ReadAllText(_filePath), SessionRepository.JsonOptions) ?? AppearanceSettingsModel.Default).Normalized();
-        }
-        catch (JsonException)
-        {
-            return AppearanceSettingsModel.Default;
-        }
-    }
+    public void Save(AppearanceSettingsModel settings) => _file.Save(settings);
 }

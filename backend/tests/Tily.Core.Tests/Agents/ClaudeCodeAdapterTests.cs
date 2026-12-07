@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Tily.Core.Agents;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Agents;
 
@@ -13,13 +14,13 @@ public sealed class ClaudeCodeAdapterTests : IDisposable
     private static readonly DateTime ProcessStart = new(2026, 9, 30, 20, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime HookWrittenAt = ProcessStart.AddMinutes(10);
 
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "tily-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _directory = new();
     private readonly ClaudeCodeAdapter _adapter;
 
     public ClaudeCodeAdapterTests()
     {
-        Directory.CreateDirectory(Path.Combine(_directory, "sessions"));
-        _adapter = new ClaudeCodeAdapter(new ClaudeSessionRegistry(_directory, processId => processId == ProcessId ? ProcessStart : null));
+        Directory.CreateDirectory(Path.Combine(_directory.Path, "sessions"));
+        _adapter = new ClaudeCodeAdapter(new ClaudeSessionRegistry(_directory.Path, processId => processId == ProcessId ? ProcessStart : null));
     }
 
     [Theory]
@@ -42,7 +43,7 @@ public sealed class ClaudeCodeAdapterTests : IDisposable
     public void Detect_WhenRegistryIdleForLessThanGrace_ThenHookStateKept()
     {
         WriteRegistry("idle", HookWrittenAt.AddSeconds(5));
-        var adapter = new ClaudeCodeAdapter(new ClaudeSessionRegistry(_directory, processId => processId == ProcessId ? ProcessStart : null), clock: () => HookWrittenAt.AddSeconds(6));
+        var adapter = new ClaudeCodeAdapter(new ClaudeSessionRegistry(_directory.Path, processId => processId == ProcessId ? ProcessStart : null), clock: () => HookWrittenAt.AddSeconds(6));
 
         var state = adapter.Detect(Probe(), Reported(AgentState.Working))?.State;
 
@@ -111,7 +112,7 @@ public sealed class ClaudeCodeAdapterTests : IDisposable
 
     private static AgentStateModel Reported(AgentState state) => new("claude", state, "En cours", "détail") { UpdatedAtUtc = HookWrittenAt };
 
-    private string RegistryPath() => Path.Combine(_directory, "sessions", ProcessId.ToString(CultureInfo.InvariantCulture) + ".json");
+    private string RegistryPath() => Path.Combine(_directory.Path, "sessions", ProcessId.ToString(CultureInfo.InvariantCulture) + ".json");
 
     private void WriteRegistry(string status, DateTime statusUpdatedAt) =>
         File.WriteAllText(RegistryPath(), JsonSerializer.Serialize(new
@@ -124,11 +125,5 @@ public sealed class ClaudeCodeAdapterTests : IDisposable
             statusUpdatedAt = new DateTimeOffset(statusUpdatedAt).ToUnixTimeMilliseconds()
         }));
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_directory))
-        {
-            Directory.Delete(_directory, true);
-        }
-    }
+    public void Dispose() => _directory.Dispose();
 }

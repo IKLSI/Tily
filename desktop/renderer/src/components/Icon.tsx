@@ -31,6 +31,25 @@ const SHAPES: Record<IconName, ReactNode> = {
   [IconName.Close]: <path d="M3 3l6 6M9 3 3 9" />,
   [IconName.CollapseAll]: <path d="M3.5 1.8 6 4.3l2.5-2.5M3.5 10.2 6 7.7l2.5 2.5" />,
   [IconName.ExpandAll]: <path d="M3.5 4.3 6 1.8l2.5 2.5M3.5 7.7 6 10.2l2.5-2.5" />,
+  [IconName.SplitColumns]: (
+    <>
+      <rect x="1.5" y="1.5" width="9" height="9" rx="1.5" />
+      <line x1="6" y1="1.5" x2="6" y2="10.5" />
+    </>
+  ),
+  [IconName.SplitRows]: (
+    <>
+      <rect x="1.5" y="1.5" width="9" height="9" rx="1.5" />
+      <line x1="1.5" y1="6" x2="10.5" y2="6" />
+    </>
+  ),
+  [IconName.Globe]: (
+    <>
+      <circle cx="6" cy="6" r="4.5" />
+      <path d="M1.5 6h9M6 1.5c1.4 1.3 2 2.8 2 4.5s-.6 3.2-2 4.5C4.6 9.2 4 7.7 4 6s.6-3.2 2-4.5z" />
+    </>
+  ),
+  [IconName.Unzoom]: <path d="M4.5 1.5v3h-3M7.5 1.5v3h3M4.5 10.5v-3h-3M7.5 10.5v-3h3" />,
   [IconName.Sort]: <path d="M1.3 5.3 2.9 1.5l1.6 3.8M1.8 4.1h2.2M1.5 7h2.9l-2.9 3.5h2.9M8.5 1.8v8.4M6.8 8.5l1.7 1.7 1.7-1.7" />,
   [IconName.Copy]: (
     <>
@@ -157,6 +176,7 @@ const SHAPES: Record<IconName, ReactNode> = {
     </>
   ),
   [IconName.Play]: <path d="M3.8 2.3v7.4L9.6 6Z" />,
+  [IconName.Pipette]: <path d="M7.4 2.2 9.8 4.6M8.6 1.4a1.2 1.2 0 0 1 1.7 1.7L8.4 5 7 3.6ZM7 3.6 2.6 8 2 10l2-.6L8.4 5" />,
   [IconName.Plus]: <path d="M6 2.2v7.6M2.2 6h7.6" />,
   [IconName.Project]: (
     <>

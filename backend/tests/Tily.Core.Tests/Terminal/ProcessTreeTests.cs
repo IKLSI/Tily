@@ -1,5 +1,6 @@
 using Tily.Core.Terminal;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Terminal;
 
@@ -22,7 +23,7 @@ public sealed class ProcessTreeTests
             new(200, 1, OtherTerminal, "vim")
         ];
 
-        var members = ProcessTree.Members(snapshot, 100).Select(entry => entry.Id);
+        var members = ProcessTree.Members(new ProcessSnapshotIndex(snapshot), 100).Select(entry => entry.Id);
 
         Assert.Equal([101, 102, 103], members);
     }
@@ -32,7 +33,7 @@ public sealed class ProcessTreeTests
     {
         IReadOnlyList<ProcessEntryModel> snapshot = [new(1, 0, NoTerminal, "launchd"), new(103, 1, Terminal, "sleep")];
 
-        var members = ProcessTree.Members(snapshot, 100, Terminal).Select(entry => entry.Id);
+        var members = ProcessTree.Members(new ProcessSnapshotIndex(snapshot), 100, Terminal).Select(entry => entry.Id);
 
         Assert.Equal([103], members);
     }
@@ -42,7 +43,7 @@ public sealed class ProcessTreeTests
     {
         IReadOnlyList<ProcessEntryModel> snapshot = [new(100, 1, Terminal, "zsh", 100, 100), new(150, 100, Terminal, "gitstatusd", 150, 100)];
 
-        var active = ProcessTree.Foreground(snapshot, 100, ProcessTree.Members(snapshot, 100));
+        var active = ProcessTree.Foreground(new ProcessSnapshotIndex(snapshot), 100, ProcessTree.Members(new ProcessSnapshotIndex(snapshot), 100));
 
         Assert.Empty(active);
     }
@@ -58,7 +59,7 @@ public sealed class ProcessTreeTests
             new(301, 300, Terminal, "esbuild", 300, 300)
         ];
 
-        var active = ProcessTree.Foreground(snapshot, 100, ProcessTree.Members(snapshot, 100)).Select(entry => entry.Id);
+        var active = ProcessTree.Foreground(new ProcessSnapshotIndex(snapshot), 100, ProcessTree.Members(new ProcessSnapshotIndex(snapshot), 100)).Select(entry => entry.Id);
 
         Assert.Equal([300, 301], active);
     }
@@ -68,7 +69,7 @@ public sealed class ProcessTreeTests
     {
         IReadOnlyList<ProcessEntryModel> snapshot = [new(100, 1, NoTerminal, "zsh")];
 
-        Assert.Null(ProcessTree.TerminalDeviceOf(snapshot, 100));
+        Assert.Null(ProcessTree.TerminalDeviceOf(new ProcessSnapshotIndex(snapshot), 100));
     }
 
     [Theory]
@@ -116,7 +117,7 @@ public sealed class ProcessTreeTests
     }
 
     [Fact]
-    public void Contains_WhenDescendantOfPaneShell_ThenTrue()
+    public void Members_WhenDescendantOfPaneShell_ThenIncludesIt()
     {
         IReadOnlyList<ProcessEntryModel> snapshot =
         [
@@ -125,11 +126,11 @@ public sealed class ProcessTreeTests
             new(400, 300, NoTerminal, "tily-mcp")
         ];
 
-        Assert.True(ProcessTree.Contains(snapshot, 100, 400));
+        Assert.Contains(ProcessTree.Members(new ProcessSnapshotIndex(snapshot), 100), entry => entry.Id == 400);
     }
 
     [Fact]
-    public void Contains_WhenProcessOfAnotherPane_ThenFalse()
+    public void Members_WhenProcessOfAnotherPane_ThenExcludesIt()
     {
         IReadOnlyList<ProcessEntryModel> snapshot =
         [
@@ -139,10 +140,10 @@ public sealed class ProcessTreeTests
             new(400, 300, NoTerminal, "tily-mcp")
         ];
 
-        Assert.False(ProcessTree.Contains(snapshot, 100, 400));
+        Assert.DoesNotContain(ProcessTree.Members(new ProcessSnapshotIndex(snapshot), 100), entry => entry.Id == 400);
     }
 
-    [Fact]
+    [MacFact]
     public void ContainsLive_WhenProcessIsDescendantOfRoot_ThenTrue()
     {
         using var child = System.Diagnostics.Process.Start("/bin/sleep", "30")!;
@@ -156,7 +157,7 @@ public sealed class ProcessTreeTests
         }
     }
 
-    [Fact]
+    [MacFact]
     public void ContainsLive_WhenProcessIsNotDescendantOfRoot_ThenFalse()
     {
         Assert.False(ProcessTree.ContainsLive(Environment.ProcessId, 1, null));

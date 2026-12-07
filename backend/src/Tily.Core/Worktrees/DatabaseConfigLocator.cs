@@ -27,9 +27,10 @@ public static class DatabaseConfigLocator
             return null;
         }
 
+        var candidates = WorktreeFiles.Find(root, candidate => Priority.Any(entry => candidate.Equals(entry.Name, StringComparison.OrdinalIgnoreCase)));
         foreach (var (name, json) in Priority)
         {
-            var files = WorktreeFiles.Find(root, candidate => candidate.Equals(name, StringComparison.OrdinalIgnoreCase)).OrderBy(file => file.Length);
+            var files = candidates.Where(file => Path.GetFileName(file).Equals(name, StringComparison.OrdinalIgnoreCase)).OrderBy(file => file.Length);
             foreach (var file in files)
             {
                 var connection = json ? FromJson(file) : FromXml(file);

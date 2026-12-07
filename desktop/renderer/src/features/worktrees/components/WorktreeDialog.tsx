@@ -1,9 +1,12 @@
-import { type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type PointerEvent, type SubmitEvent } from 'react'
+import { DialogBackdrop } from '../../../components/DialogBackdrop'
+import { DialogPlacement } from '../../../components/dialogLayout'
+import { type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type SubmitEvent } from 'react'
 import { WorktreeBranchMode, type WorktreePlan, type WorktreeSources } from '../../../bridge/worktreeMessages'
 import { folderName } from '../../../model/session'
 import type { WorktreeDraft, WorktreeFailure } from '../worktreeStore'
 import { browseWorktreeRepository, changeWorktreeDraft, closeWorktreeDialog, submitWorktree } from '../worktreeActions'
-import { repositoryLabel, sameFolder } from '../worktreePaths'
+import { sameFolder } from '../../../model/paths'
+import { repositoryLabel } from '../worktreePaths'
 import { keepTabInside } from '../../../components/focusTrap'
 import { SETTINGS_BROWSE, SETTINGS_BUTTON, SETTINGS_HINT, SETTINGS_INPUT, SETTINGS_SECONDARY } from '../../settings/components/settingsStyles'
 import { Spinner } from '../../../components/Spinner'
@@ -81,17 +84,6 @@ export function WorktreeDialog({ draft, sources, plan, planPending, busy, failur
   const guarded = creating && draft.branch.trim().length > 0
   const repositories = sources ? [...new Set([...sources.repositories, draft.repository])].filter(Boolean) : []
   const differsFromDefault = sources !== null && !sameFolder(draft.repository, sources.defaultRepository ?? '')
-  const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.target === event.currentTarget && !guarded) {
-      closeWorktreeDialog()
-    }
-  }
-  const handleBackdropMouseDown = (event: MouseEvent<HTMLDivElement>) => {
-    if (event.target === event.currentTarget && guarded) {
-      event.preventDefault()
-    }
-  }
-
   useEscapeKey(closeWorktreeDialog)
 
   const handleExistingChange = (event: ChangeEvent<HTMLSelectElement>) => {
@@ -100,7 +92,7 @@ export function WorktreeDialog({ draft, sources, plan, planPending, busy, failur
   }
 
   return (
-    <div className="absolute inset-0 z-30 flex items-start justify-center bg-black/30 backdrop-blur-[3px] pt-[10vh]" onPointerDown={handleBackdropPointerDown} onMouseDown={handleBackdropMouseDown}>
+    <DialogBackdrop placement={DialogPlacement.Upper} onDismiss={guarded ? undefined : closeWorktreeDialog} keepFocus={guarded}>
       <form role="dialog" aria-label="Créer un worktree" className="flex max-h-[80vh] w-[560px] max-w-[94vw] flex-col rounded-tily-lg border border-tily-line bg-tily-raised shadow-tily-dialog" onKeyDown={handleFormKeyDown} onSubmit={handleSubmit}>
         <div className="flex items-center gap-2 border-b border-tily-line px-4 py-3">
           <h2 className="flex min-w-0 items-baseline gap-2 text-tily-lg font-semibold text-tily-ink">
@@ -228,6 +220,6 @@ export function WorktreeDialog({ draft, sources, plan, planPending, busy, failur
           </button>
         </div>
       </form>
-    </div>
+    </DialogBackdrop>
   )
 }

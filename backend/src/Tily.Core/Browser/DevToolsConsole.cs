@@ -11,18 +11,14 @@ public static partial class DevToolsConsole
     public const string EntryAdded = "Log.entryAdded";
     private const int MaxPreviewProperties = 8;
 
-    public static BrowserConsoleMessageModel? Parse(string eventName, string json)
-    {
-        using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
-        return eventName switch
+    public static BrowserConsoleMessageModel? Parse(string eventName, JsonElement root) =>
+        eventName switch
         {
             ConsoleApiCalled => FromConsoleCall(root),
             ExceptionThrown => FromException(root),
             EntryAdded => FromLogEntry(root),
             _ => null
         };
-    }
 
     private static BrowserConsoleMessageModel? FromConsoleCall(JsonElement root)
     {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { hexToRgb, inverseOf, shadesOf } from './effectKit'
+import { hexToRgb } from '../../../model/colors'
+import { inverseOf, shadesOf } from './effectKit'
 
 describe('hexToRgb', () => {
   it('lit les couleurs sur six chiffres', () => {

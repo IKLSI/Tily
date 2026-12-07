@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Tily.Core.Session;
 
 namespace Tily.Core.Context;
@@ -13,34 +12,13 @@ public sealed class EditorSettingsRepository
 {
     public const string FileName = "editor.json";
 
-    private readonly string _filePath;
+    private readonly JsonSettingsFile<EditorSettingsModel> _file;
 
-    public EditorSettingsRepository(string directory)
-    {
-        Directory.CreateDirectory(directory);
-        _filePath = Path.Combine(directory, FileName);
-    }
+    public EditorSettingsRepository(string directory) => _file = new JsonSettingsFile<EditorSettingsModel>(directory, FileName, EditorSettingsModel.Default, loaded: settings => string.IsNullOrWhiteSpace(settings.Command) ? EditorSettingsModel.Default : settings);
 
-    public string FilePath => _filePath;
+    public string FilePath => _file.FilePath;
 
-    public void Save(EditorSettingsModel settings) => AtomicFile.Write(_filePath, JsonSerializer.Serialize(settings, SessionRepository.JsonOptions));
+    public EditorSettingsModel Load() => _file.Load();
 
-    public EditorSettingsModel Load()
-    {
-        if (!File.Exists(_filePath))
-        {
-            File.WriteAllText(_filePath, JsonSerializer.Serialize(EditorSettingsModel.Default, SessionRepository.JsonOptions));
-            return EditorSettingsModel.Default;
-        }
-
-        try
-        {
-            var settings = JsonSerializer.Deserialize<EditorSettingsModel>(File.ReadAllText(_filePath), SessionRepository.JsonOptions);
-            return settings is null || string.IsNullOrWhiteSpace(settings.Command) ? EditorSettingsModel.Default : settings;
-        }
-        catch (JsonException)
-        {
-            return EditorSettingsModel.Default;
-        }
-    }
+    public void Save(EditorSettingsModel settings) => _file.Save(settings);
 }

@@ -1,5 +1,6 @@
 using Tily.Core.Git;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Git;
 
@@ -7,7 +8,7 @@ public sealed class GitChangeCommandsTests : IDisposable
 {
     private readonly GitSandbox _sandbox = new();
 
-    [Fact]
+    [MacFact]
     public void StageThenUnstage_WhenFileModified_ThenMovesBetweenIndexAndWorkTree()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -23,7 +24,7 @@ public sealed class GitChangeCommandsTests : IDisposable
         Assert.Equal(["a.txt"], unstaged.Unstaged.Select(change => change.Path));
     }
 
-    [Fact]
+    [MacFact]
     public void Unstage_WhenNoCommitYet_ThenRemovesFromIndex()
     {
         _sandbox.Write("a.txt", "a\n");
@@ -34,7 +35,7 @@ public sealed class GitChangeCommandsTests : IDisposable
         Assert.Equal([GitChangeKind.Untracked], _sandbox.Repository.Status().Unstaged.Select(change => change.Kind));
     }
 
-    [Fact]
+    [MacFact]
     public void Commit_WhenNothingStaged_ThenRefusesInFrench()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -44,7 +45,7 @@ public sealed class GitChangeCommandsTests : IDisposable
         Assert.Equal("Aucune modification staged : il faut au moins un fichier staged pour committer.", exception.Message);
     }
 
-    [Fact]
+    [MacFact]
     public void UndoCommit_WhenNotPushed_ThenRestoresHeadAndKeepsChangesStaged()
     {
         var before = _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -59,7 +60,7 @@ public sealed class GitChangeCommandsTests : IDisposable
         Assert.Equal(["a.txt"], _sandbox.Repository.Status().Staged.Select(change => change.Path));
     }
 
-    [Fact]
+    [MacFact]
     public void UndoCommit_WhenFirstCommit_ThenBranchBecomesUnborn()
     {
         _sandbox.Write("a.txt", "a\n");
@@ -72,7 +73,7 @@ public sealed class GitChangeCommandsTests : IDisposable
         Assert.Equal(["a.txt"], _sandbox.Repository.Status().Staged.Select(change => change.Path));
     }
 
-    [Fact]
+    [MacFact]
     public void UndoCommit_WhenPushedSince_ThenRefuses()
     {
         _sandbox.CreateRemote();
@@ -88,7 +89,7 @@ public sealed class GitChangeCommandsTests : IDisposable
         Assert.Equal(new GitUndoInfoModel("Commit « Deux »", false, "un push a déjà publié les commits"), info);
     }
 
-    [Fact]
+    [MacFact]
     public void UndoAmend_WhenAmended_ThenRestoresPreviousCommit()
     {
         var original = _sandbox.Commit("Original", ("a.txt", "a\n"));
@@ -102,7 +103,7 @@ public sealed class GitChangeCommandsTests : IDisposable
         Assert.Equal(["b.txt"], _sandbox.Repository.Status().Staged.Select(change => change.Path));
     }
 
-    [Fact]
+    [MacFact]
     public void Discard_WhenNotConfirmed_ThenRefuses()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -113,7 +114,7 @@ public sealed class GitChangeCommandsTests : IDisposable
         Assert.Equal("b\n", _sandbox.Read("a.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void UndoDiscard_WhenTrackedAndUntracked_ThenRestoresBothFiles()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -129,7 +130,7 @@ public sealed class GitChangeCommandsTests : IDisposable
         Assert.Equal("neuf\n", _sandbox.Read("dossier/neuf.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void UndoDiscard_WhenFileEditedSince_ThenRefusesWithoutWriting()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -143,7 +144,7 @@ public sealed class GitChangeCommandsTests : IDisposable
         Assert.Equal("c\n", _sandbox.Read("a.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void Ignore_WhenUntrackedFiles_ThenAppendsEscapedPatternsOnce()
     {
         _sandbox.Commit("Base", (".gitignore", "bin/"));

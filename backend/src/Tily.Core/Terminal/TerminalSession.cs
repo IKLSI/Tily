@@ -23,7 +23,7 @@ public sealed class TerminalSession : IDisposable
     private readonly Thread _writerThread;
     private readonly BlockingCollection<byte[]> _pendingWrites = new();
     private readonly ManualResetEventSlim _exited = new();
-    private Task? _closing;
+    private readonly TaskCompletionSource _closing = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _closed;
     private uint? _terminalDevice;
 
@@ -53,40 +53,23 @@ public sealed class TerminalSession : IDisposable
         _writerThread.Start();
     }
 
-    public IReadOnlyList<int> ProcessIds() =>
-        [ProcessId, .. Members().Select(entry => entry.Id)];
+    public IReadOnlyList<int> ProcessIds(ProcessSnapshotIndex index) =>
+        [ProcessId, .. Members(index).Select(entry => entry.Id)];
 
-    public IReadOnlyList<string> ActiveProcessNames() => NamesOf(ActiveProcesses());
-
-    public IReadOnlyList<string> ActiveProcessNames(IReadOnlyList<ProcessEntryModel> snapshot) => NamesOf(ActiveProcesses(snapshot));
-
-    public IReadOnlyList<string> ActiveProcessNames(IReadOnlyList<ProcessEntryModel> snapshot, ProcessSnapshotIndex index) => NamesOf(ActiveProcesses(snapshot, index));
+    public IReadOnlyList<string> ActiveProcessNames(ProcessSnapshotIndex index) => NamesOf(ActiveProcesses(index));
 
     public static IReadOnlyList<string> NamesOf(IEnumerable<ActiveProcessModel> processes) =>
         new SortedSet<string>(processes.Select(process => process.Name), StringComparer.OrdinalIgnoreCase).ToList();
 
-    public IReadOnlyList<ActiveProcessModel> ActiveProcesses()
+    public IReadOnlyList<ActiveProcessModel> ActiveProcesses(ProcessSnapshotIndex index)
     {
         if (HasExited || Volatile.Read(ref _closed) == 1)
         {
             return Array.Empty<ActiveProcessModel>();
         }
 
-        return ActiveProcesses(ProcessTree.Snapshot());
-    }
-
-    public IReadOnlyList<ActiveProcessModel> ActiveProcesses(IReadOnlyList<ProcessEntryModel> snapshot) =>
-        ActiveProcesses(snapshot, new ProcessSnapshotIndex(snapshot));
-
-    public IReadOnlyList<ActiveProcessModel> ActiveProcesses(IReadOnlyList<ProcessEntryModel> snapshot, ProcessSnapshotIndex index)
-    {
-        if (HasExited || Volatile.Read(ref _closed) == 1)
-        {
-            return Array.Empty<ActiveProcessModel>();
-        }
-
-        return ProcessTree.Foreground(snapshot, ProcessId, Members(index))
-            .Select(entry => new ActiveProcessModel(entry.Id, ProcessCommandName.Of(entry.Id, entry.Name)))
+        return ProcessTree.Foreground(index, ProcessId, Members(index))
+            .Select(entry => new ActiveProcessModel(entry.Id, ProcessCommandName.Of(entry)))
             .ToList();
     }
 
@@ -101,21 +84,7 @@ public sealed class TerminalSession : IDisposable
         return ProcessTree.ContainsLive(ProcessId, processId, _terminalDevice);
     }
 
-    public bool Contains(int processId, IReadOnlyList<ProcessEntryModel> snapshot)
-    {
-        if (HasExited || Volatile.Read(ref _closed) == 1)
-        {
-            return false;
-        }
-
-        _terminalDevice = ProcessTree.TerminalDeviceOf(snapshot, ProcessId) ?? _terminalDevice;
-        return ProcessTree.Contains(snapshot, ProcessId, processId, _terminalDevice);
-    }
-
-    private IReadOnlyList<ProcessEntryModel> Members() => Members(ProcessTree.Snapshot());
-
-    public IReadOnlyList<ProcessEntryModel> Members(IReadOnlyList<ProcessEntryModel> snapshot) =>
-        Members(new ProcessSnapshotIndex(snapshot));
+    private IReadOnlyList<ProcessEntryModel> Members() => Members(new ProcessSnapshotIndex(ProcessTree.Snapshot()));
 
     public IReadOnlyList<ProcessEntryModel> Members(ProcessSnapshotIndex index)
     {
@@ -125,6 +94,14 @@ public sealed class TerminalSession : IDisposable
 
     public void Write(ReadOnlySpan<byte> data)
     {
+        if (Volatile.Read(ref _closed) == 0)
+        {
+            WriteOwned(data.ToArray());
+        }
+    }
+
+    public void WriteOwned(byte[] data)
+    {
         if (Volatile.Read(ref _closed) == 1)
         {
             return;
@@ -132,7 +109,7 @@ public sealed class TerminalSession : IDisposable
 
         try
         {
-            _pendingWrites.Add(data.ToArray());
+            _pendingWrites.Add(data);
         }
         catch (InvalidOperationException)
         {
@@ -155,9 +132,10 @@ public sealed class TerminalSession : IDisposable
 
     private void WriteAll(byte[] pending)
     {
-        while (pending.Length > 0)
+        var offset = 0;
+        while (offset < pending.Length)
         {
-            var written = PosixApi.Write(_pty.Master, pending, pending.Length);
+            var written = PosixApi.Write(_pty.Master, pending.AsSpan(offset), pending.Length - offset);
             if (written < 0)
             {
                 if (Marshal.GetLastPInvokeError() is PosixApi.InterruptedCall or PosixApi.TryAgain)
@@ -168,7 +146,7 @@ public sealed class TerminalSession : IDisposable
                 return;
             }
 
-            pending = pending[(int)written..];
+            offset += (int)written;
         }
     }
 
@@ -186,25 +164,44 @@ public sealed class TerminalSession : IDisposable
         }
     }
 
-    public void Close() => BeginClose().Wait();
-
-    public Task BeginClose()
+    public Task BeginClose(ProcessSnapshotIndex? index = null)
     {
         if (Interlocked.Exchange(ref _closed, 1) == 1)
         {
-            return _closing ?? Task.CompletedTask;
+            return _closing.Task;
         }
 
-        _pendingWrites.CompleteAdding();
-        var members = Members();
-        if (!HasExited)
+        try
         {
-            PosixApi.killpg(ProcessId, PosixApi.SignalHangUp);
-            PosixApi.SendSignal(ProcessId, PosixApi.SignalHangUp);
+            _pendingWrites.CompleteAdding();
+            var members = index is null ? Members() : Members(index);
+            if (!HasExited)
+            {
+                PosixApi.killpg(ProcessId, PosixApi.SignalHangUp);
+                PosixApi.SendSignal(ProcessId, PosixApi.SignalHangUp);
+            }
+
+            _ = Task.Run(() => CompleteClosing(members));
+        }
+        catch (Exception exception)
+        {
+            _closing.TrySetException(exception);
         }
 
-        _closing = Task.Run(() => Terminate(members));
-        return _closing;
+        return _closing.Task;
+    }
+
+    private void CompleteClosing(IReadOnlyList<ProcessEntryModel> members)
+    {
+        try
+        {
+            Terminate(members);
+            _closing.TrySetResult();
+        }
+        catch (Exception exception)
+        {
+            _closing.TrySetException(exception);
+        }
     }
 
     private void Terminate(IReadOnlyList<ProcessEntryModel> members)

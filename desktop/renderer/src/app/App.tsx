@@ -1,3 +1,4 @@
+import type { AppearanceSettings, PersistenceSettings } from '../bridge/messages'
 import { useEffect } from 'react'
 import { clearSeenCommandNotices } from '../features/terminal/commandNotices'
 import { startAttentionNotifier } from '../features/agents/attentionNotifier'
@@ -18,7 +19,7 @@ import { StatusLevel, useHostStore } from '../stores/hostStore'
 import { usePaneStore } from '../features/terminal/paneStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { useUiStore } from '../stores/uiStore'
-import { receiveActivity, receiveApplicationClosing } from '../features/terminal/closeGuard'
+import { receiveApplicationClosing } from '../features/terminal/closeGuard'
 import { receiveQueriedActivity } from '../features/terminal/paneActivity'
 import { queryContext, receiveContext } from '../features/terminal/contextActions'
 import { receiveMergeRequestComparison, receiveMergeRequestCreated, receiveMergeRequestForm, receiveMergeRequestUpdated } from '../features/forge/mergeRequestFormActions'
@@ -31,10 +32,8 @@ import { receivePreviewSaved, receivePreviewSaveFailed } from '../features/previ
 import { receiveGitConflict } from '../features/git/gitConflictActions'
 import { receiveGitAutoFetchEnded, receiveGitAutoFetchStarted, receiveGitChanged, receiveGitDetails, receiveGitDiff, receiveGitDone, receiveGitFailed, receiveGitHistory, receiveGitPushRejected, receiveGitState } from '../features/git/gitReceivers'
 import { insertIntoPane, joinPane } from '../features/terminal/terminalActions'
-import { CLONE_FOLDER_FIELD } from '../features/clone/cloneActions'
-import { receiveCloneDone, receiveCloneFailed, receiveCloneFolderPicked, receiveClonePlan, receiveCloneProgress, receiveCloneSuggestion } from '../features/clone/cloneReceivers'
-import { WORKTREE_FOLDER_FIELD, WORKTREE_REPOSITORY_FIELD } from '../features/worktrees/worktreeActions'
-import { PROJECT_REPOSITORY_FIELD, receiveProjectRepositories, receiveProjectRepositoryPicked, receiveProjectRepositoryRemembered } from '../features/projects/projectOpenActions'
+import { receiveCloneDone, receiveCloneFailed, receiveClonePlan, receiveCloneProgress, receiveCloneSuggestion } from '../features/clone/cloneReceivers'
+import { receiveProjectRepositories, receiveProjectRepositoriesFailure, receiveProjectRepositoryRemembered } from '../features/projects/projectOpenActions'
 import {
   receiveWorktreeCreated,
   receiveWorktreeDone,
@@ -43,30 +42,47 @@ import {
   receiveWorktreeProgress,
   receiveWorktreePurged,
   receiveWorktreePurging,
-  receiveWorktreeFolderPicked,
-  receiveWorktreeRepositoryPicked,
   receiveWorktreeSources,
+  receiveWorktreeSourcesFailure,
 } from '../features/worktrees/worktreeReceivers'
 import { terminalRegistry } from '../features/terminal/terminalRegistry'
+import { routePickedPath } from './pickedPath'
 import { receiveReleaseHistory, receiveUpdateRestart, receiveUpdateState } from '../features/updates/updateActions'
 import { useShortcutStore } from '../stores/shortcutStore'
 import { forgetRemovedText, markTextSaveFailed, primeSessionText, startTextAutosave } from '../features/terminal/textPersistence'
-import { Spinner } from '../components/Spinner'
+import { ConnectionStatus } from './ConnectionStatus'
 import { attachAllTabs, isTransferring, receiveTransfer } from '../features/windows/windowTransfer'
 import { isDetachedWindow } from '../features/windows/windowRole'
 
 const SAVE_DEBOUNCE_MS = 500
+
+const applyTerminalPreferences = (persistence: PersistenceSettings, appearance: AppearanceSettings): void => {
+  terminalRegistry.configure(persistence.linesPerPane)
+  terminalRegistry.setFontSize(appearance.fontSize)
+  terminalRegistry.setFontFamily(appearance.fontFamily)
+}
 const detached = isDetachedWindow()
+let readySent = false
+
+const samePaneIds = (known: ReadonlySet<string>, paneIds: string[]): boolean => paneIds.length === known.size && paneIds.every((paneId) => known.has(paneId))
+
+const forgetMissingPanes = (livePaneIds: Set<string>): boolean => {
+  const textRemoved = terminalRegistry.disposeMissing(livePaneIds)
+  disposeMissingBrowsers(livePaneIds)
+  useHostStore.getState().forgetContexts(livePaneIds)
+  usePaneStore.getState().forgetPanes(livePaneIds)
+  return textRemoved
+}
 
 export default function App() {
   const session = useSessionStore((state) => state.session)
   const connected = useHostStore((state) => state.connected)
-  const status = useHostStore((state) => state.status)
 
   useEffect(() => {
     const { load, setPanePath } = useSessionStore.getState()
-    const { setHello, setStatus, setProjects, setUnsaved, applySettings, setPickedPath, setImportedPreferences } = useHostStore.getState()
+    const { setHello, setStatus, setProjects, setUnsaved, applySettings, setImportedPreferences } = useHostStore.getState()
     let stopAutosave: (() => void) | undefined
+    let disposed = false
     const stopNotifier = startAttentionNotifier()
     const stopExternalDrops = startExternalDrops()
     const stopTabPreviews = startTabPreviews()
@@ -82,14 +98,15 @@ export default function App() {
         }
         receiveAppearanceCatalog(message.theme)
         useShortcutStore.getState().setShortcuts(message.shortcuts)
-        terminalRegistry.configure(message.persistence.linesPerPane)
-        terminalRegistry.setFontSize(message.appearance.fontSize)
-        terminalRegistry.setFontFamily(message.appearance.fontFamily)
+        applyTerminalPreferences(message.persistence, message.appearance)
         if (detached) {
           return
         }
         primeSessionText(message.session, message.text)
         const restoreSession = () => {
+          if (disposed) {
+            return
+          }
           load(message.session)
           stopAutosave?.()
           stopAutosave = startTextAutosave(message.persistence.textIntervalSeconds)
@@ -118,39 +135,21 @@ export default function App() {
         if (!message.saved) {
           return
         }
-        terminalRegistry.configure(message.persistence.linesPerPane)
-        terminalRegistry.setFontSize(message.settings.appearance.fontSize)
-        terminalRegistry.setFontFamily(message.settings.appearance.fontFamily)
+        applyTerminalPreferences(message.persistence, message.settings.appearance)
         stopAutosave?.()
         stopAutosave = startTextAutosave(message.persistence.textIntervalSeconds)
         useUiStore.getState().closeSettings()
         const warnings = message.warnings.join(' ')
         setStatus(warnings.length > 0 ? `Réglages enregistrés. ${warnings}` : 'Réglages enregistrés et appliqués.', warnings.length > 0 ? StatusLevel.Warning : StatusLevel.Info)
       }),
-      bridge.on('dialog.picked', (message) => {
-        if (message.field === WORKTREE_REPOSITORY_FIELD) {
-          receiveWorktreeRepositoryPicked(message.path)
-        } else if (message.field === WORKTREE_FOLDER_FIELD) {
-          receiveWorktreeFolderPicked(message.path)
-        } else if (message.field === CLONE_FOLDER_FIELD) {
-          receiveCloneFolderPicked(message.path)
-        } else if (message.field === PROJECT_REPOSITORY_FIELD) {
-          receiveProjectRepositoryPicked(message.path)
-        } else {
-          setPickedPath({ field: message.field, path: message.path })
-        }
-      }),
+      bridge.on('dialog.picked', (message) => routePickedPath(message.field, message.path)),
       bridge.on('settings.exported', (message) => setStatus(`Préférences exportées dans ${message.path}.`)),
       bridge.on('settings.imported', (message) => {
         setImportedPreferences({ settings: message.settings, path: message.path, warnings: message.warnings })
         setStatus(`Préférences lues depuis ${message.path} : Enregistrer remplace la configuration actuelle.`)
       }),
       bridge.on('app.closing', (message) => receiveApplicationClosing(message.activity)),
-      bridge.on('terminal.activityResult', (message) => {
-        if (!receiveQueriedActivity(message.request, message.panes)) {
-          receiveActivity(message.panes)
-        }
-      }),
+      bridge.on('terminal.activityResult', (message) => receiveQueriedActivity(message.request, message.panes)),
       bridge.on('activity.state', (message) => useActivityStore.getState().setUsage(message.panes, message.host)),
       bridge.on('activity.electron', (message) => useActivityStore.getState().setElectron(message.processes)),
       bridge.on('agent.states', (message) => useAgentStore.getState().setAgents(message.panes)),
@@ -171,7 +170,7 @@ export default function App() {
       bridge.on('terminal.pathMissing', (message) => markPathMissing(message.pane, message.path, message.fallback)),
       bridge.on('terminal.devServer', (message) => showDevServer(message.pane, message.url)),
       bridge.on('projects.listed', (message) => setProjects(message.root, message.projects, message.error ?? null)),
-      bridge.on('projects.repositoriesFound', (message) => receiveProjectRepositories(message.request, message.sources)),
+      bridge.on('projects.repositoriesFound', (message) => ('error' in message ? receiveProjectRepositoriesFailure(message.request, message.error) : receiveProjectRepositories(message.request, message.sources))),
       bridge.on('projects.repositoryRemembered', (message) => receiveProjectRepositoryRemembered(message.project, message.repository)),
       bridge.on('context.result', (message) => receiveContext(message.pane, message.path, message.git)),
       bridge.on('files.listed', (message) => receiveListing(message.path, message.entries, message.total, message.error)),
@@ -206,11 +205,11 @@ export default function App() {
       bridge.on('clone.progress', (message) => receiveCloneProgress(message.message)),
       bridge.on('clone.done', (message) => receiveCloneDone(message.request, message.path, message.name, message.install, message.claude, message.message)),
       bridge.on('clone.failed', (message) => receiveCloneFailed(message.request, message.message, message.output)),
-      bridge.on('worktrees.sourcesFound', (message) => dispatchReply(message.type, message.request, message) || receiveWorktreeSources(message.request, message.sources)),
+      bridge.on('worktrees.sourcesFound', (message) => dispatchReply(message.type, message.request, message) || ('error' in message ? receiveWorktreeSourcesFailure(message.error) : receiveWorktreeSources(message.request, message.sources))),
       bridge.on('worktrees.planned', (message) => dispatchReply(message.type, message.request, message) || receiveWorktreePlan(message.request, message.plan)),
       bridge.on('worktrees.listed', (message) => dispatchReply(message.type, message.request, message)),
       bridge.on('worktrees.progress', (message) => receiveWorktreeProgress(message.message)),
-      bridge.on('worktrees.created', (message) => dispatchReply(message.type, message.request, message) || receiveWorktreeCreated(message.path, message.name, message.install, message.claude)),
+      bridge.on('worktrees.created', (message) => dispatchReply(message.type, message.request, message) || receiveWorktreeCreated(message.request, message.path, message.name, message.install, message.claude)),
       bridge.on('worktrees.done', (message) => {
         dispatchReply(message.type, message.request, message)
         receiveWorktreeDone(message.request, message.message, message.warnings)
@@ -243,12 +242,14 @@ export default function App() {
         }
       }),
     ]
-    if (bridge.available) {
+    if (bridge.available && !readySent) {
+      readySent = true
       bridge.send({ type: 'app.ready' })
-    } else {
+    } else if (!bridge.available) {
       setStatus('Cette page doit être ouverte dans l’hôte Tily : aucun pont détecté.', StatusLevel.Error)
     }
     return () => {
+      disposed = true
       stopNotifier()
       stopExternalDrops()
       stopTabPreviews()
@@ -262,14 +263,21 @@ export default function App() {
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
-    return useSessionStore.subscribe((state, previous) => {
+    let textToForget = false
+    let pendingSave: (() => void) | undefined
+    let livePaneIds = new Set<string>()
+    const unsubscribe = useSessionStore.subscribe((state, previous) => {
       if (!state.session || state.session === previous.session) {
         return
       }
-      const livePaneIds = new Set(allPanes(state.session).map((pane) => pane.id))
-      const removed = terminalRegistry.disposeMissing(livePaneIds)
-      disposeMissingBrowsers(livePaneIds)
-      clearSeenCommandNotices()
+      if (state.session.workspaces !== previous.session?.workspaces || state.session.active !== previous.session.active) {
+        const paneIds = allPanes(state.session).map((pane) => pane.id)
+        if (!samePaneIds(livePaneIds, paneIds)) {
+          livePaneIds = new Set(paneIds)
+          textToForget = forgetMissingPanes(livePaneIds) || textToForget
+        }
+        clearSeenCommandNotices(livePaneIds)
+      }
       clearTimeout(timer)
       if (detached) {
         if (state.session.workspaces.length === 0 && !isTransferring()) {
@@ -277,22 +285,26 @@ export default function App() {
         }
         return
       }
-      timer = setTimeout(() => {
-        bridge.send({ type: 'session.save', session: state.session! })
-        if (removed) {
+      const session = state.session
+      pendingSave = () => {
+        pendingSave = undefined
+        bridge.send({ type: 'session.save', session })
+        if (textToForget) {
+          textToForget = false
           forgetRemovedText()
         }
-      }, SAVE_DEBOUNCE_MS)
+      }
+      timer = setTimeout(pendingSave, SAVE_DEBOUNCE_MS)
     })
+    return () => {
+      clearTimeout(timer)
+      pendingSave?.()
+      unsubscribe()
+    }
   }, [])
 
-  if (!session || !connected || session.workspaces.length === 0) {
-    return (
-      <div role="status" className="flex h-full items-center justify-center gap-2 text-tily-muted">
-        <Spinner size={14} />
-        <span>{status.text}</span>
-      </div>
-    )
+  if (!session || !connected || (detached && session.workspaces.length === 0)) {
+    return <ConnectionStatus />
   }
 
   return (

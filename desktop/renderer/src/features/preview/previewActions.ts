@@ -1,10 +1,11 @@
 import { bridge } from '../../bridge/bridge'
 import type { HostMessageOf } from '../../bridge/messages'
-import { activeTab, activeWorkspace, folderName, panesOf, RightPanelView, type Session, type Tab, type Workspace } from '../../model/session'
+import { activeTab, activeWorkspace, allTabs, folderName, RightPanelView, type Session, findHolderOfPane } from '../../model/session'
 import { useHostStore } from '../../stores/hostStore'
 import { usePreviewStore } from './previewStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { guardEdits } from './previewEdit'
+import { openPanelView } from '../right-panel/rightPanel'
 
 const showPreview = (path: string): void => {
   usePreviewStore.getState().open(path)
@@ -70,29 +71,14 @@ const displayedTabId = (session: Session | null): string | null => {
   return workspace ? activeTab(workspace).id : null
 }
 
-const locatePane = (session: Session, paneId: string): { workspace: Workspace; tab: Tab } | undefined => {
-  for (const workspace of session.workspaces) {
-    const tab = workspace.tabs.find((candidate) => panesOf(candidate.tree).some((pane) => pane.id === paneId))
-    if (tab) {
-      return { workspace, tab }
-    }
-  }
-  return undefined
-}
-
 const showInFilesView = (path: string): void => {
-  const { session, toggleExplorer, setPanelView } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  if (workspace && !activeTab(workspace).explorer) {
-    toggleExplorer()
-  }
-  setPanelView(RightPanelView.Files)
+  openPanelView(RightPanelView.Files, false)
   openPreview(path)
 }
 
 export const receivePreviewRequest = (message: HostMessageOf<'preview.requested'>): void => {
   const { session } = useSessionStore.getState()
-  const location = session ? locatePane(session, message.pane) : undefined
+  const location = session ? findHolderOfPane(session, message.pane) : undefined
   if (!location) {
     return
   }
@@ -125,7 +111,7 @@ const forgetClosedTabs = (session: Session | null): void => {
   if (parkedTabIds.length === 0) {
     return
   }
-  const liveTabIds = new Set(session?.workspaces.flatMap((workspace) => workspace.tabs.map((tab) => tab.id)) ?? [])
+  const liveTabIds = new Set(session ? allTabs(session).map((tab) => tab.id) : [])
   const closedTabIds = parkedTabIds.filter((tabId) => !liveTabIds.has(tabId))
   if (closedTabIds.length > 0) {
     forget(closedTabIds)

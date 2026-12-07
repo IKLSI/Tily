@@ -46,10 +46,16 @@ export class Notifier {
     this.shown.get(request.pane)?.close()
     const [title, ...body] = request.lines
     const notification = new Notification({ title, body: body.join('\n'), silent: true })
+    const forget = (): void => {
+      if (this.shown.get(request.pane) === notification) {
+        this.shown.delete(request.pane)
+      }
+    }
     notification.on('click', () => {
-      this.shown.delete(request.pane)
+      forget()
       this.onClick(request.pane)
     })
+    notification.on('close', forget)
     this.shown.set(request.pane, notification)
     notification.show()
   }

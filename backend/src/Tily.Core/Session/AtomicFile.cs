@@ -4,7 +4,9 @@ namespace Tily.Core.Session;
 
 public static class AtomicFile
 {
-    public static void Write(string filePath, string content)
+    public static void Write(string filePath, string content) => Write(filePath, new UTF8Encoding(false).GetBytes(content));
+
+    public static void Write(string filePath, byte[] bytes)
     {
         var targetPath = ResolvedTarget(filePath);
         var temporaryPath = $"{targetPath}.{Environment.ProcessId}-{Guid.NewGuid():N}.tmp";
@@ -13,7 +15,6 @@ public static class AtomicFile
         {
             using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                var bytes = new UTF8Encoding(false).GetBytes(content);
                 stream.Write(bytes);
                 stream.Flush(true);
             }
@@ -32,7 +33,7 @@ public static class AtomicFile
         }
     }
 
-    private static void DeleteQuietly(string filePath)
+    public static void DeleteQuietly(string filePath)
     {
         try
         {

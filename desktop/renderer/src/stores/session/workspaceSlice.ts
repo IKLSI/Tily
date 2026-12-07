@@ -1,5 +1,5 @@
 import { createWorkspace, findWorkspace, NOTE_MAX_CHARS } from '../../model/session'
-import { joinGroupIn, moveWorkspaceIn } from '../../features/workspaces/workspaceGroupMutations'
+import { joinGroupIn, moveWorkspaceIn } from '../workspaceGroupMutations'
 import { mutateContent, mutateSession } from './helpers'
 import type { SessionSlice, WorkspaceSlice } from './types'
 

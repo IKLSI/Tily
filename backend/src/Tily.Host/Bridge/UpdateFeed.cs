@@ -1,3 +1,4 @@
+using Tily.Core.StatusLog;
 using Tily.Core.Updates;
 
 namespace Tily.Host.Bridge;
@@ -11,6 +12,7 @@ public sealed class UpdateFeed : IDisposable
     private const string Downloading = "downloading";
     private const string Ready = "ready";
     private const string Failed = "failed";
+    private const string DownloadFolder = "updates";
     private const string NotInstalled = "Cette copie de Tily ne peut pas se mettre à jour seule (version de développement, ou dossier de l’application protégé en écriture) : téléchargez la nouvelle version depuis GitHub.";
     private static readonly TimeSpan FirstCheckDelay = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan CheckPeriod = TimeSpan.FromHours(6);
@@ -47,7 +49,7 @@ public sealed class UpdateFeed : IDisposable
     {
         _post = post;
         _currentVersion = currentVersion;
-        _downloadDirectory = Path.Combine(dataDirectory, "updates");
+        _downloadDirectory = Path.Combine(dataDirectory, DownloadFolder);
         _installable = UpdateInstaller.IsInstalled(_appDirectory);
         _http = UpdateClient.CreateHttpClient(currentVersion);
         _client = new UpdateClient(_http);
@@ -75,7 +77,7 @@ public sealed class UpdateFeed : IDisposable
         switch (command.Type)
         {
             case "update.check":
-                _ = CheckAsync(true);
+                _ = Task.Run(() => CheckAsync(true));
                 break;
             case "update.install":
                 if (!_installable)
@@ -83,7 +85,7 @@ public sealed class UpdateFeed : IDisposable
                     throw new InvalidOperationException(NotInstalled);
                 }
 
-                _ = DownloadAsync();
+                _ = Task.Run(DownloadAsync);
                 break;
             case "update.cancel":
                 CancelDownload();
@@ -92,10 +94,10 @@ public sealed class UpdateFeed : IDisposable
                 Apply();
                 break;
             case "update.history":
-                _ = PostHistoryAsync();
+                _ = Task.Run(PostHistoryAsync);
                 break;
             default:
-                throw new InvalidOperationException($"Commande inconnue : {command.Type}");
+                throw command.Unknown();
         }
     }
 
@@ -160,22 +162,12 @@ public sealed class UpdateFeed : IDisposable
                 _status = _release is null ? UpToDate : Available;
             }
         }
-        catch (Exception exception) when (exception is UpdateException or HttpRequestException or IOException)
-        {
-            lock (_gate)
-            {
-                _checkedAt = DateTimeOffset.Now;
-                _status = _release is null ? Failed : Available;
-                _error = ErrorMessage(exception);
-            }
-        }
         catch (Exception exception)
         {
             lock (_gate)
             {
                 _checkedAt = DateTimeOffset.Now;
-                _status = _release is null ? Failed : Available;
-                _error = $"Vérification des mises à jour impossible : {exception.Message}";
+                Fail(IsUnreachable(exception) ? ErrorMessage(exception) : $"Vérification des mises à jour impossible : {UserErrorMessage.Of(exception)}");
             }
         }
 
@@ -194,7 +186,7 @@ public sealed class UpdateFeed : IDisposable
 
             return ReleaseHistory.Since(history, _currentVersion, release.Version);
         }
-        catch (Exception exception) when (exception is UpdateException or HttpRequestException or IOException)
+        catch (Exception exception) when (IsUnreachable(exception))
         {
             return [];
         }
@@ -220,8 +212,16 @@ public sealed class UpdateFeed : IDisposable
         return history;
     }
 
+    private void Fail(string message)
+    {
+        _status = _release is null ? Failed : Available;
+        _error = message;
+    }
+
+    private static bool IsUnreachable(Exception exception) => exception is UpdateException or HttpRequestException or IOException;
+
     private static string ErrorMessage(Exception exception) =>
-        exception is UpdateException ? exception.Message : $"Impossible de joindre GitHub : {exception.Message}";
+        exception is UpdateException ? exception.Message : $"Impossible de joindre GitHub : {UserErrorMessage.Of(exception)}";
 
     private async Task PostHistoryAsync()
     {
@@ -229,7 +229,7 @@ public sealed class UpdateFeed : IDisposable
         {
             _post(new { type = "update.history", releases = await GetHistoryAsync(false) });
         }
-        catch (Exception exception) when (exception is UpdateException or HttpRequestException or IOException)
+        catch (Exception exception) when (IsUnreachable(exception))
         {
             _post(new { type = "update.history", error = ErrorMessage(exception) });
         }
@@ -260,10 +260,7 @@ public sealed class UpdateFeed : IDisposable
         try
         {
             var path = await _client.DownloadAsync(installer, _downloadDirectory, ReportProgress, download.Token);
-            if (_installable)
-            {
-                await Task.Run(() => UpdateInstaller.Stage(path, _appDirectory), download.Token);
-            }
+            await Task.Run(() => UpdateInstaller.Stage(path, _appDirectory), download.Token);
 
             lock (_gate)
             {
@@ -284,7 +281,7 @@ public sealed class UpdateFeed : IDisposable
             lock (_gate)
             {
                 _status = Failed;
-                _error = exception is UpdateException ? exception.Message : $"Téléchargement de la mise à jour impossible : {exception.Message}";
+                _error = exception is UpdateException ? exception.Message : $"Téléchargement de la mise à jour impossible : {UserErrorMessage.Of(exception)}";
             }
         }
         finally
@@ -375,8 +372,7 @@ public sealed class UpdateFeed : IDisposable
         {
             lock (_gate)
             {
-                _status = _release is null ? Failed : Available;
-                _error = exception is UpdateException ? exception.Message : $"Lancement de l’installation impossible : {exception.Message}";
+                Fail(exception is UpdateException ? exception.Message : $"Lancement de l’installation impossible : {UserErrorMessage.Of(exception)}");
             }
 
             PostState();

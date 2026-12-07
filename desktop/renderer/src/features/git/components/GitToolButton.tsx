@@ -5,6 +5,7 @@ interface GitToolButtonProps {
   icon: IconName
   tip: string
   label?: string
+  count?: number
   disabled?: boolean
   pressed?: boolean
   labelClassName?: string
@@ -12,7 +13,7 @@ interface GitToolButtonProps {
   onClick: () => void
 }
 
-export function GitToolButton({ icon, tip, label, disabled = false, pressed, labelClassName = '', iconClassName, onClick }: GitToolButtonProps) {
+export function GitToolButton({ icon, tip, label, count, disabled = false, pressed, labelClassName = '', iconClassName, onClick }: GitToolButtonProps) {
   const handleClick = () => {
     if (!disabled) {
       onClick()
@@ -30,6 +31,7 @@ export function GitToolButton({ icon, tip, label, disabled = false, pressed, lab
       onClick={handleClick}
     >
       <Icon name={icon} className={iconClassName} />
+      {count !== undefined && count > 0 && <span className="text-tily-xs">{count}</span>}
       {label && <span className={`whitespace-nowrap ${labelClassName}`}>{label}</span>}
     </button>
   )

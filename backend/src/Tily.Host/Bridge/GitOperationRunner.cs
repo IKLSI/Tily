@@ -10,9 +10,12 @@ public sealed class GitOperationRunner
     private readonly Action<object> _post;
     private readonly Action<GitChangeScope> _completed;
     private readonly BackgroundQueue _queue;
+    private readonly BackgroundQueue _autoFetchQueue;
     private static readonly HashSet<string> WorkingTreeOperations = ["git.stage", "git.unstage", "git.discard", "git.stageLines", "git.unstageLines", "git.discardLines", "git.ignore", "git.resolve", "git.resolveText", "git.takeSide"];
+    private static readonly HashSet<string> RemoteRefOperations = ["git.push", "git.pushBranch", "git.pull", "git.fetch", "git.remoteBranchDelete", "git.refsDelete", "git.tagPush"];
 
     private readonly ConcurrentDictionary<string, byte> _forceAllowed = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, object> _remoteRefLocks = new(StringComparer.Ordinal);
     private readonly GitAutoFetchSchedule _autoFetches = new();
 
     public GitOperationRunner(Func<string?, GitRepository> open, Action<object> post, Action<GitChangeScope> completed, Action<Exception> onError)
@@ -21,6 +24,7 @@ public sealed class GitOperationRunner
         _post = post;
         _completed = completed;
         _queue = new BackgroundQueue(onError);
+        _autoFetchQueue = new BackgroundQueue(onError);
     }
 
     public GitUndoJournal Journal { get; } = new();
@@ -83,8 +87,9 @@ public sealed class GitOperationRunner
         GitRepository? repository = null;
         try
         {
-            repository = _open(command.Path);
-            var outcome = action(repository);
+            var opened = _open(command.Path);
+            repository = opened;
+            var outcome = TouchesRemoteRefs(command) ? WithRemoteRefLock(opened.Root, () => action(opened)) : action(opened);
             Journal.Apply(repository.Root, outcome);
             _post(new { type = "git.done", operation = command.Type, message = outcome.Message, warning = outcome.Warning, output = outcome.Output });
         }
@@ -93,13 +98,10 @@ public sealed class GitOperationRunner
             _forceAllowed[ForceKey(repository!.Root, rejected.Branch)] = 0;
             _post(new { type = "git.pushRejected", operation = command.Type, branch = rejected.Branch, message = rejected.Message, output = rejected.Output });
         }
-        catch (GitCommandException failure)
-        {
-            _post(new { type = "git.failed", operation = command.Type, message = failure.Message, output = failure.Output.Length > 0 ? failure.Output : null, code = failure.Code == GitFailureCode.None ? (GitFailureCode?)null : failure.Code });
-        }
         catch (Exception exception)
         {
-            _post(new { type = "git.failed", operation = command.Type, message = UserErrorMessage.Of(exception) });
+            var code = exception is GitCommandException { Code: not GitFailureCode.None } failure ? failure.Code : (GitFailureCode?)null;
+            _post(new { type = "git.failed", operation = command.Type, message = UserErrorMessage.Of(exception), output = BridgeReply.OutputOf(exception), code });
         }
         finally
         {
@@ -111,7 +113,15 @@ public sealed class GitOperationRunner
     {
         if (_autoFetches.TryStart(root, DateTimeOffset.UtcNow))
         {
-            _queue.Enqueue(() => RunAutoFetch(root));
+            _autoFetchQueue.Enqueue(() => RunAutoFetch(root));
+        }
+    }
+
+    private T WithRemoteRefLock<T>(string root, Func<T> action)
+    {
+        lock (_remoteRefLocks.GetOrAdd(root, _ => new object()))
+        {
+            return action();
         }
     }
 
@@ -128,7 +138,7 @@ public sealed class GitOperationRunner
             _post(new { type = "git.autoFetchStarted", path = repository.Root });
             try
             {
-                GitSyncCommands.Fetch(repository);
+                WithRemoteRefLock(repository.Root, () => GitSyncCommands.AutoFetch(repository));
             }
             finally
             {
@@ -163,7 +173,7 @@ public sealed class GitOperationRunner
         }
         catch (GitCommandException failure) when (failure is not GitPushRejectedException)
         {
-            return new GitOutcomeModel($"{committed.Message} Push impossible : {failure.Message}", true, Output: failure.Output.Length > 0 ? failure.Output : null);
+            return new GitOutcomeModel($"{committed.Message} Push impossible : {failure.Message}", true, Output: failure.OutputOrNull);
         }
     }
 
@@ -181,6 +191,9 @@ public sealed class GitOperationRunner
         _forceAllowed.TryRemove(ForceKey(repository.Root, command.Branch ?? string.Empty), out _);
         return outcome;
     }
+
+    private static bool TouchesRemoteRefs(BridgeCommandModel command) =>
+        RemoteRefOperations.Contains(command.Type) || (command.Type == "git.commit" && command.Push);
 
     private static string ForceKey(string root, string branch) => $"{root}\n{branch}";
 

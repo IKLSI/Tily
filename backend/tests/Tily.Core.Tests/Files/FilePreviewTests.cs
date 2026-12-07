@@ -1,14 +1,15 @@
 using System.Text;
 using Tily.Core.Files;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Files;
 
 public sealed class FilePreviewTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "tily-preview-" + Guid.NewGuid().ToString("N"), "dossier été");
+    private readonly TemporaryDirectory _root = new("tily-preview", "dossier été");
 
-    public FilePreviewTests() => Directory.CreateDirectory(_root);
+    public FilePreviewTests() => Directory.CreateDirectory(_root.Path);
 
     [Fact]
     public void Read_WhenMarkdownFile_ThenReturnsContentAndBaseUrl()
@@ -62,6 +63,16 @@ public sealed class FilePreviewTests : IDisposable
     }
 
     [Fact]
+    public void Read_WhenNulByteAfterFirstKilobytes_ThenReportsBinaryLikeTheWriter()
+    {
+        var path = Write("journal.txt", [.. Encoding.ASCII.GetBytes(new string('a', 9000)), 0x00]);
+
+        var preview = FilePreview.Read(path);
+
+        Assert.Equal("Fichier binaire : aperçu impossible.", preview.Error);
+    }
+
+    [Fact]
     public void Read_WhenLargerThanLimit_ThenTruncatesOnCharacterBoundary()
     {
         var path = Write("gros.txt", Encoding.UTF8.GetBytes("a" + new string('é', FilePreview.MaxBytes)));
@@ -75,7 +86,7 @@ public sealed class FilePreviewTests : IDisposable
     [Fact]
     public void Read_WhenFileMissing_ThenReportsInFrench()
     {
-        var path = Path.Combine(_root, "absent.md");
+        var path = Path.Combine(_root.Path, "absent.md");
 
         var preview = FilePreview.Read(path);
 
@@ -92,7 +103,7 @@ public sealed class FilePreviewTests : IDisposable
         Assert.Equal($"{PreviewAddress.BaseUrlOf(path)}capture%20d%E2%80%99%C3%A9cran.png?v={File.GetLastWriteTimeUtc(path).Ticks}", preview.Content);
     }
 
-    [Fact]
+    [MacFact]
     public void Read_WhenImageAddress_ThenHostResolvesSameFile()
     {
         var path = Write("logo.png", [0x89, 0x50, 0x4E, 0x47]);
@@ -105,7 +116,7 @@ public sealed class FilePreviewTests : IDisposable
     [Fact]
     public void Read_WhenImageMissing_ThenReportsInFrench()
     {
-        var path = Path.Combine(_root, "absente.png");
+        var path = Path.Combine(_root.Path, "absente.png");
 
         var preview = FilePreview.Read(path);
 
@@ -125,10 +136,10 @@ public sealed class FilePreviewTests : IDisposable
 
     private string Write(string name, byte[] bytes)
     {
-        var path = Path.Combine(_root, name);
+        var path = Path.Combine(_root.Path, name);
         File.WriteAllBytes(path, bytes);
         return path;
     }
 
-    public void Dispose() => Directory.Delete(Path.GetDirectoryName(_root)!, true);
+    public void Dispose() => _root.Dispose();
 }

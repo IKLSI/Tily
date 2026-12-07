@@ -31,7 +31,7 @@ describe('shortcut rules', () => {
     expect(leaderChordProblem('Ctrl+C')).toBe('Ctrl + C ne peut pas servir de touche Leader : il interrompt le programme du terminal ou copie la sélection.')
   })
 
-  it('refuses Alt+F4 as Leader with its reason', () => {
-    expect(leaderChordProblem('Alt+F4')).toBe('Alt + F4 ne peut pas servir de touche Leader : il ferme Tily.')
+  it('refuses Cmd+Q as Leader with its reason', () => {
+    expect(leaderChordProblem('Cmd+Q')).toBe('Cmd + Q ne peut pas servir de touche Leader : il quitte Tily.')
   })
 })

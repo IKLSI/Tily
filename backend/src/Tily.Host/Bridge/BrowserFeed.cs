@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Tily.Core.Browser;
 using Tily.Core.Session;
+using Tily.Core.StatusLog;
 
 namespace Tily.Host.Bridge;
 
@@ -8,6 +9,7 @@ public sealed class BrowserFeed : IDisposable
 {
     public const string Prefix = """{"type":"browser.""";
     public const string DriverPrefix = """{"type":"host.browser""";
+    private const string UnexpectedBrowserAnswer = "Réponse inattendue du navigateur : réessayez après tily_browser_snapshot.";
     private static readonly TimeSpan NavigationTimeout = TimeSpan.FromSeconds(30);
 
     private readonly HostLoop _loop;
@@ -35,7 +37,7 @@ public sealed class BrowserFeed : IDisposable
         }
         catch (JsonException)
         {
-            _post(new { type = "error", message = "Message du navigateur illisible." });
+            _post(BridgeError.Of("Message du navigateur illisible."));
             return;
         }
 
@@ -69,11 +71,22 @@ public sealed class BrowserFeed : IDisposable
                 _post(new { type = "browser.reply", request = command.Request, result = result ?? new { } });
             }
         }
-        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or TimeoutException or KeyNotFoundException)
+        catch (Exception exception) when (exception is ArgumentException or KeyNotFoundException)
         {
-            _post(command.Request > 0 ? new { type = "browser.reply", request = command.Request, error = exception.Message } : new { type = "error", message = exception.Message });
+            PostFailure(command, UnexpectedBrowserAnswer);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or TimeoutException)
+        {
+            PostFailure(command, exception.Message);
+        }
+        catch (Exception exception)
+        {
+            PostFailure(command, $"Action du navigateur impossible : {UserErrorMessage.Of(exception)}");
         }
     }
+
+    private void PostFailure(BrowserCommandModel command, string message) =>
+        _post(command.Request > 0 ? new { type = "browser.reply", request = command.Request, error = message } : BridgeError.Of(message));
 
     private async Task<object?> DispatchAsync(BrowserCommandModel command)
     {
@@ -132,28 +145,37 @@ public sealed class BrowserFeed : IDisposable
                 return Require(command).Log.Console(Level(command.Level), command.SinceLoad, Math.Max(1, command.Limit));
             case "browser.network":
                 return Require(command).Log.Network(command.FailedOnly, command.SinceLoad, Math.Max(1, command.Limit));
+            default:
+                return await DispatchPageActionAsync(command);
+        }
+    }
+
+    private async Task<object?> DispatchPageActionAsync(BrowserCommandModel command)
+    {
+        switch (command.Type)
+        {
             case "browser.screenshot":
-                return await Require(command).CaptureAsync(BrowserViewports.Parse(command.Viewport), command.FullPage);
+                return await Actions(command).CaptureAsync(BrowserViewports.Parse(command.Viewport), command.FullPage);
             case "browser.pageSnapshot":
-                return await Require(command).PageSnapshotAsync();
+                return await Actions(command).PageSnapshotAsync();
             case "browser.click":
-                return await Require(command).ClickAsync(Reference(command));
+                return await Actions(command).ClickAsync(Reference(command));
             case "browser.type":
-                return await Require(command).TypeAsync(Reference(command), command.Text ?? throw new InvalidOperationException("Indiquez le texte à saisir."), command.Clear, command.Submit);
+                return await Actions(command).TypeAsync(Reference(command), command.Text ?? throw new InvalidOperationException("Indiquez le texte à saisir."), command.Clear, command.Submit);
             case "browser.press":
-                return await Require(command).PressAsync(command.Chord ?? throw new InvalidOperationException("Indiquez la touche à presser."));
+                return await Actions(command).PressAsync(command.Chord ?? throw new InvalidOperationException("Indiquez la touche à presser."));
             case "browser.select":
-                return await Require(command).SelectOptionAsync(Reference(command), command.Option ?? throw new InvalidOperationException("Indiquez l’option à choisir."));
+                return await Actions(command).SelectOptionAsync(Reference(command), command.Option ?? throw new InvalidOperationException("Indiquez l’option à choisir."));
             case "browser.waitFor":
-                return await Require(command).WaitForAsync(command.Text, command.Ref, command.Url, command.Gone, command.TimeoutMs);
+                return await Actions(command).WaitForAsync(command.Text, command.Ref, command.Url, command.Gone, command.TimeoutMs);
             case "browser.evaluate":
-                return await Require(command).EvaluateAsync(command.Expression ?? throw new InvalidOperationException("Indiquez l’expression à évaluer."));
+                return await Actions(command).EvaluateAsync(command.Expression ?? throw new InvalidOperationException("Indiquez l’expression à évaluer."));
             default:
                 throw new InvalidOperationException($"Commande inconnue : {command.Type}");
         }
     }
 
-    public async void UpdateShortcuts()
+    public async Task UpdateShortcutsAsync()
     {
         var chords = _shortcutChords();
         foreach (var view in _views.Values.ToList())
@@ -162,9 +184,9 @@ public sealed class BrowserFeed : IDisposable
             {
                 await view.UpdateShortcutsAsync(chords);
             }
-            catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException)
+            catch (Exception exception)
             {
-                _post(new { type = "error", message = $"Raccourcis non transmis au navigateur : {exception.Message}" });
+                _post(BridgeError.Of($"Raccourcis non transmis au navigateur : {UserErrorMessage.Of(exception)}"));
             }
         }
     }
@@ -181,12 +203,12 @@ public sealed class BrowserFeed : IDisposable
         _views[paneId] = view;
         try
         {
-            await view.InitializeAsync(BrowserAddress.IsAllowed(command.Url) ? command.Url! : BrowserAddress.Blank, _shortcutChords());
+            await view.InitializeAsync(BrowserAddress.IsAllowed(command.Url) ? command.Url! : BrowserAddress.Blank, _shortcutChords(), command.Isolated);
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException)
         {
             await CloseAsync(paneId);
-            _post(new { type = "browser.failed", pane = paneId, message = $"Le navigateur n’a pas pu démarrer : {exception.Message}" });
+            _post(new { type = "browser.failed", pane = paneId, message = $"Le navigateur n’a pas pu démarrer : {UserErrorMessage.Of(exception)}" });
         }
     }
 
@@ -202,6 +224,8 @@ public sealed class BrowserFeed : IDisposable
     private static string Reference(BrowserCommandModel command) => command.Ref ?? throw new InvalidOperationException("Indiquez la référence de l’élément (tily_browser_snapshot).");
 
     private BrowserView? Find(BrowserCommandModel command) => command.Pane is { } paneId && _views.TryGetValue(paneId, out var view) ? view : null;
+
+    private BrowserPageActions Actions(BrowserCommandModel command) => Require(command).Actions;
 
     private BrowserView Require(BrowserCommandModel command) =>
         Find(command) is { Ready: true } view ? view : throw new InvalidOperationException("Ce pane navigateur n’a pas encore démarré : affichez-le d’abord (tily_focus).");

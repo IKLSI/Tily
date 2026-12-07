@@ -146,7 +146,6 @@ export interface NotificationSettings {
   doneSound: NotificationSound | string
   doneEffect: AttentionEffectSettings
   waitingEffect: AttentionEffectSettings
-  companions: boolean
 }
 
 export enum AttentionKind {
@@ -230,9 +229,6 @@ export interface PaneAgent {
   message?: string
   detail?: string
   interrupted?: boolean
-  tool?: string
-  contextTokens?: number
-  contextWindow?: number
 }
 
 export type HostToWebMessage =
@@ -256,6 +252,7 @@ export type HostToWebMessage =
   | { type: 'agent.join'; pane: string }
   | { type: 'projects.listed'; root: string; projects: Project[]; error?: string }
   | { type: 'projects.repositoriesFound'; request: number; sources: WorktreeSources }
+  | { type: 'projects.repositoriesFound'; request: number; error: string }
   | { type: 'projects.repositoryRemembered'; project: string; repository: string }
   | { type: 'context.result'; pane: string; path: string; git: GitContext }
   | { type: 'files.listed'; path: string; entries: FileEntry[]; total: number; error?: string }

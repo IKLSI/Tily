@@ -1,15 +1,17 @@
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using Tily.Core.Updates;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Updates;
 
 public sealed class UpdateClientTests : IDisposable
 {
     private static readonly byte[] Installer = Encoding.UTF8.GetBytes("faux installeur de Tily");
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "tily-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _directory = new();
 
     private static UpdateAssetModel AssetWith(string sha256) =>
         new("Tily-1.4.0-arm64.dmg", ReleaseParser.DownloadPrefix + "v1.4.0/Tily-1.4.0-arm64.dmg", Installer.Length, sha256);
@@ -20,7 +22,8 @@ public sealed class UpdateClientTests : IDisposable
     [Fact]
     public async Task LatestAsync_WhenGitHubAnswers_ThenParsesRelease()
     {
-        var client = ClientAnswering(HttpStatusCode.OK, Encoding.UTF8.GetBytes(ReleaseParserTests.ReleaseJson()));
+        var installer = $"Tily-1.4.0-{(RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64")}.dmg";
+        var client = ClientAnswering(HttpStatusCode.OK, Encoding.UTF8.GetBytes(ReleaseParserTests.ReleaseJson(assetName: installer)));
 
         var release = await client.LatestAsync(CancellationToken.None);
 
@@ -56,7 +59,7 @@ public sealed class UpdateClientTests : IDisposable
         var client = ClientAnswering(HttpStatusCode.OK, Installer);
         long reported = 0;
 
-        var path = await client.DownloadAsync(AssetWith(Convert.ToHexStringLower(SHA256.HashData(Installer))), _directory, (received, _) => reported = received, CancellationToken.None);
+        var path = await client.DownloadAsync(AssetWith(Convert.ToHexStringLower(SHA256.HashData(Installer))), _directory.Path, (received, _) => reported = received, CancellationToken.None);
 
         Assert.Equal(Installer, File.ReadAllBytes(path));
         Assert.Equal(Installer.Length, reported);
@@ -67,30 +70,24 @@ public sealed class UpdateClientTests : IDisposable
     {
         var client = ClientAnswering(HttpStatusCode.OK, Installer);
 
-        var exception = await Assert.ThrowsAsync<UpdateException>(() => client.DownloadAsync(AssetWith(new string('0', 64)), _directory, (_, _) => { }, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<UpdateException>(() => client.DownloadAsync(AssetWith(new string('0', 64)), _directory.Path, (_, _) => { }, CancellationToken.None));
 
         Assert.StartsWith("L’installeur téléchargé ne correspond pas à l’empreinte SHA-256 publiée", exception.Message);
-        Assert.Empty(Directory.GetFiles(_directory));
+        Assert.Empty(Directory.GetFiles(_directory.Path));
     }
 
     [Fact]
     public void Clean_WhenDownloadsRemain_ThenDeletesThem()
     {
-        Directory.CreateDirectory(_directory);
-        File.WriteAllText(Path.Combine(_directory, "Tily-1.3.0-arm64.dmg"), "ancien");
+        Directory.CreateDirectory(_directory.Path);
+        File.WriteAllText(Path.Combine(_directory.Path, "Tily-1.3.0-arm64.dmg"), "ancien");
 
-        UpdateClient.Clean(_directory);
+        UpdateClient.Clean(_directory.Path);
 
-        Assert.Empty(Directory.GetFiles(_directory));
+        Assert.Empty(Directory.GetFiles(_directory.Path));
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_directory))
-        {
-            Directory.Delete(_directory, true);
-        }
-    }
+    public void Dispose() => _directory.Dispose();
 
     private sealed class FixedHandler(HttpStatusCode status, byte[] content) : HttpMessageHandler
     {

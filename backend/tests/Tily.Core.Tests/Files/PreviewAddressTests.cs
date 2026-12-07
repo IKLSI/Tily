@@ -1,11 +1,12 @@
 using Tily.Core.Files;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Files;
 
 public sealed class PreviewAddressTests
 {
-    [Fact]
+    [MacFact]
     public void BaseUrlOf_WhenPathHasSpacesAndAccents_ThenEscapesEachSegment()
     {
         var url = PreviewAddress.BaseUrlOf("/Mes projets/été/README.md");
@@ -13,7 +14,7 @@ public sealed class PreviewAddressTests
         Assert.Equal("https://tily.files/Mes%20projets/%C3%A9t%C3%A9/", url);
     }
 
-    [Theory]
+    [MacTheory]
     [InlineData("/Mes projets/été/README.md", "images/logo.png", "/Mes projets/été/images/logo.png")]
     [InlineData("/Mes projets/été/README.md", "../capture.png", "/Mes projets/capture.png")]
     public void PathOf_WhenRelativeUrlResolvedAgainstBaseUrl_ThenReturnsFilePath(string file, string relative, string expected)

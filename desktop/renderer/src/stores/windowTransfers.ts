@@ -1,34 +1,23 @@
 import { current, produce } from 'immer'
 import type { TransferredTab } from '../bridge/windowMessages'
-import { emptySession, tabAt, type Session, type Tab, type Workspace } from '../model/session'
-
-export const findTabWorkspace = (session: Pick<Session, 'workspaces'>, tabId: string): Workspace | undefined =>
-  session.workspaces.find((workspace) => workspace.tabs.some((tab) => tab.id === tabId))
+import { allTabs, emptySession, findWorkspaceOfTab, tabAt, type Session, type Tab } from '../model/session'
+import { appendTab, removeTabAt } from './tabMutations'
 
 export const findTabs = (session: Pick<Session, 'workspaces'>, tabIds: string[]): Tab[] => {
   const wanted = new Set(tabIds)
-  return session.workspaces.flatMap((workspace) => workspace.tabs).filter((tab) => wanted.has(tab.id))
+  return allTabs(session).filter((tab) => wanted.has(tab.id))
 }
 
 export const takeTabs = (draft: Session, tabIds: string[]): TransferredTab[] => {
   const taken: TransferredTab[] = []
   for (const tabId of tabIds) {
-    const workspace = findTabWorkspace(draft, tabId)
+    const workspace = findWorkspaceOfTab(draft, tabId)
     if (!workspace) {
       continue
     }
     const index = workspace.tabs.findIndex((tab) => tab.id === tabId)
-    const tab = current(tabAt(workspace, index))
-    workspace.tabs.splice(index, 1)
-    taken.push({ workspaceId: workspace.id, workspaceName: workspace.name, tab })
-    if (workspace.tabs.length === 0) {
-      draft.workspaces = draft.workspaces.filter((candidate) => candidate.id !== workspace.id)
-      if (draft.active === workspace.id) {
-        draft.active = draft.workspaces[0]?.id ?? ''
-      }
-    } else if (workspace.active === tabId) {
-      workspace.active = tabAt(workspace, Math.min(index, workspace.tabs.length - 1)).id
-    }
+    taken.push({ workspaceId: workspace.id, workspaceName: workspace.name, tab: current(tabAt(workspace, index)) })
+    removeTabAt(draft, workspace, index)
   }
   return taken
 }
@@ -40,8 +29,7 @@ export const insertTabs = (draft: Session, tabs: TransferredTab[]): void => {
       workspace = { id: workspaceId, name: workspaceName, tabs: [], active: tab.id, expanded: true }
       draft.workspaces.push(workspace)
     }
-    workspace.tabs.push(tab)
-    workspace.active = tab.id
+    appendTab(workspace, tab)
     draft.active = workspace.id
   }
 }

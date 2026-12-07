@@ -5,6 +5,12 @@ namespace Tily.Core.Tests.Browser;
 
 public sealed class DevToolsConsoleTests
 {
+    private static BrowserConsoleMessageModel? Parse(string eventName, string json)
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(json);
+        return DevToolsConsole.Parse(eventName, document.RootElement);
+    }
+
     [Fact]
     public void Parse_WhenConsoleLogWithObjectAndArray_ThenPreviewsFormatted()
     {
@@ -17,7 +23,7 @@ public sealed class DevToolsConsoleTests
             ],"stackTrace":{"callFrames":[{"url":"http://localhost:5871/","lineNumber":22}]}}
             """;
 
-        var message = DevToolsConsole.Parse(DevToolsConsole.ConsoleApiCalled, json);
+        var message = Parse(DevToolsConsole.ConsoleApiCalled, json);
 
         Assert.Equal(new BrowserConsoleMessageModel(BrowserLogLevel.Log, "page chargée 42 {a: 1, b: \"deux\"} [1, 2, 3]", "http://localhost:5871/", 23), message);
     }
@@ -34,7 +40,7 @@ public sealed class DevToolsConsoleTests
             ]}
             """;
 
-        var message = DevToolsConsole.Parse(DevToolsConsole.ConsoleApiCalled, json);
+        var message = Parse(DevToolsConsole.ConsoleApiCalled, json);
 
         Assert.Equal("info x vaut 7 %", message?.Text);
     }
@@ -60,7 +66,7 @@ public sealed class DevToolsConsoleTests
               "exception":{"type":"object","subtype":"error","className":"ReferenceError","description":"ReferenceError: undefinedFunction is not defined\n    at http://localhost:5871/:27:20"}}}
             """;
 
-        var message = DevToolsConsole.Parse(DevToolsConsole.ExceptionThrown, json);
+        var message = Parse(DevToolsConsole.ExceptionThrown, json);
 
         Assert.Equal(new BrowserConsoleMessageModel(BrowserLogLevel.Error, "Uncaught ReferenceError: undefinedFunction is not defined\n    at http://localhost:5871/:27:20", "http://localhost:5871/", 27), message);
     }
@@ -70,7 +76,7 @@ public sealed class DevToolsConsoleTests
     {
         const string json = """{"entry":{"source":"network","level":"error","text":"Failed to load resource: the server responded with a status of 404 (Not Found)","url":"http://localhost:5871/favicon.ico"}}""";
 
-        var message = DevToolsConsole.Parse(DevToolsConsole.EntryAdded, json);
+        var message = Parse(DevToolsConsole.EntryAdded, json);
 
         Assert.Null(message);
     }
@@ -80,7 +86,7 @@ public sealed class DevToolsConsoleTests
     {
         const string json = """{"entry":{"source":"security","level":"warning","text":"Mixed Content","url":"https://example.com/","lineNumber":0}}""";
 
-        var message = DevToolsConsole.Parse(DevToolsConsole.EntryAdded, json);
+        var message = Parse(DevToolsConsole.EntryAdded, json);
 
         Assert.Equal(new BrowserConsoleMessageModel(BrowserLogLevel.Warn, "Mixed Content", "https://example.com/", 1), message);
     }
@@ -88,7 +94,7 @@ public sealed class DevToolsConsoleTests
     [Fact]
     public void Parse_WhenEndGroup_ThenIgnored()
     {
-        var message = DevToolsConsole.Parse(DevToolsConsole.ConsoleApiCalled, """{"type":"endGroup","args":[]}""");
+        var message = Parse(DevToolsConsole.ConsoleApiCalled, """{"type":"endGroup","args":[]}""");
 
         Assert.Null(message);
     }

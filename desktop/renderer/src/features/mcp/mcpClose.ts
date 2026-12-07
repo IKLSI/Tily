@@ -46,7 +46,7 @@ const closePane = async (paneId: string, caller: string | undefined): Promise<Mc
   if (!placeOf(requireSession(), paneId)) {
     return { kind: ClosedKind.Pane, id: paneId, asked, message: 'Le pane était déjà fermé.' }
   }
-  closePaneWithoutAsking(paneId)
+  await closePaneWithoutAsking(paneId)
   return { kind: ClosedKind.Pane, id: paneId, asked, message: `Pane de « ${locationOf(place)} » fermé.` }
 }
 
@@ -72,7 +72,7 @@ const closeTab = async (tabId: string, caller: string | undefined): Promise<McpC
   if (!still) {
     return { kind: ClosedKind.Tab, id: tabId, asked, message: 'L’onglet était déjà fermé.' }
   }
-  closeTabWithoutAsking(tabId)
+  await closeTabWithoutAsking(tabId)
   return { kind: ClosedKind.Tab, id: tabId, asked, message: `Onglet « ${workspace.name} › ${tab.name} » fermé ; l’utilisateur peut le rouvrir par ${restoreHint()}.` }
 }
 

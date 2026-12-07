@@ -1,3 +1,4 @@
+import { PaneHeaderControls } from '../../terminal/components/PaneHeaderControls'
 import { memo, useEffect, useRef, type MouseEvent } from 'react'
 import { goBack, navigateBrowser, openDevTools, reloadBrowser, setBrowserViewport } from '../browserActions'
 import { focusBrowser, snapshotShown } from '../browserLayer'
@@ -7,8 +8,9 @@ import { useBrowserStore } from '../browserStore'
 import { useUiStore } from '../../../stores/uiStore'
 import { AgentOwnerMark } from '../../agents/components/AgentOwnerMark'
 import { BrowserAddressBar } from './BrowserAddressBar'
-import { usePaneHeaderTips } from '../../terminal/paneHeaderTips'
-import { REVEALED_ON_HOVER } from '../../../components/paneHeaderStyles'
+import { PANE_HEADER_BUTTON, REVEALED_ON_HOVER } from '../../../components/paneHeaderStyles'
+import { Icon } from '../../../components/Icon'
+import { IconName } from '../../../components/iconName'
 import { PANE_ICON_PROPS } from '../../../components/paneIconProps'
 
 interface BrowserPaneViewProps {
@@ -21,17 +23,9 @@ interface BrowserPaneViewProps {
   onSplit: (paneId: string, axis: SplitAxis) => void
 }
 
-const HEADER_BUTTON = 'flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-tily-sm hover:bg-tily-green-hover hover:text-tily-ink disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent'
+const HEADER_BUTTON = `${PANE_HEADER_BUTTON} disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent`
 const SECONDARY_BUTTON = `${HEADER_BUTTON} @max-[280px]:hidden`
 const BUTTON_SELECTOR = 'button, input'
-const SINGLE_CLICK = 1
-
-const GlobeIcon = () => (
-  <svg {...PANE_ICON_PROPS} aria-hidden="true">
-    <circle cx="6" cy="6" r="4.5" />
-    <path d="M1.5 6h9M6 1.5c1.4 1.3 2 2.8 2 4.5s-.6 3.2-2 4.5C4.6 9.2 4 7.7 4 6s.6-3.2 2-4.5z" />
-  </svg>
-)
 
 const BackIcon = () => (
   <svg {...PANE_ICON_PROPS} aria-hidden="true">
@@ -66,26 +60,6 @@ const DevToolsIcon = () => (
   </svg>
 )
 
-const SplitIcon = ({ horizontal }: { horizontal: boolean }) => (
-  <svg {...PANE_ICON_PROPS} aria-hidden="true">
-    <rect x="1.5" y="1.5" width="9" height="9" rx="1.5" />
-    {horizontal ? <line x1="6" y1="1.5" x2="6" y2="10.5" /> : <line x1="1.5" y1="6" x2="10.5" y2="6" />}
-  </svg>
-)
-
-const UnzoomIcon = () => (
-  <svg {...PANE_ICON_PROPS} aria-hidden="true">
-    <path d="M4.5 1.5v3h-3M7.5 1.5v3h3M4.5 10.5v-3h-3M7.5 10.5v-3h3" />
-  </svg>
-)
-
-const CloseIcon = () => (
-  <svg {...PANE_ICON_PROPS} aria-hidden="true">
-    <line x1="3" y1="3" x2="9" y2="9" />
-    <line x1="9" y1="3" x2="3" y2="9" />
-  </svg>
-)
-
 const ErrorIcon = () => (
   <svg {...PANE_ICON_PROPS} aria-hidden="true">
     <circle cx="6" cy="6" r="4.5" />
@@ -102,7 +76,6 @@ const focusBlocked = (): boolean => {
 
 export const BrowserPaneView = memo(function BrowserPaneView({ pane, active, zoomed, onToggleZoom, onFocus, onClose, onSplit }: BrowserPaneViewProps) {
   const state = useBrowserStore((store) => store.states[pane.id])
-  const tips = usePaneHeaderTips()
   const snapshot = useBrowserStore((store) => store.snapshots[pane.id])
   const failure = useBrowserStore((store) => store.failures[pane.id])
   const editing = useBrowserStore((store) => store.editingUrl === pane.id)
@@ -136,15 +109,6 @@ export const BrowserPaneView = memo(function BrowserPaneView({ pane, active, zoo
   const handleDevTools = () => openDevTools(pane.id)
   const handleBodyMouseDown = () => onFocus(pane.id)
   const handleSnapshotLoad = () => snapshotShown(pane.id)
-  const handleSplitSideBySide = () => onSplit(pane.id, SplitAxis.Horizontal)
-  const handleSplitTopBottom = () => onSplit(pane.id, SplitAxis.Vertical)
-  const handleToggleZoom = () => onToggleZoom(pane.id)
-  const handleClose = () => onClose(pane.id)
-  const ignoringRepeatedClicks = (action: () => void) => (event: MouseEvent) => {
-    if (event.detail <= SINGLE_CLICK) {
-      action()
-    }
-  }
   const viewportLabel = mobile ? 'Largeur desktop' : 'Largeur mobile (390 px)'
   const errors = state?.errors ?? 0
 
@@ -156,7 +120,7 @@ export const BrowserPaneView = memo(function BrowserPaneView({ pane, active, zoo
     >
       <header className="group @container flex items-center gap-1 bg-tily-panel px-2 text-tily-xs text-tily-muted select-none" onMouseDown={handleHeaderMouseDown} onDoubleClick={handleHeaderDoubleClick}>
         <span className="shrink-0 text-tily-ink" aria-hidden="true">
-          <GlobeIcon />
+          <Icon name={IconName.Globe} />
         </span>
         {pane.owner && <AgentOwnerMark owner={pane.owner} />}
         <button type="button" className={HEADER_BUTTON} data-tip="Précédent" aria-label="Précédent" disabled={!state?.canGoBack} onClick={handleBack}>
@@ -179,20 +143,7 @@ export const BrowserPaneView = memo(function BrowserPaneView({ pane, active, zoo
           <DevToolsIcon />
         </button>
         <span className={`mx-1 h-3 w-px bg-tily-line @max-[280px]:hidden ${revealed}`} aria-hidden="true" />
-        <button type="button" className={`${HEADER_BUTTON} ${revealed}`} data-tip={tips.splitSideBySide} aria-label="Split côte à côte" onClick={ignoringRepeatedClicks(handleSplitSideBySide)}>
-          <SplitIcon horizontal />
-        </button>
-        <button type="button" className={`${HEADER_BUTTON} ${revealed}`} data-tip={tips.splitTopBottom} aria-label="Split haut / bas" onClick={ignoringRepeatedClicks(handleSplitTopBottom)}>
-          <SplitIcon horizontal={false} />
-        </button>
-        {zoomed && (
-          <button type="button" className={`${HEADER_BUTTON} text-tily-green`} data-tip={tips.reduce} aria-label="Réduire le pane" onClick={handleToggleZoom}>
-            <UnzoomIcon />
-          </button>
-        )}
-        <button type="button" className={`${HEADER_BUTTON} hover:text-tily-error ${revealed}`} data-tip={tips.close} aria-label="Fermer le pane" onClick={ignoringRepeatedClicks(handleClose)}>
-          <CloseIcon />
-        </button>
+        <PaneHeaderControls paneId={pane.id} active={active} zoomed={zoomed} onSplit={onSplit} onToggleZoom={onToggleZoom} onClose={onClose} />
       </header>
       <div data-browser-body={pane.id} className="relative min-h-0 overflow-hidden" onMouseDown={handleBodyMouseDown}>
         {snapshot && <img src={snapshot} alt="" className="mx-auto block h-full" style={{ width: mobile ? 'min(390px, 100%)' : '100%' }} onLoad={handleSnapshotLoad} />}

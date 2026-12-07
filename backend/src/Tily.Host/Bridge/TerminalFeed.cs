@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text;
 using Tily.Core.Context;
 using Tily.Core.Shell;
+using Tily.Core.StatusLog;
 using Tily.Core.Terminal;
 
 namespace Tily.Host.Bridge;
@@ -21,6 +22,7 @@ public sealed class TerminalFeed : IDisposable
     private readonly Action<object> _postNow;
     private readonly TerminalOutputWriter _output;
     private readonly ConcurrentDictionary<string, PaneOutputBuffer> _buffers = new();
+    private readonly MissingDirectoryReports _missingReports = new();
     private int _flushScheduled;
 
     public TerminalFeed(HostLoop loop, TerminalManager terminals, Action<string> forgetAgent, BackgroundQueue queries, Action<object> post, Action<object> postNow, TerminalOutputWriter output)
@@ -50,20 +52,20 @@ public sealed class TerminalFeed : IDisposable
                 Create(command);
                 break;
             case "terminal.input":
-                _terminals.Require(RequirePane(command)).Write(Encoding.UTF8.GetBytes(command.Data ?? string.Empty));
+                _terminals.Require(command.RequirePane()).WriteOwned(Encoding.UTF8.GetBytes(command.Data ?? string.Empty));
                 break;
             case "terminal.resize":
-                _terminals.Require(RequirePane(command)).Resize(command.Cols, command.Rows);
+                _terminals.Require(command.RequirePane()).Resize(command.Cols, command.Rows);
                 break;
             case "terminal.ack":
-                if (_buffers.TryGetValue(RequirePane(command), out var buffer))
+                if (_buffers.TryGetValue(command.RequirePane(), out var buffer))
                 {
                     buffer.Acknowledge(command.Chars);
                 }
 
                 break;
             case "terminal.close":
-                Close(RequirePane(command));
+                Close(command.RequirePane());
                 break;
             case "terminal.drop":
                 ReceiveDrop(command);
@@ -80,13 +82,13 @@ public sealed class TerminalFeed : IDisposable
                 _queries.Enqueue(() => _post(new { type = "terminal.activityResult", request, panes = _terminals.Activity(panes) }));
                 break;
             default:
-                throw new InvalidOperationException($"Commande inconnue : {command.Type}");
+                throw command.Unknown();
         }
     }
 
     private void Create(BridgeCommandModel command)
     {
-        var paneId = RequirePane(command);
+        var paneId = command.RequirePane();
         Close(paneId);
         _buffers[paneId] = new PaneOutputBuffer(paneId);
         var cwd = command.Cwd ?? string.Empty;
@@ -105,18 +107,19 @@ public sealed class TerminalFeed : IDisposable
         }
 
         _terminals.Stop(paneId);
+        _missingReports.Forget(paneId);
         _forgetAgent(paneId);
     }
 
     private void ReceiveDrop(BridgeCommandModel command)
     {
         var paths = (command.Paths ?? []).Where(path => Path.IsPathFullyQualified(path) && !path.Any(char.IsControl)).ToList();
-        _post(new { type = "terminal.dropped", pane = RequirePane(command), text = DroppedPaths.Format(paths) });
+        _post(new { type = "terminal.dropped", pane = command.RequirePane(), text = DroppedPaths.Format(paths) });
     }
 
     private void SaveDroppedFile(BridgeCommandModel command)
     {
-        var paneId = RequirePane(command);
+        var paneId = command.RequirePane();
         var name = command.Name ?? string.Empty;
         var data = command.Data ?? string.Empty;
         _queries.Enqueue(() =>
@@ -128,21 +131,21 @@ public sealed class TerminalFeed : IDisposable
             }
             catch (FormatException)
             {
-                _post(new { type = "error", message = InvalidDroppedFile });
+                _post(BridgeError.Of(InvalidDroppedFile));
             }
             catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
             {
-                _post(new { type = "error", message = exception is InvalidOperationException ? exception.Message : $"Impossible d’enregistrer le fichier déposé : {exception.Message}" });
+                _post(BridgeError.Of(exception is InvalidOperationException ? exception.Message : $"Impossible d’enregistrer le fichier déposé : {UserErrorMessage.Of(exception)}"));
             }
         });
     }
 
     private void PostDroppedPath(BridgeCommandModel command)
     {
-        var paneId = RequirePane(command);
+        var paneId = command.RequirePane();
         if (command.Path is not { } path || path.Any(char.IsControl) || !Path.IsPathFullyQualified(path))
         {
-            _post(new { type = "error", message = InvalidDroppedPath });
+            _post(BridgeError.Of(InvalidDroppedPath));
             return;
         }
 
@@ -154,7 +157,7 @@ public sealed class TerminalFeed : IDisposable
             }
             else
             {
-                _post(new { type = "error", message = InvalidDroppedPath });
+                _post(BridgeError.Of(InvalidDroppedPath));
             }
         });
     }
@@ -162,7 +165,7 @@ public sealed class TerminalFeed : IDisposable
     private void HandleCurrentDirectoryChanged(string paneId, string path)
     {
         _post(new { type = "terminal.cwd", pane = paneId, path });
-        foreach (var missing in _terminals.MissingDirectories())
+        foreach (var missing in _missingReports.Fresh(_terminals.MissingDirectories()))
         {
             _post(new { type = "terminal.pathMissing", pane = missing.PaneId, path = missing.Path, fallback = missing.Fallback });
         }
@@ -197,9 +200,6 @@ public sealed class TerminalFeed : IDisposable
             buffer.Recycle(text);
         }
     }
-
-    private static string RequirePane(BridgeCommandModel command) =>
-        command.Pane ?? throw new InvalidOperationException("Identifiant de pane manquant.");
 
     public void Dispose()
     {

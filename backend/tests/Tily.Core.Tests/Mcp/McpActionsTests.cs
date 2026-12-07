@@ -23,6 +23,19 @@ public sealed class McpActionsTests
         Assert.Equal("La commande doit tenir sur une ligne : enchaînez plusieurs commandes avec « ; ».", error.Message);
     }
 
+    [Theory]
+    [InlineData("ls\b\brm -rf ~")]
+    [InlineData("ls \u001b[D")]
+    [InlineData("echo ok\u0015rm -rf ~")]
+    [InlineData("echo ‮fdp")]
+    [InlineData("echo​ok")]
+    public void Command_WhenInvisibleCharacter_ThenFails(string command)
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => McpActions.Command(command));
+
+        Assert.StartsWith("La commande contient un caractère de contrôle ou invisible", error.Message);
+    }
+
     [Fact]
     public void Command_WhenTooLong_ThenFails()
     {

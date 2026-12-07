@@ -14,10 +14,12 @@ public sealed class HostBridge : IDisposable
 {
     public static readonly JsonSerializerOptions JsonOptions = new(SessionRepository.JsonOptions) { WriteIndented = false };
 
+    public const string UnreadableMessage = "Message du pont illisible.";
+
     private const string AttentionDone = "done";
     private static readonly string ApplicationVersion = typeof(HostBridge).Assembly.GetName().Version?.ToString(3) ?? string.Empty;
     private const string ShellIntegrationFolder = "shell-integration";
-    private static readonly TimeSpan WriteDrainTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan WriteDrainTimeout = TimeSpan.FromSeconds(4);
 
     private readonly HostLoop _loop;
     private readonly Action<string> _send;
@@ -86,7 +88,11 @@ public sealed class HostBridge : IDisposable
         }
         else if (json.StartsWith(SessionFeed.TextSavePrefix, StringComparison.Ordinal))
         {
-            _writes.Enqueue(() => Handle(json));
+            _session.ReceiveText(json);
+        }
+        else if (json.StartsWith(SessionFeed.SessionSavePrefix, StringComparison.Ordinal))
+        {
+            _session.ReceiveSession(json);
         }
         else
         {
@@ -103,7 +109,7 @@ public sealed class HostBridge : IDisposable
         }
         catch (JsonException)
         {
-            Post(new { type = "error", message = "Message du pont illisible." });
+            Post(BridgeError.Of(UnreadableMessage));
             return;
         }
 
@@ -114,15 +120,15 @@ public sealed class HostBridge : IDisposable
 
         try
         {
-            Dispatch(command);
+            Dispatch(command, json);
         }
         catch (Exception exception)
         {
-            Post(new { type = "error", pane = FailedTerminalPane(command), message = UserErrorMessage.Of(exception) });
+            Post(BridgeError.Of(UserErrorMessage.Of(exception), FailedTerminalPane(command)));
         }
     }
 
-    private void Dispatch(BridgeCommandModel command)
+    private void Dispatch(BridgeCommandModel command, string json)
     {
         switch (command.Type)
         {
@@ -133,11 +139,15 @@ public sealed class HostBridge : IDisposable
                 _mcp.MarkReady();
                 break;
             case "session.save":
+                _session.ReceiveSession(json);
+                break;
             case "text.save":
-                _session.Handle(command);
+                _session.ReceiveText(json);
                 break;
             case "settings.get":
             case "settings.save":
+            case "settings.export":
+            case "settings.import":
             case "appearance.fontSize":
                 _settings.Handle(command);
                 break;
@@ -147,49 +157,37 @@ public sealed class HostBridge : IDisposable
             case "activity.watch":
                 _activity.Handle(command);
                 break;
-            case "attention.raise":
-                RaiseAttention(RequirePane(command), command);
-                break;
-            case "attention.flash":
-                _notifier.FlashWhenInactive(_settings.Current.Notifications);
-                break;
-            case "attention.test":
-                TestAttention(RequirePane(command), command);
-                break;
-            case "agents.installHooks":
-                _agents.Hooks.Install();
-                _settings.PostResult(false);
-                break;
-            case "agents.removeHooks":
-                _agents.Hooks.Remove();
-                _settings.PostResult(false);
-                break;
-            case "mcp.install":
-                _mcp.Install();
-                _settings.PostResult(false);
-                break;
-            case "mcp.remove":
-                _mcp.Remove();
-                _settings.PostResult(false);
-                break;
-            case "mcp.response":
-                _mcp.Receive(command);
-                break;
-            case "settings.export":
-            case "settings.import":
-                _settings.Handle(command);
+            case var type when type.StartsWith("attention.", StringComparison.Ordinal) || type.StartsWith("agents.", StringComparison.Ordinal) || type.StartsWith("mcp.", StringComparison.Ordinal):
+                DispatchAgents(command);
                 break;
             case var type when type.StartsWith(TerminalFeed.Prefix, StringComparison.Ordinal):
                 _terminalFeed.Handle(command);
                 break;
+            case "window.close":
+            case "window.closeCancel":
+                _windowClose.Handle(command);
+                break;
+            case var type when type.StartsWith("host.", StringComparison.Ordinal):
+                DispatchShell(command);
+                break;
+            default:
+                DispatchProjects(command);
+                break;
+        }
+    }
+
+    private void DispatchProjects(BridgeCommandModel command)
+    {
+        switch (command.Type)
+        {
             case "projects.list":
                 ListProjects(_settings.Current);
                 break;
             case "context.query":
-                QueryContext(RequirePane(command), RequirePath(command));
+                QueryContext(command.RequirePane(), command.RequirePath());
                 break;
             case "context.open":
-                OpenFolder(RequirePath(command), command.Target);
+                OpenFolder(command.RequirePath(), command.Target);
                 break;
             case var type when type.StartsWith("files.", StringComparison.Ordinal):
                 _files.Handle(command);
@@ -217,7 +215,50 @@ public sealed class HostBridge : IDisposable
             case "link.open":
                 LocalActions.OpenLink(command.Url ?? throw new InvalidOperationException("Lien manquant."));
                 break;
-            case "window.close":
+            default:
+                PostUnknown(command);
+                break;
+        }
+    }
+
+    private void DispatchAgents(BridgeCommandModel command)
+    {
+        switch (command.Type)
+        {
+            case "attention.raise":
+                RaiseAttention(command.RequirePane(), command);
+                break;
+            case "attention.flash":
+                _notifier.FlashWhenInactive(_settings.Current.Notifications);
+                break;
+            case "attention.test":
+                TestAttention(command.RequirePane(), command);
+                break;
+            case "agents.installHooks":
+                ChangeClaudeConfiguration(() => _agents.Hooks.Install());
+                break;
+            case "agents.removeHooks":
+                ChangeClaudeConfiguration(() => _agents.Hooks.Remove());
+                break;
+            case "mcp.install":
+                ChangeClaudeConfiguration(_mcp.Install);
+                break;
+            case "mcp.remove":
+                ChangeClaudeConfiguration(_mcp.Remove);
+                break;
+            case "mcp.response":
+                _mcp.Receive(command);
+                break;
+            default:
+                PostUnknown(command);
+                break;
+        }
+    }
+
+    private void DispatchShell(BridgeCommandModel command)
+    {
+        switch (command.Type)
+        {
             case "host.closeRequested":
                 _windowClose.Handle(command);
                 break;
@@ -225,7 +266,7 @@ public sealed class HostBridge : IDisposable
                 _notifier.WindowActive = command.Active;
                 break;
             case "host.notificationClicked":
-                PostNow(new { type = "agent.join", pane = RequirePane(command) });
+                PostNow(new { type = "agent.join", pane = command.RequirePane() });
                 break;
             case "host.resource":
                 _preview.Resolve(command.Id ?? throw new InvalidOperationException("Identifiant de ressource manquant."), command.Url ?? string.Empty);
@@ -233,14 +274,14 @@ public sealed class HostBridge : IDisposable
             case "host.previewNavigate":
                 _preview.FollowFromPage(command.Url ?? string.Empty);
                 break;
-            case "window.closeCancel":
-                _windowClose.Handle(command);
-                break;
             default:
-                Post(new { type = "error", pane = FailedTerminalPane(command), message = $"Commande inconnue : {command.Type}" });
+                PostUnknown(command);
                 break;
         }
     }
+
+    private void PostUnknown(BridgeCommandModel command) =>
+        Post(BridgeError.Of($"Commande inconnue : {command.Type}", FailedTerminalPane(command)));
 
     private void RaiseAttention(string paneId, BridgeCommandModel command)
     {
@@ -271,7 +312,7 @@ public sealed class HostBridge : IDisposable
         }
         catch (Exception exception)
         {
-            Post(new { type = "error", message = UserErrorMessage.Of(exception) });
+            Post(BridgeError.Of(UserErrorMessage.Of(exception)));
         }
     }
 
@@ -281,7 +322,7 @@ public sealed class HostBridge : IDisposable
         _terminals.UpdatePaths(_settings.ShellPaths);
         _terminals.UpdateSettings(settings.Terminal);
         _updates.Configure(settings.Updates.AutoCheck);
-        _browsers.UpdateShortcuts();
+        _ = _browsers.UpdateShortcutsAsync();
         _appearance.Refresh();
     }
 
@@ -304,7 +345,13 @@ public sealed class HostBridge : IDisposable
     private void QueryContext(string paneId, string path) =>
         _queries.Enqueue(() => Post(new { type = "context.result", pane = paneId, path, git = GitContext.Resolve(path) }));
 
-    private void PostBackgroundError(Exception exception) => Post(new { type = "error", message = UserErrorMessage.Of(exception) });
+    private void ChangeClaudeConfiguration(Action change) => _queries.Enqueue(() =>
+    {
+        change();
+        _settings.PostResult(false);
+    });
+
+    private void PostBackgroundError(Exception exception) => Post(BridgeError.Of(UserErrorMessage.Of(exception)));
 
     private void OpenFolder(string path, string? target)
     {
@@ -321,33 +368,32 @@ public sealed class HostBridge : IDisposable
         }
     }
 
-    private static string RequirePath(BridgeCommandModel command) =>
-        command.Path ?? throw new InvalidOperationException("Chemin manquant.");
-
-    private static string RequirePane(BridgeCommandModel command) =>
-        command.Pane ?? throw new InvalidOperationException("Identifiant de pane manquant.");
-
     private static string? FailedTerminalPane(BridgeCommandModel command) =>
         command.Type is { } type && type.StartsWith(TerminalFeed.Prefix, StringComparison.Ordinal) ? command.Pane : null;
 
-    private void Post(object message) => _loop.TryEnqueue(() => PostNow(message));
+    private void Post(object message)
+    {
+        var json = JsonSerializer.Serialize(message, JsonOptions);
+        _loop.TryEnqueue(() => _send(json));
+    }
 
     private void PostNow(object message) => _send(JsonSerializer.Serialize(message, JsonOptions));
 
     public void Dispose()
     {
-        _writes.Drain(WriteDrainTimeout);
+        _updates.LaunchPendingInstaller();
         _agents.Dispose();
         _activity.Dispose();
+        _terminalFeed.Dispose();
+        var terminalsClosed = Task.Run(_terminals.Dispose);
+        _writes.Drain(WriteDrainTimeout);
         _files.Dispose();
         _preview.Dispose();
         _previewRequests.Dispose();
         _mcp.Dispose();
         _browsers.Dispose();
         _git.Dispose();
-        _terminalFeed.Dispose();
-        _terminals.Dispose();
-        _updates.LaunchPendingInstaller();
+        terminalsClosed.GetAwaiter().GetResult();
         _updates.Dispose();
     }
 }

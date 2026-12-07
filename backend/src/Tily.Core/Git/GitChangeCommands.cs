@@ -2,7 +2,6 @@ namespace Tily.Core.Git;
 
 public static class GitChangeCommands
 {
-    private const char Separator = '\u001f';
     private const int MaxMarkerScanBytes = 10 * 1024 * 1024;
     private static readonly string[] ConflictMarkers = ["<<<<<<<", ">>>>>>>"];
 
@@ -108,7 +107,7 @@ public static class GitChangeCommands
 
         arguments.AddRange(text.Length > 0 ? ["-F", "-"] : ["--no-edit"]);
         GitRepository.Require(repository.Run(new GitRunOptionsModel(Input: text.Length > 0 ? $"{text}\n" : null), [.. arguments]), amend ? "L’amend a échoué." : "Le commit a échoué.");
-        var created = repository.Run("log", "-1", "--no-show-signature", "--format=%H%x1f%s", "HEAD").Output.Trim().Split(Separator, 2);
+        var created = repository.Run("log", "-1", "--no-show-signature", "--format=%H%x1f%s", "HEAD").Output.Trim().Split(GitText.FieldSeparator, 2);
         if (created.Length < 2)
         {
             throw new GitCommandException("Le commit n’a pas été créé.", string.Empty);

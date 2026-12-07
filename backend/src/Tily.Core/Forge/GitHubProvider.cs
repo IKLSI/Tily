@@ -27,12 +27,12 @@ public sealed class GitHubProvider(IForgeCommandRunner runner) : IForgeProvider
     }
 
     public IReadOnlyList<ForgeUserModel> Members(ForgeRemoteModel remote, string directory) =>
-        ForgeJson.ReadPages(remote, page => Api(remote, directory, $"{Repository(remote)}/assignees?{PageQuery(page)}"), Member)
+        ForgeJson.ReadPages(remote, page => Api(remote, directory, $"{Repository(remote)}/assignees?{ForgeJson.PageQuery(page)}"), Member)
             .OrderBy(user => user.Login, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
     public IReadOnlyList<ForgeLabelModel> Labels(ForgeRemoteModel remote, string directory) =>
-        ForgeJson.ReadPages(remote, page => Api(remote, directory, $"{Repository(remote)}/labels?{PageQuery(page)}"), Label);
+        ForgeJson.ReadPages(remote, page => Api(remote, directory, $"{Repository(remote)}/labels?{ForgeJson.PageQuery(page)}"), Label);
 
     public string? DefaultBranch(ForgeRemoteModel remote, string directory)
     {
@@ -53,40 +53,35 @@ public sealed class GitHubProvider(IForgeCommandRunner runner) : IForgeProvider
         var (number, url) = ForgeJson.ReadObject(output.Output, remote.Host, root => (ForgeJson.Number(root, "number"), ForgeJson.Text(root, "html_url")));
         if (number <= 0)
         {
-            throw new ForgeException($"Réponse de {remote.Host} illisible.");
+            throw new ForgeException(ForgeErrors.Unreadable(remote.Host));
         }
 
-        var warnings = new List<string>();
-        if (input.Assignee is not null || input.Labels.Count > 0)
+        var warnings = WarningsOf(
+            () => [AssignIssue(remote, directory, number, input)],
+            () => [RequestReviewers(remote, directory, number, input.Reviewers, "POST", "Reviewers non ajoutés")]);
+        return new MergeRequestCreatedModel(number, $"#{number}", url, warnings, ForgeKind.GitHub);
+    }
+
+    private string? AssignIssue(ForgeRemoteModel remote, string directory, int number, MergeRequestInputModel input)
+    {
+        var issue = new Dictionary<string, object>();
+        if (input.Assignee is { } assignee)
         {
-            var issue = new Dictionary<string, object>();
-            if (input.Assignee is { } assignee)
-            {
-                issue["assignees"] = new[] { assignee };
-            }
-
-            if (input.Labels.Count > 0)
-            {
-                issue["labels"] = input.Labels;
-            }
-
-            var applied = Send(remote, directory, $"{Repository(remote)}/issues/{number}", "PATCH", ForgeJson.Serialize(issue));
-            if (!applied.Succeeded)
-            {
-                warnings.Add($"Assigné et labels non appliqués : {ForgeErrors.DescribeRequest(remote, applied)}");
-            }
+            issue["assignees"] = new[] { assignee };
         }
 
-        if (input.Reviewers.Count > 0)
+        if (input.Labels.Count > 0)
         {
-            var requested = Send(remote, directory, $"{Repository(remote)}/pulls/{number}/requested_reviewers", "POST", ForgeJson.Serialize(new { reviewers = input.Reviewers }));
-            if (!requested.Succeeded)
-            {
-                warnings.Add($"Reviewers non ajoutés : {ForgeErrors.DescribeRequest(remote, requested)}");
-            }
+            issue["labels"] = input.Labels;
         }
 
-        return new MergeRequestCreatedModel(number, $"#{number}", url, warnings);
+        if (issue.Count == 0)
+        {
+            return null;
+        }
+
+        var applied = Send(remote, directory, $"{Repository(remote)}/issues/{number}", "PATCH", ForgeJson.Serialize(issue));
+        return applied.Succeeded ? null : $"Assigné et labels non appliqués : {ForgeErrors.DescribeRequest(remote, applied)}";
     }
 
     public MergeRequestDetailModel Get(ForgeRemoteModel remote, string directory, int number)
@@ -102,7 +97,7 @@ public sealed class GitHubProvider(IForgeCommandRunner runner) : IForgeProvider
             var item = Read(root);
             if (item.Number <= 0)
             {
-                throw new ForgeException($"Réponse de {remote.Host} illisible.");
+                throw new ForgeException(ForgeErrors.Unreadable(remote.Host));
             }
 
             var reviewers = ForgeJson.Items(root, "reviewRequests").Select(request => ForgeJson.Text(request, "login")).Where(login => login.Length > 0).ToList();
@@ -113,6 +108,20 @@ public sealed class GitHubProvider(IForgeCommandRunner runner) : IForgeProvider
     public MergeRequestUpdatedModel Update(ForgeRemoteModel remote, string directory, MergeRequestChangesModel changes)
     {
         var number = changes.Number;
+        PatchPull(remote, directory, changes);
+        var warnings = WarningsOf(
+            () => [PatchIssue(remote, directory, changes)],
+            () =>
+            [
+                RequestReviewers(remote, directory, number, changes.RemovedReviewers, "DELETE", "Reviewers non retirés"),
+                RequestReviewers(remote, directory, number, changes.AddedReviewers, "POST", "Reviewers non ajoutés")
+            ],
+            () => [changes.DraftChanged && !changes.Close ? SetDraft(remote, directory, number, changes.Edited.Draft) : null]);
+        return new MergeRequestUpdatedModel(number, $"#{number}", changes.Close, warnings, ForgeKind.GitHub);
+    }
+
+    private void PatchPull(ForgeRemoteModel remote, string directory, MergeRequestChangesModel changes)
+    {
         var edited = changes.Edited;
         var pull = new Dictionary<string, object>();
         if (changes.TitleChanged)
@@ -135,16 +144,21 @@ public sealed class GitHubProvider(IForgeCommandRunner runner) : IForgeProvider
             pull["state"] = "closed";
         }
 
-        if (pull.Count > 0)
+        if (pull.Count == 0)
         {
-            var output = Send(remote, directory, $"{Repository(remote)}/pulls/{number}", "PATCH", ForgeJson.Serialize(pull));
-            if (!output.Succeeded)
-            {
-                throw new ForgeException(ForgeErrors.DescribeRequest(remote, output));
-            }
+            return;
         }
 
-        var warnings = new List<string>();
+        var output = Send(remote, directory, $"{Repository(remote)}/pulls/{changes.Number}", "PATCH", ForgeJson.Serialize(pull));
+        if (!output.Succeeded)
+        {
+            throw new ForgeException(ForgeErrors.DescribeRequest(remote, output));
+        }
+    }
+
+    private string? PatchIssue(ForgeRemoteModel remote, string directory, MergeRequestChangesModel changes)
+    {
+        var edited = changes.Edited;
         var issue = new Dictionary<string, object>();
         if (changes.AssigneeChanged)
         {
@@ -156,40 +170,37 @@ public sealed class GitHubProvider(IForgeCommandRunner runner) : IForgeProvider
             issue["labels"] = edited.Labels;
         }
 
-        if (issue.Count > 0)
+        if (issue.Count == 0)
         {
-            var applied = Send(remote, directory, $"{Repository(remote)}/issues/{number}", "PATCH", ForgeJson.Serialize(issue));
-            if (!applied.Succeeded)
-            {
-                warnings.Add($"Assigné et labels non modifiés : {ForgeErrors.DescribeRequest(remote, applied)}");
-            }
+            return null;
         }
 
-        RequestReviewers(remote, directory, number, changes.RemovedReviewers, "DELETE", "Reviewers non retirés", warnings);
-        RequestReviewers(remote, directory, number, changes.AddedReviewers, "POST", "Reviewers non ajoutés", warnings);
-        if (changes.DraftChanged && !changes.Close)
-        {
-            List<string> arguments = ["pr", "ready", number.ToString(CultureInfo.InvariantCulture), "--repo", $"{remote.Host}/{remote.Project}"];
-            if (edited.Draft)
-            {
-                arguments.Add("--undo");
-            }
+        var applied = Send(remote, directory, $"{Repository(remote)}/issues/{changes.Number}", "PATCH", ForgeJson.Serialize(issue));
+        return applied.Succeeded ? null : $"Assigné et labels non modifiés : {ForgeErrors.DescribeRequest(remote, applied)}";
+    }
 
-            var ready = runner.Run(ForgeKind.GitHub, directory, arguments);
-            if (!ready.Succeeded)
-            {
-                warnings.Add($"{(edited.Draft ? "Passage en brouillon impossible" : "Passage en prête pour la revue impossible")} : {ForgeErrors.Describe(remote, ready)}");
-            }
+    private string? SetDraft(ForgeRemoteModel remote, string directory, int number, bool draft)
+    {
+        List<string> arguments = ["pr", "ready", number.ToString(CultureInfo.InvariantCulture), "--repo", $"{remote.Host}/{remote.Project}"];
+        if (draft)
+        {
+            arguments.Add("--undo");
         }
 
-        return new MergeRequestUpdatedModel(number, $"#{number}", changes.Close, warnings);
+        var ready = runner.Run(ForgeKind.GitHub, directory, arguments);
+        return ready.Succeeded ? null : $"{(draft ? "Passage en brouillon impossible" : "Passage en prête pour la revue impossible")} : {ForgeErrors.Describe(remote, ready)}";
+    }
+
+    private static List<string> WarningsOf(params Func<IEnumerable<string?>>[] steps)
+    {
+        var running = steps.Select(step => Task.Run(() => step().OfType<string>().ToList())).ToArray();
+        Task.WhenAll(running).GetAwaiter().GetResult();
+        return running.SelectMany(step => step.Result).ToList();
     }
 
     public static IReadOnlyList<MergeRequestModel> Parse(string json, string host) => ForgeJson.ParseArray(json, host, Read);
 
     private static string Repository(ForgeRemoteModel remote) => $"repos/{remote.Project}";
-
-    private static string PageQuery(int page) => $"per_page={ForgeJson.PageSize}&page={page.ToString(CultureInfo.InvariantCulture)}";
 
     private ForgeOutputModel Api(ForgeRemoteModel remote, string directory, string path, params string[] options) =>
         runner.Run(ForgeKind.GitHub, directory, ["api", "--hostname", remote.Host, path, .. options]);
@@ -197,18 +208,15 @@ public sealed class GitHubProvider(IForgeCommandRunner runner) : IForgeProvider
     private ForgeOutputModel Send(ForgeRemoteModel remote, string directory, string path, string method, string body) =>
         runner.Run(ForgeKind.GitHub, directory, ["api", "--hostname", remote.Host, path, "--method", method, "--input", "-"], body);
 
-    private void RequestReviewers(ForgeRemoteModel remote, string directory, int number, IReadOnlyList<string> reviewers, string method, string failure, List<string> warnings)
+    private string? RequestReviewers(ForgeRemoteModel remote, string directory, int number, IReadOnlyList<string> reviewers, string method, string failure)
     {
         if (reviewers.Count == 0)
         {
-            return;
+            return null;
         }
 
         var output = Send(remote, directory, $"{Repository(remote)}/pulls/{number}/requested_reviewers", method, ForgeJson.Serialize(new { reviewers }));
-        if (!output.Succeeded)
-        {
-            warnings.Add($"{failure} : {ForgeErrors.DescribeRequest(remote, output)}");
-        }
+        return output.Succeeded ? null : $"{failure} : {ForgeErrors.DescribeRequest(remote, output)}";
     }
 
     private static ForgeUserModel? Member(JsonElement user)

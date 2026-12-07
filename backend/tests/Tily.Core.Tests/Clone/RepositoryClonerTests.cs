@@ -1,6 +1,7 @@
 using Tily.Core.Clone;
 using Tily.Core.Tests.Git;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Clone;
 
@@ -19,7 +20,7 @@ public sealed class RepositoryClonerTests : IDisposable
         _projects = Path.Combine(_sandbox.Root, "Projets clonés");
     }
 
-    [Fact]
+    [MacFact]
     public void Clone_WhenAddressValid_ThenChecksOutRepositoryInProjectsFolder()
     {
         var result = RepositoryCloner.Clone(_sandbox.Runner, new CloneRequestModel(_address, null, null), _projects, _progress.Add);
@@ -27,7 +28,7 @@ public sealed class RepositoryClonerTests : IDisposable
         Assert.Equal((Path.Combine(_projects, "distant"), "a\n"), (result.Path, File.ReadAllText(Path.Combine(result.Path, "a.txt"))));
     }
 
-    [Fact]
+    [MacFact]
     public void Clone_WhenNameGiven_ThenClonesUnderThatName()
     {
         var result = RepositoryCloner.Clone(_sandbox.Runner, new CloneRequestModel(_address, null, "Mon dépôt"), _projects, _progress.Add);
@@ -35,7 +36,7 @@ public sealed class RepositoryClonerTests : IDisposable
         Assert.Equal("main", _sandbox.GitIn(result.Path, "symbolic-ref", "--short", "HEAD").Trim());
     }
 
-    [Fact]
+    [MacFact]
     public void Clone_WhenCloning_ThenReportsProgressInFrench()
     {
         RepositoryCloner.Clone(_sandbox.Runner, new CloneRequestModel(_address, null, null), _projects, _progress.Add);
@@ -43,7 +44,7 @@ public sealed class RepositoryClonerTests : IDisposable
         Assert.Equal("Clonage de « distant »…", _progress[0]);
     }
 
-    [Fact]
+    [MacFact]
     public void Clone_WhenRemoteMissing_ThenFailsInFrenchWithGitOutput()
     {
         var missing = new Uri(Path.Combine(_sandbox.Root, "absent.git")).AbsoluteUri;
@@ -53,7 +54,7 @@ public sealed class RepositoryClonerTests : IDisposable
         Assert.Equal(("Le clonage de « absent » a échoué.", true), (failure.Message, failure.Output.Length > 0));
     }
 
-    [Fact]
+    [MacFact]
     public void Clone_WhenRemoteMissing_ThenLeavesNoFolder()
     {
         var missing = new Uri(Path.Combine(_sandbox.Root, "absent.git")).AbsoluteUri;
@@ -63,7 +64,7 @@ public sealed class RepositoryClonerTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(_projects, "absent")));
     }
 
-    [Fact]
+    [MacFact]
     public void Clone_WhenTargetExists_ThenRefusesWithoutRunningGit()
     {
         Directory.CreateDirectory(Path.Combine(_projects, "distant"));

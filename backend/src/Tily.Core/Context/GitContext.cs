@@ -43,28 +43,38 @@ public static class GitContext
         return worktreeRoot is null ? repositoryRoot : Directory.GetParent(gitDirectory)?.Parent?.Parent?.FullName ?? repositoryRoot;
     }
 
-    private static (string? GitDirectory, string? WorktreeRoot, string? RepositoryRoot) FindRepository(string path)
+    public static string? RepositoryRoot(string path) => RepositoryFolder(path)?.FullName;
+
+    private static DirectoryInfo? RepositoryFolder(string path)
     {
-        var current = Directory.Exists(path) ? new DirectoryInfo(path) : null;
-        while (current is not null)
+        for (var current = Directory.Exists(path) ? new DirectoryInfo(path) : null; current is not null; current = current.Parent)
         {
             var entry = Path.Combine(current.FullName, GitEntry);
-            if (Directory.Exists(entry))
+            if (Directory.Exists(entry) || File.Exists(entry))
             {
-                return (entry, null, current.FullName);
+                return current;
             }
-
-            if (File.Exists(entry))
-            {
-                var resolved = ResolveGitFile(entry, current.FullName);
-                var linked = resolved is not null && string.Equals(Path.GetFileName(Path.GetDirectoryName(resolved)), WorktreesFolder, StringComparison.OrdinalIgnoreCase);
-                return (resolved, linked ? current.FullName : null, current.FullName);
-            }
-
-            current = current.Parent;
         }
 
-        return (null, null, null);
+        return null;
+    }
+
+    private static (string? GitDirectory, string? WorktreeRoot, string? RepositoryRoot) FindRepository(string path)
+    {
+        if (RepositoryFolder(path) is not { } folder)
+        {
+            return (null, null, null);
+        }
+
+        var entry = Path.Combine(folder.FullName, GitEntry);
+        if (Directory.Exists(entry))
+        {
+            return (entry, null, folder.FullName);
+        }
+
+        var resolved = ResolveGitFile(entry, folder.FullName);
+        var linked = resolved is not null && string.Equals(Path.GetFileName(Path.GetDirectoryName(resolved)), WorktreesFolder, StringComparison.OrdinalIgnoreCase);
+        return (resolved, linked ? folder.FullName : null, folder.FullName);
     }
 
     private static string? ResolveGitFile(string gitFile, string baseDirectory)

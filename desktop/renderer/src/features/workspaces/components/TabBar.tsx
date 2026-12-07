@@ -1,26 +1,19 @@
-import { Fragment, memo, useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type WheelEvent } from 'react'
+import { Fragment, memo, useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type WheelEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import type { ShellProfile } from '../../../bridge/messages'
-import { tabAgents } from '../../agents/agentSummary'
 import { BrowserPlacement, openBrowser } from '../../browser/browserActions'
-import { activePane, DEFAULT_SHELL, paneCountLabel, panesOf, type Workspace } from '../../../model/session'
-import { useAgentStore } from '../../agents/agentStore'
+import { DEFAULT_SHELL, type Workspace } from '../../../model/session'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { useUiStore } from '../../../stores/uiStore'
-import { AgentOwnerMark } from '../../agents/components/AgentOwnerMark'
-import { AgentStateIcon } from '../../agents/components/AgentStateIcon'
-import { CommandNoticeIcon } from '../../terminal/components/CommandNoticeIcon'
-import { tabCommandNotice } from '../../terminal/commandNotices'
-import { useCommandStore } from '../../terminal/commandStore'
 import { closeTabsToRightKeepingText } from '../../terminal/tabLifecycle'
 import { focusActivePaneIfLost } from '../../explorer/fileExplorerActions'
 import { Icon } from '../../../components/Icon'
 import { IconName } from '../../../components/iconName'
-import { InlineNameEditor } from '../../../components/InlineNameEditor'
 import { ShellMenu } from '../../terminal/components/ShellMenu'
 import { TabContextMenu, type TabMenuActions, type TabMenuRequest } from './TabContextMenu'
-import { HIGHLIGHT_SHAPE, highlightStyle } from './highlightStyle'
-import { beginTabDrag, isDropTarget, type MoveTabHandler } from './tabDrag'
+import { isDropTarget, type MoveTabHandler } from './tabDrag'
+import { isMenuKey } from '../../../components/menuKeys'
+import { TabStripTab } from './TabStripTab'
 import { Command } from '../../keyboard/commands'
 import { usePanelShortcuts, useShortcutText, withShortcut } from '../../keyboard/shortcutLabels'
 
@@ -42,12 +35,6 @@ interface TabBarProps {
   onMove: MoveTabHandler
 }
 
-const MIDDLE_BUTTON = 1
-const CORNER = "before:pointer-events-none before:absolute before:bottom-0 before:size-[10px] before:content-[''] after:pointer-events-none after:absolute after:bottom-0 after:size-[10px] after:content-['']"
-const ACTIVE_TAB = `z-10 bg-tily-panel text-tily-ink ${CORNER} before:-left-[10px] before:[background:radial-gradient(circle_at_0_0,transparent_9.5px,var(--color-tily-panel)_10px)] after:-right-[10px] after:[background:radial-gradient(circle_at_100%_0,transparent_9.5px,var(--color-tily-panel)_10px)]`
-const INACTIVE_TAB = "text-tily-muted hover:bg-tily-green-hover/70 hover:text-tily-ink"
-const RENAME_KEY = 'F2'
-const NEIGHBOUR_KEYS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 }
 
 const tabSelector = (tabId: string): string => `[data-drop-tab="${tabId}"]`
 const FADE_WIDTH = '24px'
@@ -73,13 +60,6 @@ const maskOf = ({ start, end }: StripFade): string | undefined => {
   return `linear-gradient(to right, ${head}, ${tail})`
 }
 
-const isMenuKey = (event: KeyboardEvent): boolean => (event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu'
-
-const focusNeighbourTab = (tabButton: HTMLElement, offset: number): void => {
-  const tabButtons = [...(tabButton.closest('[role="tablist"]')?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])]
-  tabButtons[tabButtons.indexOf(tabButton) + offset]?.focus()
-}
-
 export const TabBar = memo(function TabBar({ workspace, shells, renamingTabId, panelOpen, onTogglePanel, onSelect, onStartRename, onCommitRename, onCancelRename, onClose, onCloseOthers, onShift, onDuplicate, onNew, onMove }: TabBarProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const newTabShortcut = useShortcutText(Command.NewTab)
@@ -90,9 +70,7 @@ export const TabBar = memo(function TabBar({ workspace, shells, renamingTabId, p
   const stripRef = useRef<HTMLDivElement>(null)
   const pressedEmptyRef = useRef(false)
   const { draggingTabId, tabDropTarget } = useUiStore(useShallow((state) => ({ draggingTabId: state.draggingTabId, tabDropTarget: state.tabDropTarget })))
-  const agents = useAgentStore((state) => state.agents)
   const sidebarCollapsed = useSessionStore((state) => state.session?.sidebarCollapsed ?? false)
-  const commandNotices = useCommandStore((state) => state.notices)
   const activeIndex = workspace.tabs.findIndex((tab) => tab.id === workspace.active)
 
   const updateFade = (strip: HTMLElement) => {
@@ -177,77 +155,25 @@ export const TabBar = memo(function TabBar({ workspace, shells, renamingTabId, p
     <div data-drop-workspace={workspace.id} className="flex h-[43px] shrink-0 items-end gap-1 px-3 pt-[8px] select-none" onMouseDown={handleBarMouseDown} onDoubleClick={handleEmptyDoubleClick}>
       <div ref={stripRef} role="tablist" className="flex min-w-0 items-end gap-0.5 overflow-x-auto [scrollbar-width:none]" style={{ maskImage: maskOf(fade) }} onWheel={handleWheel} onScroll={handleStripScroll}>
         {workspace.tabs.map((tab) => {
-          const active = tab.id === workspace.active
-          const targeted = isDropTarget(tabDropTarget, workspace.id, tab.id)
-          const agentSummary = tabAgents(tab, agents)
-          const commandNotice = tabCommandNotice(tab, commandNotices)
-          const handleSelect = () => onSelect(tab.id)
-          const handleStartRename = () => onStartRename(tab.id)
-          const handleClose = () => onClose(tab.id)
-          const handleAuxClick = (event: MouseEvent) => {
-            if (event.button === MIDDLE_BUTTON) {
-              event.preventDefault()
-              onClose(tab.id)
-            }
-          }
-          const handlePointerDown = (event: PointerEvent<HTMLElement>) => beginTabDrag(event, tab.id, onMove)
-          const handleTabContextMenu = (event: MouseEvent) => {
-            event.preventDefault()
-            setTabMenu({ tabId: tab.id, x: event.clientX, y: event.clientY, returnFocus: null })
-          }
-          const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-            const neighbourOffset = NEIGHBOUR_KEYS[event.key]
-            if (isMenuKey(event)) {
-              event.preventDefault()
-              const { left, bottom } = event.currentTarget.getBoundingClientRect()
-              setTabMenu({ tabId: tab.id, x: left, y: bottom, returnFocus: event.currentTarget })
-            } else if (event.key === RENAME_KEY) {
-              event.preventDefault()
-              onStartRename(tab.id)
-            } else if (neighbourOffset !== undefined && !event.ctrlKey && !event.shiftKey) {
-              event.preventDefault()
-              if (event.altKey) {
-                onShift(tab.id, neighbourOffset)
-              } else {
-                focusNeighbourTab(event.currentTarget, neighbourOffset)
-              }
-            }
-          }
           return (
             <Fragment key={tab.id}>
-              <span aria-hidden="true" className={dropLine(targeted)} />
-              <div
-                data-drop-workspace={workspace.id}
-                data-drop-tab={tab.id}
-                className={`group relative -mb-px flex h-[35px] min-w-[120px] max-w-[220px] items-center rounded-t-[10px] transition-colors duration-150 ease-tily ${active ? ACTIVE_TAB : INACTIVE_TAB} ${draggingTabId === tab.id ? 'opacity-50' : ''}`}
-                onAuxClick={handleAuxClick}
-                onContextMenu={handleTabContextMenu}
-              >
-                {tab.id === renamingTabId ? (
-                  <InlineNameEditor value={tab.name} label="Nom de l’onglet" className="mx-1 my-1 min-w-0 flex-1 text-tily-sm" onCommit={onCommitRename} onCancel={onCancelRename} />
-                ) : (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    data-tip={`${tab.name} · ${activePane(tab).path} · ${paneCountLabel(panesOf(tab.tree).length)} · Double-clic pour renommer, glisser pour déplacer`}
-                    className="flex min-w-0 flex-1 cursor-pointer h-full items-center gap-1.5 pr-1 pl-3.5 text-left text-tily-sm font-medium"
-                    onClick={handleSelect}
-                    onDoubleClick={handleStartRename}
-                    onPointerDown={handlePointerDown}
-                    onKeyDown={handleTabKeyDown}
-                  >
-                    {agentSummary && sidebarCollapsed ? <AgentStateIcon state={agentSummary.state} tip={agentSummary.tip} /> : commandNotice && <CommandNoticeIcon notice={commandNotice} />}
-                    <span className={tab.color ? `min-w-0 truncate ${HIGHLIGHT_SHAPE}` : 'min-w-0 truncate'} style={highlightStyle(tab.color)}>
-                      {tab.name}
-                    </span>
-                    {tab.owner && <AgentOwnerMark owner={tab.owner} />}
-                  </button>
-                )}
-                <button type="button" className={`mr-1.5 flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-full text-tily-muted hover:bg-black/10 hover:text-tily-ink dark:hover:bg-white/10 ${active ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}`} aria-label="Fermer l’onglet" data-tip="Fermer l’onglet" onClick={handleClose}>
-                  <Icon name={IconName.Close} size={10} />
-                </button>
-              </div>
+              <span aria-hidden="true" className={dropLine(isDropTarget(tabDropTarget, workspace.id, tab.id))} />
+              <TabStripTab
+                tab={tab}
+                workspaceId={workspace.id}
+                active={tab.id === workspace.active}
+                dragging={draggingTabId === tab.id}
+                renaming={tab.id === renamingTabId}
+                sidebarCollapsed={sidebarCollapsed}
+                onSelect={onSelect}
+                onStartRename={onStartRename}
+                onCommitRename={onCommitRename}
+                onCancelRename={onCancelRename}
+                onClose={onClose}
+                onShift={onShift}
+                onMove={onMove}
+                onOpenMenu={setTabMenu}
+              />
             </Fragment>
           )
         })}

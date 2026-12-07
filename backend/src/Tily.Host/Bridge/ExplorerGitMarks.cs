@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Text.Json;
 using Tily.Core.Git;
 
 namespace Tily.Host.Bridge;
@@ -13,9 +12,11 @@ public sealed class ExplorerGitMarks : IDisposable
     private string _folder = string.Empty;
     private GitLocationModel? _location;
     private string? _displayRoot;
-    private GitWatcher? _watcher;
-    private string? _lastMarks;
+    private GitWatchSubscription? _watcher;
+    private SerializedJson? _lastMarks;
     private int _refreshQueued;
+    private long _readAt;
+    private long _pendingNotBefore;
 
     public ExplorerGitMarks(Action<object> post, Action<Exception> onError)
     {
@@ -63,24 +64,41 @@ public sealed class ExplorerGitMarks : IDisposable
             if (force || !string.Equals(location?.Root, _location?.Root, StringComparison.OrdinalIgnoreCase) || !string.Equals(displayRoot, _displayRoot, StringComparison.OrdinalIgnoreCase))
             {
                 _watcher?.Dispose();
-                _watcher = location is null ? null : new GitWatcher(location, _ => ScheduleMarks());
+                _watcher = location is null ? null : GitWatchers.Subscribe(location, ScheduleMarks);
                 _location = location;
                 _displayRoot = displayRoot;
                 _lastMarks = null;
+                _readAt = 0;
             }
         }
 
-        PostMarks();
+        PostMarks(long.MaxValue);
     }
 
-    private void ScheduleMarks()
+    private void ScheduleMarks(GitChangeModel change)
     {
+        lock (_sync)
+        {
+            if (change.LastEvent < _readAt)
+            {
+                return;
+            }
+
+            _pendingNotBefore = Math.Max(_pendingNotBefore, change.LastEvent);
+        }
+
         if (Interlocked.Exchange(ref _refreshQueued, 1) == 0)
         {
             _queue.Enqueue(() =>
             {
                 Interlocked.Exchange(ref _refreshQueued, 0);
-                PostMarks();
+                long notBefore;
+                lock (_sync)
+                {
+                    (notBefore, _pendingNotBefore) = (_pendingNotBefore, 0);
+                }
+
+                PostMarks(notBefore);
             });
         }
     }
@@ -104,20 +122,21 @@ public sealed class ExplorerGitMarks : IDisposable
 
     private string DisplayRootOf(string folder, GitLocationModel location) => GitPathMarks.DisplayRootFrom(_runner, folder, location.Root);
 
-    private void PostMarks()
+    private void PostMarks(long notBefore)
     {
         GitLocationModel? location;
+        GitWatchSubscription? watcher;
         string? displayRoot;
         lock (_sync)
         {
-            (location, displayRoot) = (_location, _displayRoot);
+            (location, watcher, displayRoot) = (_location, _watcher, _displayRoot);
         }
 
-        var marks = location is null || displayRoot is null ? [] : Read(location, displayRoot);
-        var json = JsonSerializer.Serialize(marks);
+        var marks = location is null || watcher is null || displayRoot is null ? [] : Read(location, watcher, displayRoot, notBefore);
+        var json = SerializedJson.Of(marks);
         lock (_sync)
         {
-            if (!ReferenceEquals(location, _location) || json == _lastMarks)
+            if (!ReferenceEquals(location, _location) || json.SameAs(_lastMarks))
             {
                 return;
             }
@@ -125,10 +144,10 @@ public sealed class ExplorerGitMarks : IDisposable
             _lastMarks = json;
         }
 
-        _post(new { type = "files.gitMarks", root = displayRoot, marks });
+        _post(new { type = "files.gitMarks", root = displayRoot, marks = json });
     }
 
-    private IReadOnlyList<GitPathMarkModel> Read(GitLocationModel location, string displayRoot)
+    private IReadOnlyList<GitPathMarkModel> Read(GitLocationModel location, GitWatchSubscription watcher, string displayRoot, long notBefore)
     {
         if (!Directory.Exists(location.Root))
         {
@@ -137,7 +156,13 @@ public sealed class ExplorerGitMarks : IDisposable
 
         try
         {
-            return GitPathMarks.From(displayRoot, new GitRepository(_runner, location).Status(int.MaxValue));
+            var read = watcher.Status.Read(new GitRepository(_runner, location), notBefore);
+            lock (_sync)
+            {
+                _readAt = ReferenceEquals(watcher, _watcher) ? read.StartedAt : _readAt;
+            }
+
+            return GitPathMarks.From(displayRoot, read.Status);
         }
         catch (Exception exception) when (IsGitFailure(exception))
         {

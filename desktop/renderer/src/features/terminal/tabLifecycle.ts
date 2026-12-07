@@ -1,7 +1,8 @@
-import { activeTab, activeWorkspace, findWorkspace, panesOf, tabAt, workspaceCountLabel, type Tab } from '../../model/session'
+import { findWorkspace, panesOf, tabAt, workspaceCountLabel, type Tab, findTab, findTabOfPane, findHolderOfPane, findWorkspaceOfTab } from '../../model/session'
 import { findGroup, groupMembers } from '../../model/workspaceGroups'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
+import { currentTab } from '../../stores/sessionSelectors'
 import { useUiStore } from '../../stores/uiStore'
 import { requestClose } from './closeGuard'
 import { terminalRegistry } from './terminalRegistry'
@@ -13,26 +14,23 @@ const CLAUDE_COMMAND = 'claude'
 const PANE_ALONE_STATUS = 'Ce pane est déjà seul dans son onglet.'
 const PANE_MOVED_STATUS = 'Pane déplacé dans un nouvel onglet : son terminal continue de tourner.'
 
-const tabOf = (tabId: string) =>
-  useSessionStore
-    .getState()
-    .session?.workspaces.flatMap((workspace) => workspace.tabs)
-    .find((tab) => tab.id === tabId)
+const tabOf = (tabId: string) => {
+  const { session } = useSessionStore.getState()
+  return session ? findTab(session, tabId) : undefined
+}
 
 const paneIdsOf = (tab: Tab): string[] => panesOf(tab.tree).map((pane) => pane.id)
 
-const tabOfPaneId = (paneId: string) =>
-  useSessionStore
-    .getState()
-    .session?.workspaces.flatMap((workspace) => workspace.tabs)
-    .find((tab) => panesOf(tab.tree).some((pane) => pane.id === paneId))
+const tabOfPaneId = (paneId: string) => {
+  const { session } = useSessionStore.getState()
+  return session ? findTabOfPane(session, paneId) : undefined
+}
 
 export const openClaudeTab = (shell: string): void => {
   useSessionStore.getState().newTab(shell)
-  const { session } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  if (workspace) {
-    terminalRegistry.runAtStart(activeTab(workspace).active, CLAUDE_COMMAND)
+  const tab = currentTab()
+  if (tab) {
+    terminalRegistry.runAtStart(tab.active, CLAUDE_COMMAND)
   }
 }
 
@@ -55,9 +53,8 @@ export const movePaneToNewTab = (paneId: string): void => {
 
 export const movePaneToTab = (paneId: string, targetTabId: string): void => {
   const target = tabOf(targetTabId)
-  const sourceWorkspace = useSessionStore
-    .getState()
-    .session?.workspaces.find((workspace) => workspace.tabs.some((tab) => panesOf(tab.tree).some((pane) => pane.id === paneId)))
+  const { session } = useSessionStore.getState()
+  const sourceWorkspace = session ? findHolderOfPane(session, paneId)?.workspace : undefined
   if (!target || !sourceWorkspace) {
     return
   }
@@ -73,26 +70,34 @@ export const movePaneToTab = (paneId: string, targetTabId: string): void => {
   requestAnimationFrame(() => focusPane(paneId))
 }
 
-const closeTabNow = (tabId: string): void => {
-  const tab = tabOf(tabId)
-  if (!tab) {
-    return
+const closeKeepingText = (paneIds: string[], close: () => void, status: string): Promise<void> =>
+  terminalRegistry.flushedSnapshot(paneIds).then((text) => {
+    close()
+    keepClosedTabText(text)
+    useHostStore.getState().setStatus(status)
+  })
+
+const closeTabsNow = (tabIds: string[]): Promise<void> => {
+  const tabs = tabIds.map(tabOf).filter((tab): tab is Tab => tab !== undefined)
+  if (tabs.length === 0) {
+    return Promise.resolve()
   }
-  const text = terminalRegistry.snapshot(paneIdsOf(tab))
-  useSessionStore.getState().closeTab(tabId)
-  keepClosedTabText(text)
-  useHostStore.getState().setStatus(`Onglet fermé. ${restoreHint()} le rouvre avec un nouveau terminal.`)
+  const { closeTab } = useSessionStore.getState()
+  const status = tabs.length === 1 ? `Onglet fermé. ${restoreHint()} le rouvre avec un nouveau terminal.` : `${tabs.length} onglets fermés. ${restoreHint()} rouvre les derniers un par un.`
+  return closeKeepingText(tabs.flatMap(paneIdsOf), () => tabs.forEach((tab) => closeTab(tab.id)), status)
 }
 
-export const closeTabWithoutAsking = (tabId: string): void => closeTabNow(tabId)
+const closeTabNow = (tabId: string): Promise<void> => closeTabsNow([tabId])
 
-export const closePaneWithoutAsking = (paneId: string): void => {
+export const closeTabWithoutAsking = (tabId: string): Promise<void> => closeTabNow(tabId)
+
+export const closePaneWithoutAsking = async (paneId: string): Promise<void> => {
   const tab = tabOfPaneId(paneId)
   if (!tab) {
     return
   }
   if (panesOf(tab.tree).length === 1) {
-    closeTabNow(tab.id)
+    await closeTabNow(tab.id)
   } else {
     useSessionStore.getState().closePane(paneId)
   }
@@ -101,27 +106,16 @@ export const closePaneWithoutAsking = (paneId: string): void => {
 export const closeTabKeepingText = (tabId: string): void => {
   const tab = tabOf(tabId)
   if (tab) {
-    requestClose(`Fermer l’onglet « ${tab.name} » ?`, paneIdsOf(tab), () => closeTabNow(tabId))
+    requestClose(`Fermer l’onglet « ${tab.name} » ?`, paneIdsOf(tab), () => void closeTabNow(tabId))
   }
-}
-
-const closeTabsNow = (tabIds: string[]): void => {
-  const tabs = tabIds.map(tabOf).filter((tab): tab is Tab => tab !== undefined)
-  const text = terminalRegistry.snapshot(tabs.flatMap(paneIdsOf))
-  const { closeTab } = useSessionStore.getState()
-  for (const tab of tabs) {
-    closeTab(tab.id)
-  }
-  keepClosedTabText(text)
-  useHostStore.getState().setStatus(tabs.length === 1 ? `Onglet fermé. ${restoreHint()} le rouvre avec un nouveau terminal.` : `${tabs.length} onglets fermés. ${restoreHint()} rouvre les derniers un par un.`)
 }
 
 export const closeOtherTabsKeepingText = (tabId: string): void => {
   const { session } = useSessionStore.getState()
-  const others = session?.workspaces.find((workspace) => workspace.tabs.some((tab) => tab.id === tabId))?.tabs.filter((tab) => tab.id !== tabId) ?? []
+  const others = (session ? findWorkspaceOfTab(session, tabId) : undefined)?.tabs.filter((tab) => tab.id !== tabId) ?? []
   if (others.length > 0) {
     const title = others.length === 1 ? 'Fermer l’autre onglet ?' : `Fermer les ${others.length} autres onglets ?`
-    requestClose(title, others.flatMap(paneIdsOf), () => closeTabsNow(others.map((tab) => tab.id)))
+    requestClose(title, others.flatMap(paneIdsOf), () => void closeTabsNow(others.map((tab) => tab.id)))
   }
 }
 
@@ -132,11 +126,11 @@ export enum FollowingTabs {
 
 export const closeTabsToRightKeepingText = (tabId: string, wording = FollowingTabs.Right): void => {
   const { session } = useSessionStore.getState()
-  const tabs = session?.workspaces.find((workspace) => workspace.tabs.some((tab) => tab.id === tabId))?.tabs ?? []
+  const tabs = (session ? findWorkspaceOfTab(session, tabId) : undefined)?.tabs ?? []
   const right = tabs.slice(tabs.findIndex((tab) => tab.id === tabId) + 1)
   if (right.length > 0) {
     const title = right.length === 1 ? `Fermer l’onglet ${wording} ?` : `Fermer les ${right.length} onglets ${wording} ?`
-    requestClose(title, right.flatMap(paneIdsOf), () => closeTabsNow(right.map((tab) => tab.id)))
+    requestClose(title, right.flatMap(paneIdsOf), () => void closeTabsNow(right.map((tab) => tab.id)))
   }
 }
 
@@ -146,12 +140,8 @@ const closeWorkspaceNow = (workspaceId: string): void => {
   if (!workspace) {
     return
   }
-  const text = terminalRegistry.snapshot(workspace.tabs.flatMap(paneIdsOf))
-  for (const tab of workspace.tabs) {
-    closeTab(tab.id)
-  }
-  keepClosedTabText(text)
-  useHostStore.getState().setStatus(`Workspace « ${workspace.name} » fermé. ${restoreHint()} rouvre ses derniers onglets un par un.`)
+  const tabIds = workspace.tabs.map((tab) => tab.id)
+  void closeKeepingText(workspace.tabs.flatMap(paneIdsOf), () => tabIds.forEach((id) => closeTab(id)), `Workspace « ${workspace.name} » fermé. ${restoreHint()} rouvre ses derniers onglets un par un.`)
 }
 
 export const closeWorkspaceKeepingText = (workspaceId: string): void => {
@@ -169,10 +159,7 @@ const closeGroupNow = (groupId: string): void => {
   if (!group || members.length === 0) {
     return
   }
-  const text = terminalRegistry.snapshot(members.flatMap((workspace) => workspace.tabs.flatMap(paneIdsOf)))
-  closeGroup(groupId)
-  keepClosedTabText(text)
-  useHostStore.getState().setStatus(`Groupe « ${group.name} » fermé : ${workspaceCountLabel(members.length)}. ${restoreHint()} rouvre leurs derniers onglets un par un.`)
+  void closeKeepingText(members.flatMap((workspace) => workspace.tabs.flatMap(paneIdsOf)), () => closeGroup(groupId), `Groupe « ${group.name} » fermé : ${workspaceCountLabel(members.length)}. ${restoreHint()} rouvre leurs derniers onglets un par un.`)
 }
 
 export const closeGroupKeepingText = (groupId: string): void => {
@@ -186,7 +173,7 @@ export const closeGroupKeepingText = (groupId: string): void => {
 
 export const closePaneKeepingText = (paneId: string): void => {
   const { session, closePane } = useSessionStore.getState()
-  const tab = session?.workspaces.flatMap((workspace) => workspace.tabs).find((candidate) => panesOf(candidate.tree).some((pane) => pane.id === paneId))
+  const tab = session ? findTabOfPane(session, paneId) : undefined
   if (!tab) {
     return
   }

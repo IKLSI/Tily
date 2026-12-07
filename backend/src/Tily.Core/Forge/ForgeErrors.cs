@@ -10,6 +10,12 @@ public static class ForgeErrors
     private static readonly string[] RefusedSigns = ["403", "forbidden", "rate limit"];
     private static readonly string[] InvalidRequestSigns = ["HTTP 400", "HTTP 409", "HTTP 422"];
 
+    public const string SameBranches = "La branche source et la branche cible sont identiques.";
+
+    public static string Unreadable(string host) => $"Réponse de {host} illisible.";
+
+    public static string MissingSource(string source) => $"Branche source « {source} » introuvable, ni en local ni sur origin.";
+
     public static string Describe(ForgeRemoteModel remote, ForgeOutputModel output)
     {
         var cli = ForgeCliRunner.CliName(remote.Kind);

@@ -1,9 +1,12 @@
+using System.Collections.Concurrent;
+
 namespace Tily.Core.Agents;
 
 public sealed class AgentMonitor
 {
     private readonly AgentStateRepository _states;
     private readonly IReadOnlyList<IAgentAdapter> _adapters;
+    private readonly ConcurrentDictionary<string, bool> _cleanedPanes = new();
 
     public AgentMonitor(AgentStateRepository states, ClaudeSessionRegistry? registry = null)
     {
@@ -18,9 +21,15 @@ public sealed class AgentMonitor
         {
             if (probe.Processes.Count == 0)
             {
-                _states.Delete(probe.PaneId);
+                if (_cleanedPanes.TryAdd(probe.PaneId, true))
+                {
+                    _states.Delete(probe.PaneId);
+                }
+
                 continue;
             }
+
+            _cleanedPanes.TryRemove(probe.PaneId, out _);
 
             var reported = _states.Read(probe.PaneId, probe.StartedAtUtc);
             var detected = _adapters.Select(adapter => adapter.Detect(probe, reported)).FirstOrDefault(agent => agent is not null);

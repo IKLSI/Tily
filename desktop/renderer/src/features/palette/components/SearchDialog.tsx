@@ -1,3 +1,6 @@
+import { moreResultsLabel, wrapIndex } from '../../../model/plural'
+import { DialogBackdrop } from '../../../components/DialogBackdrop'
+import { DialogPlacement } from '../../../components/dialogLayout'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { filterSearchItems, type SearchItem } from '../searchFilter'
 import { keepTabInside } from '../../../components/focusTrap'
@@ -42,7 +45,7 @@ export function SearchDialog<T extends SearchItem>({ label, placeholder, emptyMe
   }, [selected, filtered])
 
   const move = (offset: number) => {
-    const next = filtered[(selected + offset + filtered.length) % filtered.length]
+    const next = filtered[wrapIndex(selected + offset, filtered.length)]
     if (next) {
       setSelectedId(next.id)
     }
@@ -81,15 +84,10 @@ export function SearchDialog<T extends SearchItem>({ label, placeholder, emptyMe
     }
   }
   const runItem = (item: T, alternate: boolean) => (alternate && onRunAlternate ? onRunAlternate(item) : onRun(item))
-  const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.target === event.currentTarget) {
-      onClose()
-    }
-  }
   const handleResultPointerDown = (event: PointerEvent<HTMLButtonElement>) => event.preventDefault()
 
   return (
-    <div className={`absolute inset-0 z-30 flex justify-center bg-black/30 backdrop-blur-[3px] ${centered ? 'items-center' : 'items-start pt-[12vh]'}`} onPointerDown={handleBackdropPointerDown}>
+    <DialogBackdrop placement={centered ? DialogPlacement.Center : DialogPlacement.Top} onDismiss={onClose}>
       <div role="dialog" aria-label={label} className="flex max-h-[70vh] w-[560px] max-w-[92vw] flex-col rounded-tily-lg border border-tily-line bg-tily-raised p-2 shadow-tily-dialog" onKeyDown={keepTabInside}>
         <div className="relative flex flex-col">
           <input
@@ -152,12 +150,12 @@ export function SearchDialog<T extends SearchItem>({ label, placeholder, emptyMe
               </div>
             )
           })}
-          {hidden > 0 && <p className="px-3 py-2 text-tily-xs text-tily-muted">{hidden === 1 ? '1 autre résultat' : `${hidden} autres résultats`} : précisez la recherche.</p>}
+          {hidden > 0 && <p className="px-3 py-2 text-tily-xs text-tily-muted">{moreResultsLabel(hidden)} : précisez la recherche.</p>}
         </div>
         <p role="status" className={notice ? 'mt-2 border-t border-tily-line px-3 pt-2 text-tily-xs text-tily-warning' : undefined}>
           {notice}
         </p>
       </div>
-    </div>
+    </DialogBackdrop>
   )
 }

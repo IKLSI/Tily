@@ -8,6 +8,7 @@ public sealed class ForgeService
     public const int BranchLimit = 20;
     public static readonly TimeSpan BranchCacheDuration = TimeSpan.FromSeconds(60);
     public static readonly TimeSpan FailureCacheDuration = TimeSpan.FromMinutes(5);
+    public const int MaxCachedBranches = 200;
 
     private readonly Func<string, string> _originOf;
     private readonly Func<IReadOnlySet<string>> _gitLabHosts;
@@ -56,7 +57,9 @@ public sealed class ForgeService
         return new MergeRequestListModel(remote, items, items.Count >= ListLimit, CurrentUser(provider, remote, path));
     }
 
-    public BranchMergeRequestsModel ForBranch(string path, string branch, bool force)
+    public BranchMergeRequestsModel ForBranch(string path, string branch, bool force) => ForBranch(path, branch, force, null, null);
+
+    private BranchMergeRequestsModel ForBranch(string path, string branch, bool force, ForgeRemoteModel? remote, IMergeRequestGit? git)
     {
         var key = $"{Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)).ToLowerInvariant()}\n{branch}";
         var now = _now();
@@ -65,9 +68,32 @@ public sealed class ForgeService
             return cached.Result;
         }
 
-        var result = ReadBranch(path, branch);
+        var result = ReadBranch(path, branch, remote, git);
+        EvictBranches(now);
         _branches[key] = (result, now + (result.Error is null ? BranchCacheDuration : FailureCacheDuration));
         return result;
+    }
+
+    private void EvictBranches(DateTimeOffset now)
+    {
+        foreach (var (key, entry) in _branches)
+        {
+            if (entry.Expires <= now)
+            {
+                _branches.TryRemove(key, out _);
+            }
+        }
+
+        var excess = _branches.Count - MaxCachedBranches + 1;
+        if (excess <= 0)
+        {
+            return;
+        }
+
+        foreach (var key in _branches.OrderBy(entry => entry.Value.Expires).Take(excess).Select(entry => entry.Key).ToList())
+        {
+            _branches.TryRemove(key, out _);
+        }
     }
 
     public MergeRequestFormDataModel FormData(string path, string? source, int? number = null, string? requestedTarget = null)
@@ -89,6 +115,7 @@ public sealed class ForgeService
             throw new ForgeException("Aucune branche locale : créez une branche avant d’ouvrir une MR/PR.");
         }
 
+        var existing = Task.Run(() => ForBranch(git.Root, sourceBranch, false, remote, git));
         var failures = new List<string>();
         var memberList = Awaited(members, failures) ?? [];
         var labelList = Awaited(labels, failures) ?? [];
@@ -110,7 +137,7 @@ public sealed class ForgeService
             sources,
             origin,
             target,
-            BranchInfo(git, remote, sourceBranch, target, edit?.Number),
+            BranchInfo(git, remote, sourceBranch, target, edit?.Number, existing),
             failures.Distinct().ToList(),
             edit);
     }
@@ -130,7 +157,7 @@ public sealed class ForgeService
         var publication = git.Publication(source);
         if (!publication.Local && !publication.Published)
         {
-            throw new ForgeException($"Branche source « {source} » introuvable, ni en local ni sur origin.");
+            throw new ForgeException(ForgeErrors.MissingSource(source));
         }
 
         if (publication.NeedsPush && push)
@@ -163,7 +190,7 @@ public sealed class ForgeService
         }
 
         return pushed
-            ? new MergeRequestUpdatedModel(number, MergeRequestInputs.Reference(remote.Kind, number), false, [])
+            ? new MergeRequestUpdatedModel(number, MergeRequestInputs.Reference(remote.Kind, number), false, [], remote.Kind)
             : throw new ForgeException("Aucune modification à enregistrer.");
     }
 
@@ -175,16 +202,16 @@ public sealed class ForgeService
             ?? string.Empty;
     }
 
-    private MergeRequestBranchInfoModel BranchInfo(IMergeRequestGit git, ForgeRemoteModel remote, string source, string target, int? number)
+    private MergeRequestBranchInfoModel BranchInfo(IMergeRequestGit git, ForgeRemoteModel remote, string source, string target, int? number, Task<BranchMergeRequestsModel>? existing = null)
     {
         var publication = git.Publication(source);
         var commits = target.Length > 0 ? git.Commits(source, target) : [];
         var error = number is null && !publication.Local && !publication.Published
-            ? $"Branche source « {source} » introuvable, ni en local ni sur origin."
+            ? ForgeErrors.MissingSource(source)
             : target.Length == 0
                 ? "Aucune branche cible sur origin : faites un fetch ou publiez une branche."
                 : source == target
-                    ? "La branche source et la branche cible sont identiques."
+                    ? ForgeErrors.SameBranches
                     : null;
         return new MergeRequestBranchInfoModel(
             source,
@@ -193,7 +220,7 @@ public sealed class ForgeService
             commits.Count,
             MergeRequestSuggestion.Title(source, commits),
             MergeRequestSuggestion.Description(commits, git.Template(remote.Kind)),
-            ForBranch(git.Root, source, false).Items.Where(item => item.Number != number).ToList(),
+            (existing?.GetAwaiter().GetResult() ?? ForBranch(git.Root, source, false, remote, git)).Items.Where(item => item.Number != number).ToList(),
             error);
     }
 
@@ -219,7 +246,7 @@ public sealed class ForgeService
         return new MergeRequestEditModel(item.Number, item.Reference, item.Url, input, item.Assignees);
     }
 
-    private bool IsBaseBranch(string path, string branch)
+    private bool IsBaseBranch(string path, string branch, IMergeRequestGit? git)
     {
         if (branch == _baseBranch().Trim())
         {
@@ -228,7 +255,7 @@ public sealed class ForgeService
 
         try
         {
-            return branch == _gitOf(path).OriginDefaultBranch();
+            return branch == (git ?? _gitOf(path)).OriginDefaultBranch();
         }
         catch (ForgeException)
         {
@@ -250,12 +277,12 @@ public sealed class ForgeService
         }
     }
 
-    private BranchMergeRequestsModel ReadBranch(string path, string branch)
+    private BranchMergeRequestsModel ReadBranch(string path, string branch, ForgeRemoteModel? known, IMergeRequestGit? git)
     {
         ForgeRemoteModel remote;
         try
         {
-            remote = Detect(path);
+            remote = known ?? Detect(path);
         }
         catch (ForgeException exception)
         {
@@ -267,7 +294,7 @@ public sealed class ForgeService
             var items = ProviderFor(remote).List(remote, path, new MergeRequestQueryModel(BranchLimit, branch))
                 .Where(item => item.SourceBranch == branch)
                 .ToList();
-            return new BranchMergeRequestsModel(remote, items, null, items.Count == 0 && !IsBaseBranch(path, branch));
+            return new BranchMergeRequestsModel(remote, items, null, items.Count == 0 && !IsBaseBranch(path, branch, git));
         }
         catch (ForgeException exception)
         {

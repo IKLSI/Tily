@@ -45,30 +45,23 @@ public sealed class ForgeFeed
                 Update(command);
                 break;
             default:
-                throw new InvalidOperationException($"Commande inconnue : {command.Type}");
+                throw command.Unknown();
         }
     }
 
     private void List(BridgeCommandModel command)
     {
-        var path = command.Path ?? throw new InvalidOperationException("Chemin manquant.");
+        var path = command.RequirePath();
         var request = command.Request;
-        _lists.Enqueue(() =>
-        {
-            try
-            {
-                _post(new { type = "forge.listed", request, path, list = _service.List(path) });
-            }
-            catch (Exception exception)
-            {
-                _post(new { type = "forge.listed", request, path, error = UserErrorMessage.Of(exception) });
-            }
-        });
+        _lists.Enqueue(() => BridgeReply.Post(
+            _post,
+            () => new { type = "forge.listed", request, path, list = _service.List(path) },
+            error => new { type = "forge.listed", request, path, error }));
     }
 
     private void Branch(BridgeCommandModel command)
     {
-        var path = command.Path ?? throw new InvalidOperationException("Chemin manquant.");
+        var path = command.RequirePath();
         var branch = command.Branch ?? throw new InvalidOperationException("Branche manquante.");
         var force = command.Force;
         _branches.Enqueue(() =>
@@ -89,90 +82,65 @@ public sealed class ForgeFeed
 
     private void Form(BridgeCommandModel command)
     {
-        var path = command.Path ?? throw new InvalidOperationException("Chemin manquant.");
+        var path = command.RequirePath();
         var request = command.Request;
         var source = command.Branch;
         var target = command.Target;
         var number = NumberOf(command);
-        _forms.Enqueue(() =>
-        {
-            try
-            {
-                _post(new { type = "forge.formLoaded", request, path, form = _service.FormData(path, source, number, target) });
-            }
-            catch (Exception exception)
-            {
-                _post(new { type = "forge.formLoaded", request, path, error = UserErrorMessage.Of(exception) });
-            }
-        });
+        _forms.Enqueue(() => BridgeReply.Post(
+            _post,
+            () => new { type = "forge.formLoaded", request, path, form = _service.FormData(path, source, number, target) },
+            error => new { type = "forge.formLoaded", request, path, error }));
     }
 
     private void Compare(BridgeCommandModel command)
     {
-        var path = command.Path ?? throw new InvalidOperationException("Chemin manquant.");
+        var path = command.RequirePath();
         var source = command.Branch ?? throw new InvalidOperationException("Branche manquante.");
         var target = command.Target ?? string.Empty;
         var request = command.Request;
         var number = NumberOf(command);
-        _forms.Enqueue(() =>
-        {
-            try
-            {
-                _post(new { type = "forge.compared", request, path, branch = _service.BranchInfo(path, source, target, number) });
-            }
-            catch (Exception exception)
-            {
-                _post(new { type = "forge.compared", request, path, error = UserErrorMessage.Of(exception) });
-            }
-        });
+        _forms.Enqueue(() => BridgeReply.Post(
+            _post,
+            () => new { type = "forge.compared", request, path, branch = _service.BranchInfo(path, source, target, number) },
+            error => new { type = "forge.compared", request, path, error }));
     }
 
     private void Create(BridgeCommandModel command)
     {
-        var path = command.Path ?? throw new InvalidOperationException("Chemin manquant.");
+        var path = command.RequirePath();
         var request = command.Request;
         var input = command.MergeRequest;
         var push = command.Push;
-        _forms.Enqueue(() =>
-        {
-            try
-            {
-                var created = _service.Create(path, input, push);
-                _post(new { type = "forge.created", request, path, source = input?.SourceBranch, created });
-            }
-            catch (Exception exception)
-            {
-                _post(new { type = "forge.created", request, path, source = input?.SourceBranch, error = UserErrorMessage.Of(exception) });
-            }
-            finally
-            {
-                if (push)
-                {
-                    _gitChanged();
-                }
-            }
-        });
+        var source = input?.SourceBranch;
+        EnqueueChange(push, () => BridgeReply.Post(
+            _post,
+            () => new { type = "forge.created", request, path, source, created = _service.Create(path, input, push) },
+            error => new { type = "forge.created", request, path, source, error }));
     }
 
     private void Update(BridgeCommandModel command)
     {
-        var path = command.Path ?? throw new InvalidOperationException("Chemin manquant.");
+        var path = command.RequirePath();
         var request = command.Request;
         var number = command.Number;
         var original = command.Original;
         var input = command.MergeRequest;
         var push = command.Push;
         var close = command.Close;
+        var source = input?.SourceBranch;
+        EnqueueChange(push, () => BridgeReply.Post(
+            _post,
+            () => new { type = "forge.updated", request, path, source, updated = _service.Update(path, number, original, input, push, close) },
+            error => new { type = "forge.updated", request, path, source, error }));
+    }
+
+    private void EnqueueChange(bool push, Action change) =>
         _forms.Enqueue(() =>
         {
             try
             {
-                var updated = _service.Update(path, number, original, input, push, close);
-                _post(new { type = "forge.updated", request, path, source = input?.SourceBranch, updated });
-            }
-            catch (Exception exception)
-            {
-                _post(new { type = "forge.updated", request, path, source = input?.SourceBranch, error = UserErrorMessage.Of(exception) });
+                change();
             }
             finally
             {
@@ -182,7 +150,6 @@ public sealed class ForgeFeed
                 }
             }
         });
-    }
 
     private static int? NumberOf(BridgeCommandModel command) => command.Number > 0 ? command.Number : null;
 }

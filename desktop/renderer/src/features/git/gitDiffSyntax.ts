@@ -1,4 +1,4 @@
-import { highlightLine, isHighlightable } from '../preview/renderPreview'
+import { highlightLine, isHighlightable } from '../preview/syntaxHighlight'
 
 const MAX_LINE_LENGTH = 2000
 const MAX_CACHED_LINES = 5000

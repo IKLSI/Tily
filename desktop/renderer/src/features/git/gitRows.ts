@@ -32,7 +32,14 @@ export interface GitRowHandlers {
   menu: (row: GitChangeRow, x: number, y: number) => void
 }
 
-export const rowKey = (group: GitRowGroup, path: string): string => `${group}\n${path}`
+export interface GitRefHandlers {
+  focus: (key: string) => void
+  select: (key: string, mode: GitSelectMode) => void
+  activate: (key: string) => void
+  menu: (key: string, x: number, y: number) => void
+}
+
+export const rowKey =(group: GitRowGroup, path: string): string => `${group}\n${path}`
 
 export const rowPath = ({ change, conflict }: GitChangeRow): string => change?.path ?? conflict?.path ?? ''
 
@@ -57,8 +64,8 @@ export const nextSelection = (order: string[], selection: ReadonlySet<string>, a
 
 export const changeRows = (conflicts: GitConflict[], staged: GitFileChange[], unstaged: GitFileChange[]): GitChangeRow[] => [
   ...conflicts.map((conflict) => ({ key: rowKey(GitRowGroup.Conflict, conflict.path), group: GitRowGroup.Conflict, conflict })),
-  ...unstaged.map((change) => ({ key: rowKey(GitRowGroup.Unstaged, change.path), group: GitRowGroup.Unstaged, change })),
   ...staged.map((change) => ({ key: rowKey(GitRowGroup.Staged, change.path), group: GitRowGroup.Staged, change })),
+  ...unstaged.map((change) => ({ key: rowKey(GitRowGroup.Unstaged, change.path), group: GitRowGroup.Unstaged, change })),
 ]
 
 export const openChangeRow = (row: GitChangeRow): void => {

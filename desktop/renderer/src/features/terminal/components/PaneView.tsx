@@ -1,6 +1,8 @@
+import { MenuAlign } from '../../../components/menuAlign'
+import { PaneHeaderControls } from './PaneHeaderControls'
 import { memo, useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { OpenTarget, type ShellProfile } from '../../../bridge/messages'
-import { DEFAULT_SHELL, isBrowserPane, SplitAxis, type Pane } from '../../../model/session'
+import { DEFAULT_SHELL, SplitAxis, type Pane } from '../../../model/session'
 import { useHostStore } from '../../../stores/hostStore'
 import { usePaneStore } from '../paneStore'
 import { copyPanePath, openPaneFolder, queryContext } from '../contextActions'
@@ -10,20 +12,16 @@ import { openDevServer } from '../../browser/browserActions'
 import { Icon } from '../../../components/Icon'
 import { IconName } from '../../../components/iconName'
 import { ActionMenu } from '../../../components/ActionMenu'
-import { REVEALED_ON_HOVER } from '../../../components/paneHeaderStyles'
+import { PANE_HEADER_BUTTON, REVEALED_ON_HOVER } from '../../../components/paneHeaderStyles'
 import { TerminalPane } from './TerminalPane'
 import { AgentOwnerMark } from '../../agents/components/AgentOwnerMark'
 import { BranchEditMergeRequestButton } from '../../forge/components/BranchEditMergeRequestButton'
-import { CreateMergeRequestButton } from '../../forge/components/CreateMergeRequestButton'
 import { MergeRequestPill } from '../../forge/components/MergeRequestPill'
-import { CompanionDock } from '../../agents/components/CompanionDock'
 import { PaneOverlay } from './PaneOverlay'
 import { PaneSearchBar } from './PaneSearchBar'
 import { useUiStore } from '../../../stores/uiStore'
-import { usePaneHeaderTips } from '../paneHeaderTips'
 import { beginPaneDrag } from '../paneDrag'
 import { TerminalContextMenu, type TerminalMenuActions, type TerminalMenuRequest } from './TerminalContextMenu'
-import { PANE_ICON_PROPS } from '../../../components/paneIconProps'
 
 interface PaneViewProps {
   pane: Pane
@@ -41,27 +39,12 @@ interface PaneViewProps {
   onDismissState: (paneId: string) => void
 }
 
-const HEADER_BUTTON = 'flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-tily-sm hover:bg-tily-green-hover hover:text-tily-ink'
 const BUTTON_SELECTOR = 'button'
-const SINGLE_CLICK = 1
 const PATH_COPIED_DURATION_MS = 1400
 
 const HOME_PREFIX = /^\/Users\/[^/]+/
 
 const shortPath = (path: string): string => path.replace(HOME_PREFIX, '~')
-
-const SplitIcon = ({ horizontal }: { horizontal: boolean }) => (
-  <svg {...PANE_ICON_PROPS} aria-hidden="true">
-    <rect x="1.5" y="1.5" width="9" height="9" rx="1.5" />
-    {horizontal ? <line x1="6" y1="1.5" x2="6" y2="10.5" /> : <line x1="1.5" y1="6" x2="10.5" y2="6" />}
-  </svg>
-)
-
-const UnzoomIcon = () => (
-  <svg {...PANE_ICON_PROPS} aria-hidden="true">
-    <path d="M4.5 1.5v3h-3M7.5 1.5v3h3M4.5 10.5v-3h-3M7.5 10.5v-3h3" />
-  </svg>
-)
 
 const NO_DEV_SERVERS: string[] = []
 
@@ -69,23 +52,8 @@ const TRAILING_SLASH = /\/$/
 
 const addressOf = (url: string): string => url.replace(TRAILING_SLASH, '')
 
-const GlobeIcon = () => (
-  <svg {...PANE_ICON_PROPS} aria-hidden="true">
-    <circle cx="6" cy="6" r="4.5" />
-    <path d="M1.5 6h9M6 1.5c-1.6 1.6-1.6 7.4 0 9M6 1.5c1.6 1.6 1.6 7.4 0 9" />
-  </svg>
-)
-
-const CloseIcon = () => (
-  <svg {...PANE_ICON_PROPS} aria-hidden="true">
-    <line x1="3" y1="3" x2="9" y2="9" />
-    <line x1="9" y1="3" x2="3" y2="9" />
-  </svg>
-)
-
 export const PaneView = memo(function PaneView({ pane, active, alone = false, zoomed, onToggleZoom, onFocus, onClose, onSplit, shells, onRestart, onRestartIn, onChangeShell, onDismissState }: PaneViewProps) {
   const paneState = usePaneStore((state) => state.states[pane.id])
-  const tips = usePaneHeaderTips()
   const context = useHostStore((state) => state.contexts[pane.id])
   const devServers = usePaneStore((state) => state.devServers[pane.id]) ?? NO_DEV_SERVERS
   const searching = useUiStore((state) => state.paneSearchId === pane.id)
@@ -106,7 +74,7 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
 
   useEffect(() => {
     queryContext(pane.id)
-  }, [pane.id, pane.path])
+  }, [pane.id])
 
   const covered = paneState !== undefined
   useEffect(() => {
@@ -184,19 +152,14 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
       },
     },
   ]
-  const handleSplitSideBySide = () => onSplit(pane.id, SplitAxis.Horizontal)
-  const handleSplitTopBottom = () => onSplit(pane.id, SplitAxis.Vertical)
-  const handleClose = () => onClose(pane.id)
-  const ignoringRepeatedClicks = (action: () => void) => (event: MouseEvent) => {
-    if (event.detail <= SINGLE_CLICK) {
-      action()
-    }
-  }
   const handleContextMenu = (x: number, y: number) => setMenu({ x, y })
   const handleDismissMenu = useCallback(() => {
     setMenu(null)
     focusPane(pane.id)
   }, [pane.id])
+  const handleSplitSideBySide = () => onSplit(pane.id, SplitAxis.Horizontal)
+  const handleSplitTopBottom = () => onSplit(pane.id, SplitAxis.Vertical)
+  const handleClose = () => onClose(pane.id)
   const menuActions: TerminalMenuActions = {
     copy: () => copyPaneSelection(pane.id),
     copyLastOutput: () => copyLastCommandOutput(pane.id),
@@ -240,48 +203,34 @@ export const PaneView = memo(function PaneView({ pane, active, alone = false, zo
         </span>
         {context?.branch && <MergeRequestPill path={pane.path} branch={context.branch} className="@max-[520px]:hidden" />}
         {context?.branch && <BranchEditMergeRequestButton path={pane.path} branch={context.branch} className="@max-[520px]:hidden" />}
-        {context?.branch && <CreateMergeRequestButton path={pane.path} branch={context.branch} className="@max-[520px]:hidden" />}
         {singleDevServer && (
           <div className="relative flex">
             <button
               ref={devServerButtonRef}
               type="button"
-              className={`${HEADER_BUTTON} text-tily-green`}
+              className={`${PANE_HEADER_BUTTON} text-tily-green`}
               data-tip={devServerTip}
               aria-label={devServerTip}
               aria-haspopup={devServers.length > 1 ? 'menu' : undefined}
               aria-expanded={devServers.length > 1 ? devServerMenuOpen : undefined}
               onClick={handleOpenDevServer}
             >
-              <GlobeIcon />
+              <Icon name={IconName.Globe} />
             </button>
-            {devServerMenuOpen && devServers.length > 1 && <ActionMenu label="Serveurs de dev détectés" items={devServerItems} align="right" onClose={handleCloseDevServerMenu} />}
+            {devServerMenuOpen && devServers.length > 1 && <ActionMenu label="Serveurs de dev détectés" items={devServerItems} align={MenuAlign.Right} onClose={handleCloseDevServerMenu} />}
           </div>
         )}
-        <button type="button" className={`${HEADER_BUTTON} ml-3 ${revealed}`} data-tip={tips.splitSideBySide} aria-label="Split côte à côte" onClick={ignoringRepeatedClicks(handleSplitSideBySide)}>
-          <SplitIcon horizontal />
-        </button>
-        <button type="button" className={`${HEADER_BUTTON} ${revealed}`} data-tip={tips.splitTopBottom} aria-label="Split haut / bas" onClick={ignoringRepeatedClicks(handleSplitTopBottom)}>
-          <SplitIcon horizontal={false} />
-        </button>
-        <div className={`relative ml-3 flex @max-[280px]:hidden ${revealed}`}>
-          <button ref={moreButtonRef} type="button" className={HEADER_BUTTON} data-tip="Plus d’actions" aria-label="Plus d’actions" aria-haspopup="menu" aria-expanded={moreMenuOpen} onClick={handleToggleMoreMenu}>
-            <Icon name={IconName.More} size={16} />
-          </button>
-          {moreMenuOpen && <ActionMenu label="Plus d’actions" items={moreItems} align="right" onClose={handleCloseMoreMenu} />}
-        </div>
-        {zoomed && (
-          <button type="button" className={`${HEADER_BUTTON} text-tily-green`} data-tip={tips.reduce} aria-label="Réduire le pane" onClick={handleToggleZoom}>
-            <UnzoomIcon />
-          </button>
-        )}
-        <button type="button" className={`${HEADER_BUTTON} hover:text-tily-error ${revealed}`} data-tip={tips.close} aria-label="Fermer le pane" onClick={ignoringRepeatedClicks(handleClose)}>
-          <CloseIcon />
-        </button>
+        <PaneHeaderControls paneId={pane.id} active={active} zoomed={zoomed} splitClassName="ml-3" onSplit={onSplit} onToggleZoom={onToggleZoom} onClose={onClose}>
+          <div className={`relative ml-3 flex @max-[280px]:hidden ${revealed}`}>
+            <button ref={moreButtonRef} type="button" className={PANE_HEADER_BUTTON} data-tip="Plus d’actions" aria-label="Plus d’actions" aria-haspopup="menu" aria-expanded={moreMenuOpen} onClick={handleToggleMoreMenu}>
+              <Icon name={IconName.More} size={16} />
+            </button>
+            {moreMenuOpen && <ActionMenu label="Plus d’actions" items={moreItems} align={MenuAlign.Right} onClose={handleCloseMoreMenu} />}
+          </div>
+        </PaneHeaderControls>
       </header>
       <div className="relative min-h-0">
         <TerminalPane pane={pane} active={active} onFocus={onFocus} onContextMenu={handleContextMenu} />
-        {!isBrowserPane(pane) && <CompanionDock pane={pane} />}
         {searching && <PaneSearchBar paneId={pane.id} />}
         {paneState && <PaneOverlay state={paneState} active={active} shells={shells} onRestart={handleRestart} onRestartIn={handleRestartIn} onChangeShell={handleChangeShell} onDismiss={handleDismissState} onClose={handleClose} />}
       </div>

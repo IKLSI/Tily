@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Tily.Core.Shell;
@@ -19,9 +20,22 @@ public sealed class OscCwdParser
 
     public void Feed(ReadOnlySpan<byte> data)
     {
-        foreach (var value in data)
+        var position = 0;
+        while (position < data.Length)
         {
-            Step(value);
+            if (_state == ParserState.Text)
+            {
+                var escape = data[position..].IndexOf(Escape);
+                if (escape < 0)
+                {
+                    return;
+                }
+
+                position += escape;
+            }
+
+            Step(data[position]);
+            position++;
         }
     }
 
@@ -95,7 +109,7 @@ public sealed class OscCwdParser
 
     private void EmitPayload()
     {
-        var uri = Encoding.UTF8.GetString(_payload.ToArray());
+        var uri = Encoding.UTF8.GetString(CollectionsMarshal.AsSpan(_payload));
         if (Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile)
         {
             CurrentDirectoryChanged?.Invoke(Uri.UnescapeDataString(parsed.AbsolutePath));

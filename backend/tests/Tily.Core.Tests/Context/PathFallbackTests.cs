@@ -1,24 +1,25 @@
 using Tily.Core.Context;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Context;
 
 public sealed class PathFallbackTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "tily-fallback-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _root = new("tily-fallback");
 
     [Fact]
     public void NearestExisting_WhenPathExists_ThenReturnsIt()
     {
-        Directory.CreateDirectory(_root);
+        Directory.CreateDirectory(_root.Path);
 
-        Assert.Equal(_root, PathFallback.NearestExisting(_root));
+        Assert.Equal(_root.Path, PathFallback.NearestExisting(_root.Path));
     }
 
     [Fact]
     public void NearestExisting_WhenLeafRemoved_ThenReturnsClosestExistingAncestor()
     {
-        var kept = Path.Combine(_root, "projet");
+        var kept = Path.Combine(_root.Path, "projet");
         Directory.CreateDirectory(kept);
         var removed = Path.Combine(kept, "worktrees", "wt-supprime");
 
@@ -33,11 +34,5 @@ public sealed class PathFallbackTests : IDisposable
         Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), fallback);
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_root))
-        {
-            Directory.Delete(_root, true);
-        }
-    }
+    public void Dispose() => _root.Dispose();
 }

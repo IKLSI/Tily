@@ -3,7 +3,7 @@ import { useWorkspacesAgents } from '../../agents/useAgentSummary'
 import { AgentStateIcon } from '../../agents/components/AgentStateIcon'
 import { CommandNoticeIcon } from '../../terminal/components/CommandNoticeIcon'
 import { useCommandStore } from '../../terminal/commandStore'
-import { workspacesCommandNotice } from '../../terminal/commandNotices'
+import { workspaceCommandNotice, workspacesCommandNotice } from '../../terminal/commandNotices'
 import { workspaceCountLabel, type Session, type Workspace, type WorkspaceGroup } from '../../../model/session'
 import { workspaceBlocks } from '../../../model/workspaceGroups'
 import { InlineNameEditor } from '../../../components/InlineNameEditor'
@@ -11,7 +11,7 @@ import { FloatingMenu } from '../../../components/FloatingMenu'
 import type { ActionMenuItem } from '../../../components/ActionMenu'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { RenameOrigin, useUiStore } from '../../../stores/uiStore'
-import { highlightStyle } from './highlightStyle'
+import { highlightStyle } from '../../../components/highlightStyle'
 import { useWorkspaceHighlight } from './useWorkspaceHighlight'
 
 interface HeaderWorkspaceStripProps {
@@ -20,7 +20,7 @@ interface HeaderWorkspaceStripProps {
   onCancelRename: () => void
 }
 
-const STRIP_BUTTON = 'flex h-[26px] max-w-[180px] shrink-0 cursor-pointer items-center gap-1.5 rounded-tily-sm px-2 text-tily-sm [-webkit-app-region:no-drag]'
+const STRIP_BUTTON = 'flex h-[28px] max-w-[220px] shrink-0 cursor-pointer items-center gap-1.5 rounded-tily-sm px-[10px] text-tily-sm [-webkit-app-region:no-drag]'
 const RULE = 'mx-1 h-[16px] w-px shrink-0 bg-tily-line'
 
 interface WorkspaceStripButtonProps {
@@ -35,7 +35,7 @@ const WorkspaceStripButton = memo(function WorkspaceStripButton({ workspace, sel
   const highlight = useWorkspaceHighlight(workspace)
   const single = useMemo(() => [workspace], [workspace])
   const summary = useWorkspacesAgents(single)
-  const commandNotice = useCommandStore((state) => workspacesCommandNotice([workspace], state.notices))
+  const commandNotice = useCommandStore((state) => workspaceCommandNotice(workspace, state.notices))
   const handleClick = () => useSessionStore.getState().selectWorkspace(workspace.id)
   const handleRename = () => useUiStore.getState().startRenamingWorkspace(workspace.id, RenameOrigin.Strip)
 
@@ -48,7 +48,7 @@ const WorkspaceStripButton = memo(function WorkspaceStripButton({ workspace, sel
       data-strip-active={selected ? '' : undefined}
       aria-current={selected}
       data-tip={workspace.name}
-      className={`${STRIP_BUTTON} ${selected ? 'bg-tily-green-soft text-tily-ink' : 'text-tily-muted hover:bg-tily-green-hover hover:text-tily-ink'}`}
+      className={`${STRIP_BUTTON} ${selected ? 'bg-tily-green-soft font-medium text-tily-ink ring-1 ring-tily-green/30 ring-inset' : 'text-tily-muted hover:bg-tily-green-hover hover:text-tily-ink'}`}
       style={highlightStyle(highlight)}
       onClick={handleClick}
       onDoubleClick={handleRename}

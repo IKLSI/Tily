@@ -1,4 +1,6 @@
-import { useEffect, useRef, type PointerEvent } from 'react'
+import { DialogBackdrop } from '../../../components/DialogBackdrop'
+import { DialogPlacement } from '../../../components/dialogLayout'
+import { useEffect, useRef } from 'react'
 import { UpdateStatus, type UpdateInfo, type UpdateRelease } from '../../../bridge/updateMessages'
 import { cancelUpdateDownload, closeUpdateDialog, downloadPercent, formatDate, formatMebibytes, installUpdate, openReleasePage } from '../updateActions'
 import { keepTabInside } from '../../../components/focusTrap'
@@ -11,12 +13,6 @@ import { useEscapeKey } from '../../../components/useEscapeKey'
 interface UpdateDialogProps {
   info: UpdateInfo
   release: UpdateRelease
-}
-
-const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-  if (event.target === event.currentTarget) {
-    closeUpdateDialog()
-  }
 }
 
 export function UpdateDialog({ info, release }: UpdateDialogProps) {
@@ -55,7 +51,7 @@ export function UpdateDialog({ info, release }: UpdateDialogProps) {
   }
 
   return (
-    <div className="absolute inset-0 z-30 flex items-start justify-center bg-black/30 backdrop-blur-[3px] pt-[10vh]" onPointerDown={handleBackdropPointerDown}>
+    <DialogBackdrop placement={DialogPlacement.Upper} onDismiss={closeUpdateDialog}>
       <div role="dialog" aria-label={`Tily ${release.version} est disponible`} className="flex max-h-[80vh] w-[560px] max-w-[94vw] flex-col rounded-tily-lg border border-tily-line bg-tily-raised shadow-tily-dialog" onKeyDown={keepTabInside}>
         <div className="flex items-baseline justify-between gap-3 border-b border-tily-line px-4 py-3">
           <h2 className="text-tily-lg font-semibold text-tily-ink">{`Tily ${release.version} est disponible`}</h2>
@@ -102,6 +98,6 @@ export function UpdateDialog({ info, release }: UpdateDialogProps) {
           {renderPrimary()}
         </div>
       </div>
-    </div>
+    </DialogBackdrop>
   )
 }

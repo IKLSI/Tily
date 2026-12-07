@@ -1,6 +1,9 @@
 import { AgentState } from '../../../bridge/messages'
-import { longestWaitingFirst, waitedFor, waitedShort, type WaitingPane } from '../agentSummary'
-import { useAgentStore } from '../agentStore'
+import { useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import type { Session } from '../../../model/session'
+import { longestWaitingFirst, waitedFor, waitedShort, waitingPanes } from '../agentSummary'
+import { agentKey, useAgentStore } from '../agentStore'
 import { AgentStateIcon } from './AgentStateIcon'
 import { Icon } from '../../../components/Icon'
 import { IconName } from '../../../components/iconName'
@@ -9,13 +12,14 @@ import { useClock } from '../../../components/useClock'
 const CLOCK_INTERVAL_MS = 30_000
 
 interface AttentionToastsProps {
-  waiting: WaitingPane[]
+  session: Session
   onJoin: (paneId: string) => void
   onDismiss: (paneId: string) => void
 }
 
-export function AttentionToasts({ waiting, onJoin, onDismiss }: AttentionToastsProps) {
-  const since = useAgentStore((state) => state.since)
+export function AttentionToasts({ session, onJoin, onDismiss }: AttentionToastsProps) {
+  const { agents, acknowledged, since } = useAgentStore(useShallow((state) => ({ agents: state.agents, acknowledged: state.acknowledged, since: state.since })))
+  const waiting = useMemo(() => waitingPanes(session, agents).filter((pane) => acknowledged[pane.paneId] !== agentKey(pane.agent)), [session, agents, acknowledged])
   const now = useClock(waiting.length > 0, CLOCK_INTERVAL_MS)
   if (waiting.length === 0) {
     return null

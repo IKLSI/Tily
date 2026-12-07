@@ -28,10 +28,18 @@ public static class McpActions
             throw new InvalidOperationException("La commande doit tenir sur une ligne : enchaînez plusieurs commandes avec « ; ».");
         }
 
+        if (command.Any(IsInvisible))
+        {
+            throw new InvalidOperationException("La commande contient un caractère de contrôle ou invisible (retour arrière, échappement, caractère bidirectionnel…) : envoyez une seule ligne de texte visible.");
+        }
+
         return command.Length > MaxCommandChars
             ? throw new InvalidOperationException($"Commande trop longue : {MaxCommandChars} caractères au plus.")
             : command.Trim();
     }
+
+    private static bool IsInvisible(char character) =>
+        char.IsControl(character) || char.GetUnicodeCategory(character) == System.Globalization.UnicodeCategory.Format;
 
     public static string? Name(string? name)
     {

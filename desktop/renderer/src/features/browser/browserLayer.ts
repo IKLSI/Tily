@@ -1,9 +1,10 @@
 import { bridge } from '../../bridge/bridge'
 import { BLANK_PAGE, BrowserViewport } from '../../model/browser'
-import { activeTab, activeWorkspace, findPane, isBrowserPane, panesOf, type Session } from '../../model/session'
+import { allPanes, isBrowserPane, type Session } from '../../model/session'
 import { useBrowserStore } from './browserStore'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
+import { currentPane, currentTab } from '../../stores/sessionSelectors'
 import { useUiStore } from '../../stores/uiStore'
 import { requestBrowser } from './browserRequests'
 
@@ -13,12 +14,17 @@ const FLOATING_SELECTOR = '[role="tooltip"]'
 const SAMPLES_PER_SIDE = 4
 const SNAPSHOT_RELEASE_MS = 150
 const IDLE_FRAME_MS = 250
+const COVERAGE_SETTLE_MS = 500
+const TERMINAL_SELECTOR = '.xterm'
+const COVERAGE_EVENTS = ['pointermove', 'scroll', 'focusin', 'resize']
+const COVERAGE_LISTENER = { capture: true, passive: true }
 
 interface BrowserSlot {
   covered: boolean
   hidden: boolean
   generation: number
   sent: string
+  layout: string
 }
 
 interface Snapshot {
@@ -26,9 +32,10 @@ interface Snapshot {
 }
 
 const slots = new Map<string, BrowserSlot>()
+let coverageDirtyUntil = 0
+let modalOpen = false
 
-const hasBrowserPane = (session: Session | null): boolean =>
-  session?.workspaces.some((workspace) => workspace.tabs.some((tab) => panesOf(tab.tree).some(isBrowserPane))) ?? false
+const hasBrowserPane = (session: Session | null): boolean => (session ? allPanes(session).some(isBrowserPane) : false)
 
 const intersects = (a: DOMRect, b: DOMRect): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
@@ -47,10 +54,33 @@ const sampledCover = (body: Element, rect: DOMRect): boolean => {
 const isCovered = (body: Element, rect: DOMRect, frozen: boolean): boolean =>
   frozen || Array.from(document.querySelectorAll(FLOATING_SELECTOR)).some((element) => intersects(element.getBoundingClientRect(), rect)) || sampledCover(body, rect)
 
+const markCoverageDirty = (): void => {
+  coverageDirtyUntil = performance.now() + COVERAGE_SETTLE_MS
+}
+
+const outsideTerminal = (record: MutationRecord): boolean => {
+  const element = record.target instanceof Element ? record.target : record.target.parentElement
+  return !element?.closest(TERMINAL_SELECTOR)
+}
+
+const watchCoverage = (): (() => void) => {
+  markCoverageDirty()
+  const observer = new MutationObserver((records) => {
+    if (records.some(outsideTerminal)) {
+      markCoverageDirty()
+    }
+  })
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true })
+  COVERAGE_EVENTS.forEach((type) => window.addEventListener(type, markCoverageDirty, COVERAGE_LISTENER))
+  return () => {
+    observer.disconnect()
+    COVERAGE_EVENTS.forEach((type) => window.removeEventListener(type, markCoverageDirty, COVERAGE_LISTENER))
+  }
+}
+
 const attach = (paneId: string): void => {
-  const session = useSessionStore.getState().session
-  const pane = session ? findPane(session, paneId) : undefined
-  bridge.send({ type: 'browser.attach', pane: paneId, url: pane?.url ?? BLANK_PAGE, viewport: pane?.viewport ?? BrowserViewport.Desktop })
+  const pane = currentPane(paneId)
+  bridge.send({ type: 'browser.attach', pane: paneId, url: pane?.url ?? BLANK_PAGE, viewport: pane?.viewport ?? BrowserViewport.Desktop, isolated: pane?.owner !== undefined })
 }
 
 const slotOf = (paneId: string): BrowserSlot => {
@@ -58,7 +88,7 @@ const slotOf = (paneId: string): BrowserSlot => {
   if (existing) {
     return existing
   }
-  const slot: BrowserSlot = { covered: false, hidden: false, generation: 0, sent: '' }
+  const slot: BrowserSlot = { covered: false, hidden: false, generation: 0, sent: '', layout: '' }
   slots.set(paneId, slot)
   attach(paneId)
   return slot
@@ -108,7 +138,12 @@ const uncover = (paneId: string, slot: BrowserSlot): void => {
 }
 
 const frame = (): boolean => {
-  const frozen = document.querySelector(MODAL_SELECTOR) !== null || useUiStore.getState().draggingTabId !== null || useUiStore.getState().draggingPaneId !== null
+  const domChanged = performance.now() < coverageDirtyUntil
+  if (domChanged) {
+    modalOpen = document.querySelector(MODAL_SELECTOR) !== null
+  }
+  const { draggingTabId, draggingPaneId } = useUiStore.getState()
+  const frozen = modalOpen || draggingTabId !== null || draggingPaneId !== null
   const seen = new Set<string>()
   let anyDisplayed = false
   for (const body of document.querySelectorAll<HTMLElement>(BODY_SELECTOR)) {
@@ -121,11 +156,15 @@ const frame = (): boolean => {
     const rect = body.getBoundingClientRect()
     const displayed = rect.width > 0 && rect.height > 0
     anyDisplayed ||= displayed
-    const covered = displayed && isCovered(body, rect, frozen)
-    if (covered && !slot.covered) {
-      cover(paneId, slot)
-    } else if (!covered && slot.covered) {
-      uncover(paneId, slot)
+    const layout = `${frozen},${rect.left},${rect.top},${rect.width},${rect.height}`
+    if (domChanged || layout !== slot.layout) {
+      slot.layout = layout
+      const covered = displayed && isCovered(body, rect, frozen)
+      if (covered && !slot.covered) {
+        cover(paneId, slot)
+      } else if (!covered && slot.covered) {
+        uncover(paneId, slot)
+      }
     }
     sendBounds(paneId, slot, rect, displayed && !slot.hidden)
   }
@@ -153,9 +192,7 @@ export const focusBrowser = (paneId: string): void => {
 }
 
 const activeBrowserPaneId = (): string | undefined => {
-  const session = useSessionStore.getState().session
-  const workspace = session ? activeWorkspace(session) : undefined
-  const paneId = workspace ? activeTab(workspace).active : undefined
+  const paneId = currentTab()?.active
   return paneId && slots.has(paneId) ? paneId : undefined
 }
 
@@ -183,6 +220,7 @@ export const startBrowserLayer = (): (() => void) => {
   let handle = 0
   let idleTimer: ReturnType<typeof setTimeout> | undefined
   let browsers = false
+  let stopCoverageWatch: (() => void) | undefined
   const schedule = (displayed: boolean) => {
     if (!browsers && slots.size === 0) {
       handle = 0
@@ -206,7 +244,11 @@ export const startBrowserLayer = (): (() => void) => {
   const follow = (session: Session | null) => {
     browsers = hasBrowserPane(session)
     if (browsers) {
+      stopCoverageWatch ??= watchCoverage()
       wake()
+    } else {
+      stopCoverageWatch?.()
+      stopCoverageWatch = undefined
     }
   }
   follow(useSessionStore.getState().session)
@@ -223,6 +265,7 @@ export const startBrowserLayer = (): (() => void) => {
   return () => {
     cancelAnimationFrame(handle)
     clearTimeout(idleTimer)
+    stopCoverageWatch?.()
     stopSession()
     stopLeader()
   }

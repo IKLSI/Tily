@@ -1,6 +1,5 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
-using Tily.Core.Session;
+using Tily.Core.Mcp;
 
 namespace Tily.Core.Agents;
 
@@ -13,15 +12,12 @@ public sealed class ClaudeHooksInstaller
     public static readonly IReadOnlyList<string> Events = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Notification", "Stop", "StopFailure", "SessionEnd"];
     public const string PreviewCommandCondition = "Bash(open *)";
     public const string HookArgument = "hook";
-    public const string ExecutableName = "tily-mcp";
     private static readonly ClaudeHookGroupModel[] DefaultGroups = [new(null, null)];
     private static readonly Dictionary<string, ClaudeHookGroupModel[]> Groups = new()
     {
         ["PreToolUse"] = [new("AskUserQuestion", null), new("Bash", PreviewCommandCondition)]
     };
     private const int HookTimeoutSeconds = 5;
-    private static readonly JsonDocumentOptions ReadOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true, Encoder = SessionRepository.JsonOptions.Encoder };
 
     private readonly string _executablePath;
 
@@ -33,11 +29,9 @@ public sealed class ClaudeHooksInstaller
 
     public string SettingsFile { get; }
 
-    public static string DefaultExecutable() => Path.Combine(AppContext.BaseDirectory, ExecutableName);
-
     public ClaudeHooksStatusModel Status()
     {
-        var root = Read();
+        var root = ClaudeJsonFile.Read(SettingsFile);
         var hooks = root["hooks"] as JsonObject;
         var installed = hooks is not null && Events.All(eventName => GroupsFor(eventName).All(expected => GroupsOf(hooks, eventName).Any(group => IsTilyGroup(group) && Matches(group, expected))));
         return new ClaudeHooksStatusModel(SettingsFile, installed);
@@ -45,7 +39,7 @@ public sealed class ClaudeHooksInstaller
 
     public ClaudeHooksStatusModel Install()
     {
-        var root = Read();
+        var root = ClaudeJsonFile.Read(SettingsFile);
         var hooks = root["hooks"] as JsonObject ?? new JsonObject();
         root["hooks"] = hooks;
         foreach (var eventName in Events)
@@ -81,13 +75,13 @@ public sealed class ClaudeHooksInstaller
             }
         }
 
-        Write(root);
+        ClaudeJsonFile.Write(SettingsFile, root);
         return new ClaudeHooksStatusModel(SettingsFile, true);
     }
 
     public bool RemoveIfPresent()
     {
-        var root = Read();
+        var root = ClaudeJsonFile.Read(SettingsFile);
         var present = root["hooks"] is JsonObject hooks && hooks.Select(pair => pair.Key).ToList().Any(eventName => GroupsOf(hooks, eventName).Any(IsTilyGroup));
         if (present)
         {
@@ -99,7 +93,7 @@ public sealed class ClaudeHooksInstaller
 
     public ClaudeHooksStatusModel Remove()
     {
-        var root = Read();
+        var root = ClaudeJsonFile.Read(SettingsFile);
         if (root["hooks"] is JsonObject hooks)
         {
             foreach (var eventName in hooks.Select(pair => pair.Key).ToList())
@@ -126,7 +120,7 @@ public sealed class ClaudeHooksInstaller
                 root.Remove("hooks");
             }
 
-            Write(root);
+            ClaudeJsonFile.Write(SettingsFile, root);
         }
 
         return new ClaudeHooksStatusModel(SettingsFile, false);
@@ -160,11 +154,8 @@ public sealed class ClaudeHooksInstaller
     }
 
     private static bool Matches(JsonObject group, ClaudeHookGroupModel expected) =>
-        TextOf(group["matcher"]) == expected.Matcher
-        && (group["hooks"] as JsonArray)?.OfType<JsonObject>().Any(hook => IsTilyHook(hook) && TextOf(hook["if"]) == expected.Condition) == true;
-
-    private static string? TextOf(JsonNode? node) =>
-        node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+        AgentHookInput.Text(group["matcher"]) == expected.Matcher
+        && (group["hooks"] as JsonArray)?.OfType<JsonObject>().Any(hook => IsTilyHook(hook) && AgentHookInput.Text(hook["if"]) == expected.Condition) == true;
 
     private static IEnumerable<JsonObject> GroupsOf(JsonObject hooks, string eventName) =>
         (hooks[eventName] as JsonArray)?.OfType<JsonObject>() ?? [];
@@ -173,32 +164,8 @@ public sealed class ClaudeHooksInstaller
         (group["hooks"] as JsonArray)?.OfType<JsonObject>().Any(IsTilyHook) == true;
 
     private static bool IsTilyHook(JsonObject hook) =>
-        TextOf(hook["command"]) is { } command
-        && Path.GetFileName(command) == ExecutableName
+        AgentHookInput.Text(hook["command"]) is { } command
+        && McpExecutable.IsCommand(command)
         && hook["args"] is JsonArray { Count: 1 } arguments
-        && TextOf(arguments[0]) == HookArgument;
-
-    private JsonObject Read()
-    {
-        if (!File.Exists(SettingsFile))
-        {
-            return new JsonObject();
-        }
-
-        try
-        {
-            return JsonNode.Parse(File.ReadAllText(SettingsFile), null, ReadOptions) as JsonObject
-                ?? throw new InvalidOperationException($"Le fichier {SettingsFile} ne contient pas un objet JSON.");
-        }
-        catch (JsonException exception)
-        {
-            throw new InvalidOperationException($"Le fichier {SettingsFile} est illisible : {exception.Message}");
-        }
-    }
-
-    private void Write(JsonObject root)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
-        AtomicFile.Write(SettingsFile, root.ToJsonString(WriteOptions));
-    }
+        && AgentHookInput.Text(arguments[0]) == HookArgument;
 }

@@ -19,21 +19,18 @@ public sealed class ShellPathsRepository
 
     public ShellPathsModel Load()
     {
-        if (!File.Exists(_filePath))
-        {
-            WriteTemplate();
-            return ShellPathsModel.Empty;
-        }
-
         try
         {
-            var executables = JsonSerializer.Deserialize<Dictionary<string, string?>>(File.ReadAllText(_filePath), SessionRepository.JsonOptions);
-            var cleaned = (executables ?? new Dictionary<string, string?>())
-                .Where(pair => !string.IsNullOrWhiteSpace(pair.Value))
-                .ToDictionary(pair => pair.Key, pair => pair.Value!, StringComparer.OrdinalIgnoreCase);
-            return new ShellPathsModel(cleaned);
+            if (!File.Exists(_filePath))
+            {
+                WriteTemplate();
+                return ShellPathsModel.Empty;
+            }
+
+            var executables = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(_filePath), SessionRepository.JsonOptions);
+            return new ShellPathsModel(ShellPathsModel.Cleaned(executables ?? []));
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
             return ShellPathsModel.Empty;
         }
@@ -46,6 +43,6 @@ public sealed class ShellPathsRepository
         var defaults = ShellCatalog.Profiles(ShellPathsModel.Empty)
             .Where(profile => profile.Id != ShellCatalog.DefaultShellId)
             .ToDictionary(profile => profile.Id, profile => profile.Executable);
-        File.WriteAllText(_filePath, JsonSerializer.Serialize(defaults, SessionRepository.JsonOptions));
+        AtomicFile.Write(_filePath, JsonSerializer.Serialize(defaults, SessionRepository.JsonOptions));
     }
 }

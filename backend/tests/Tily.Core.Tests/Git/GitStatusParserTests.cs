@@ -66,4 +66,14 @@ public sealed class GitStatusParserTests
         Assert.Equal(2, status.Unstaged.Count);
         Assert.Equal(3, status.UnstagedTotal);
     }
+
+    [Fact]
+    public void Limit_WhenGroupsExceedTheLimit_ThenKeepsTotals()
+    {
+        var status = GitStatusParser.Parse(Porcelain("? a.txt", "? b.txt", "? c.txt", "1 M. N... 100644 100644 100644 aaaa bbbb d.txt"), int.MaxValue);
+
+        var limited = GitStatusParser.Limit(status, 2);
+
+        Assert.Equal((2, 1, 3, 1), (limited.Unstaged.Count, limited.Staged.Count, limited.UnstagedTotal, limited.StagedTotal));
+    }
 }

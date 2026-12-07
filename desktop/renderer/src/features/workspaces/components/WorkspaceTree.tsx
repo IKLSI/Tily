@@ -57,12 +57,12 @@ export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, act
     })),
   )
   const filterText = useUiStore((state) => state.workspaceFilter)
-  const contexts = useHostStore((state) => (isFilterActive(filterText) ? state.contexts : NO_CONTEXTS))
+  const [menu, setMenu] = useState<PanelMenuRequest | null>(null)
+  const contexts = useHostStore((state) => (isFilterActive(filterText) || menu ? state.contexts : NO_CONTEXTS))
   const filter = useMemo(() => (isFilterActive(filterText) ? filterWorkspaceTree(session, filterText, contexts) : null), [session, filterText, contexts])
   const dragging = draggingWorkspaceId !== null || draggingGroupId !== null
   const blocks = useMemo(() => workspaceBlocks(session), [session])
   const [groupMenu, setGroupMenu] = useState<GroupMenuRequest | null>(null)
-  const [menu, setMenu] = useState<PanelMenuRequest | null>(null)
   const namesKey = session.workspaces.map((workspace) => workspace.name).join(NAME_SEPARATOR)
   const workspaceNames = useMemo(() => namesKey.split(NAME_SEPARATOR), [namesKey])
 
@@ -190,7 +190,7 @@ export function WorkspaceTree({ session, renamingWorkspaceId, renamingTabId, act
           request={menu}
           place={menuPlaceOf(session, menu)}
           actions={actions}
-          worktrees={worktreesOfTabs(session, menu.workspaceId, menu.tabId, useHostStore.getState().contexts)}
+          worktrees={worktreesOfTabs(session, menu.workspaceId, menu.tabId, contexts)}
           onRun={handleRunMenu}
           onDismiss={handleDismissMenu}
         />

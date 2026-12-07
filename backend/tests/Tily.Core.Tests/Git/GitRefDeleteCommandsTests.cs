@@ -1,5 +1,6 @@
 using Tily.Core.Git;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Git;
 
@@ -15,7 +16,7 @@ public sealed class GitRefDeleteCommandsTests : IDisposable
         _sandbox.Git("push", "-q", "-u", "origin", "main");
     }
 
-    [Fact]
+    [MacFact]
     public void Delete_WhenMixedSelection_ThenDeletesEachRefAndUndoRestoresLocalOnes()
     {
         _sandbox.Git("switch", "-q", "-c", "isolée");
@@ -45,7 +46,7 @@ public sealed class GitRefDeleteCommandsTests : IDisposable
         Assert.Equal(stashes.Select(stash => stash.Sha), GitRefsReader.ReadStashes(_sandbox.Repository).Select(stash => stash.Sha));
     }
 
-    [Fact]
+    [MacFact]
     public void Delete_WhenCurrentBranchSelected_ThenRefusesBeforeDeletingAnything()
     {
         _sandbox.Git("branch", "autre");
@@ -54,6 +55,29 @@ public sealed class GitRefDeleteCommandsTests : IDisposable
 
         Assert.Equal("Impossible de supprimer la branche courante « main » : faites d’abord le checkout d’une autre branche.", exception.Message);
         Assert.NotNull(_sandbox.Repository.RefValue("refs/heads/autre"));
+    }
+
+    [MacFact]
+    public void Delete_WhenBranchMissing_ThenRefusesInFrench()
+    {
+        var deletion = new GitRefDeletionModel(["fantôme"], [], [], []);
+
+        var exception = Assert.Throws<GitCommandException>(() => GitRefDeleteCommands.Delete(_sandbox.Repository, deletion, true));
+
+        Assert.Equal("La branche « fantôme » n’existe plus.", exception.Message);
+    }
+
+    [MacFact]
+    public void Delete_WhenTrackingBranchDeleted_ThenUndoRestoresItsUpstream()
+    {
+        _sandbox.Git("branch", "suivie");
+        _sandbox.Git("push", "-q", "-u", "origin", "suivie");
+        var deletion = new GitRefDeletionModel(["suivie"], [], [], []);
+
+        var outcome = GitRefDeleteCommands.Delete(_sandbox.Repository, deletion, true);
+        GitUndo.Apply(_sandbox.Repository, outcome.Undo);
+
+        Assert.Equal("origin/suivie", _sandbox.Repository.Read("rev-parse", "--abbrev-ref", "suivie@{upstream}").Trim());
     }
 
     public void Dispose() => _sandbox.Dispose();

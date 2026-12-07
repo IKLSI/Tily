@@ -1,6 +1,7 @@
 using Tily.Core.Forge;
 using Tily.Core.Tests.Git;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Forge;
 
@@ -23,7 +24,7 @@ public sealed class MergeRequestGitTests : IDisposable
 
     private MergeRequestGit Git => new(_sandbox.Repository);
 
-    [Fact]
+    [MacFact]
     public void OriginBranches_WhenRemoteHeadSet_ThenListsBranchesWithoutHead()
     {
         var branches = (string.Join(',', Git.OriginBranches()), Git.OriginDefaultBranch(), string.Join(',', Git.LocalBranches()));
@@ -31,7 +32,7 @@ public sealed class MergeRequestGitTests : IDisposable
         Assert.Equal(("develop,main", "main", "develop,feat/création,main"), branches);
     }
 
-    [Fact]
+    [MacFact]
     public void Commits_WhenBranchAheadOfTarget_ThenListsCommitsOldestFirst()
     {
         var commits = Git.Commits("feat/création", "develop");
@@ -39,7 +40,7 @@ public sealed class MergeRequestGitTests : IDisposable
         Assert.Equal(["✨ Créer des MR/PR", "🧪 Tester la création"], commits.Select(commit => commit.Subject));
     }
 
-    [Fact]
+    [MacFact]
     public void Publication_WhenBranchUnpublished_ThenNeedsPush()
     {
         var publication = Git.Publication("feat/création");
@@ -47,7 +48,7 @@ public sealed class MergeRequestGitTests : IDisposable
         Assert.Equal((true, false, true), (publication.Local, publication.Published, publication.NeedsPush));
     }
 
-    [Fact]
+    [MacFact]
     public void Push_WhenBranchNotCurrent_ThenPublishesItWithUpstream()
     {
         _sandbox.Git("checkout", "-q", "main");
@@ -57,7 +58,7 @@ public sealed class MergeRequestGitTests : IDisposable
         Assert.Equal((new BranchPublicationModel(true, true, 0), "origin"), (Git.Publication("feat/création"), _sandbox.Git("config", "branch.feat/création.remote").Trim()));
     }
 
-    [Fact]
+    [MacFact]
     public void Publication_WhenCommitsNotPushed_ThenCountsThem()
     {
         Git.Push("feat/création");
@@ -68,7 +69,7 @@ public sealed class MergeRequestGitTests : IDisposable
         Assert.Equal((1, true), (publication.Ahead, publication.NeedsPush));
     }
 
-    [Fact]
+    [MacFact]
     public void Template_WhenGitHubTemplatePresent_ThenReadsIt()
     {
         _sandbox.Write(Path.Combine(".github", "pull_request_template.md"), "## Résumé\n");

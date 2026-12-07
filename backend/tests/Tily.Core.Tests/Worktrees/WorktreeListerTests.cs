@@ -1,5 +1,6 @@
 using Tily.Core.Worktrees;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Worktrees;
 
@@ -18,7 +19,7 @@ public sealed class WorktreeListerTests
         Assert.Equal([true, false, false], worktrees.Select(worktree => worktree.IsMain));
     }
 
-    [Fact]
+    [MacFact]
     public void Parse_WhenPathHasSpaces_ThenKeepsIt()
     {
         var worktrees = WorktreeLister.Parse(Output);

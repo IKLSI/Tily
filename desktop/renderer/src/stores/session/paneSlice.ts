@@ -1,7 +1,8 @@
 import { insertPaneBesideIn, setBrowserPageIn, setPaneViewportIn } from '../browserPanes'
 import { movePaneBeside, movePaneInto, movePaneOut, movePaneToTabAt } from '../paneMoves'
-import { activePane, createPane, tabNameFor, firstPane, panesOf, pruneNode, setRatioAt, equalizeNode, swapPanes, splitLeaf, updatePane } from '../../model/session'
-import { mutateContent, mutateSession, mutateTab, pathChanges } from './helpers'
+import { activePane, createPane, findHolderOfPane, findTab, firstPane, isLeaf, tabNameFor } from '../../model/session'
+import { pruneNode, setRatioAt, equalizeNode, swapPanes, splitLeaf, updatePane } from '../../model/splitTree'
+import { applyIfChanged, mutateContent, mutateSession, mutateTab, pathChanges } from './helpers'
 import type { SessionSlice, PaneSlice } from './types'
 
 export const createPaneSlice: SessionSlice<PaneSlice> = (set, get) => ({
@@ -24,7 +25,7 @@ export const createPaneSlice: SessionSlice<PaneSlice> = (set, get) => ({
   setSplitRatio: (tabId, path, ratio) =>
     set((state) => ({
       session: mutateContent(state.session, (draft) => {
-        const tab = draft.workspaces.flatMap((workspace) => workspace.tabs).find((candidate) => candidate.id === tabId)
+        const tab = findTab(draft, tabId)
         if (tab) {
           tab.tree = setRatioAt(tab.tree, path, ratio)
         }
@@ -34,7 +35,7 @@ export const createPaneSlice: SessionSlice<PaneSlice> = (set, get) => ({
   equalizeSplits: (tabId) =>
     set((state) => ({
       session: mutateContent(state.session, (draft) => {
-        const tab = draft.workspaces.flatMap((workspace) => workspace.tabs).find((candidate) => candidate.id === tabId)
+        const tab = findTab(draft, tabId)
         if (tab) {
           tab.tree = equalizeNode(tab.tree)
         }
@@ -50,23 +51,13 @@ export const createPaneSlice: SessionSlice<PaneSlice> = (set, get) => ({
 
   movePaneToNewTab: (paneId) => set((state) => ({ session: mutateSession(state.session, (draft) => movePaneOut(draft, paneId)) })),
 
-  movePaneBesidePane: (paneId, targetPaneId, edge) => {
-    const before = get().session
-    const after = mutateSession(before, (draft) => {
-      movePaneBeside(draft, paneId, targetPaneId, edge)
-    })
-    set({ session: after })
-    return after !== before
-  },
+  movePaneBesidePane: (paneId, targetPaneId, edge) => applyIfChanged(get, set, (draft) => {
+    movePaneBeside(draft, paneId, targetPaneId, edge)
+  }),
 
-  movePaneToTabSlot: (paneId, workspaceId, beforeTabId) => {
-    const before = get().session
-    const after = mutateSession(before, (draft) => {
-      movePaneToTabAt(draft, paneId, workspaceId, beforeTabId)
-    })
-    set({ session: after })
-    return after !== before
-  },
+  movePaneToTabSlot: (paneId, workspaceId, beforeTabId) => applyIfChanged(get, set, (draft) => {
+    movePaneToTabAt(draft, paneId, workspaceId, beforeTabId)
+  }),
 
   movePaneToTab: (paneId, targetTabId) => set((state) => ({ session: mutateSession(state.session, (draft) => movePaneInto(draft, paneId, targetTabId)) })),
 
@@ -75,21 +66,23 @@ export const createPaneSlice: SessionSlice<PaneSlice> = (set, get) => ({
     if (!session) {
       return
     }
-    const workspace = session.workspaces.find((candidate) => candidate.tabs.some((tab) => panesOf(tab.tree).some((pane) => pane.id === paneId)))
-    const tab = workspace?.tabs.find((candidate) => panesOf(candidate.tree).some((pane) => pane.id === paneId))
-    if (!workspace || !tab) {
+    const holder = findHolderOfPane(session, paneId)
+    if (!holder) {
       return
     }
-    if (panesOf(tab.tree).length === 1) {
-      get().closeTab(tab.id)
+    if (isLeaf(holder.tab.tree)) {
+      get().closeTab(holder.tab.id)
       return
     }
     set({
       session: mutateSession(session, (draft) => {
-        const draftTab = draft.workspaces.find((candidate) => candidate.id === workspace.id)!.tabs.find((candidate) => candidate.id === tab.id)!
-        draftTab.tree = pruneNode(draftTab.tree, paneId) ?? draftTab.tree
-        if (draftTab.active === paneId) {
-          draftTab.active = firstPane(draftTab.tree).id
+        const tab = findTab(draft, holder.tab.id)
+        if (!tab) {
+          return
+        }
+        tab.tree = pruneNode(tab.tree, paneId) ?? tab.tree
+        if (tab.active === paneId) {
+          tab.active = firstPane(tab.tree).id
         }
       }),
     })

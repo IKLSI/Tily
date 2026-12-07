@@ -12,6 +12,8 @@ public sealed class GitRepository
 
     private const string NotRepository = "not a git repository";
 
+    private static readonly string[] StatusArguments = ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"];
+
     public GitLocationModel Location { get; }
 
     public string Root => Location.Root;
@@ -24,7 +26,7 @@ public sealed class GitRepository
         }
 
         var output = runner.Run(folder, ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir"]);
-        var lines = output.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var lines = GitText.Lines(output.Output);
         if (!output.Succeeded || lines.Length < 3)
         {
             return null;
@@ -51,9 +53,16 @@ public sealed class GitRepository
 
     public GitOutputModel Run(GitRunOptionsModel options, params string[] arguments) => _runner.Run(Root, arguments, options);
 
+    public Task<GitOutputModel> RunAsync(params string[] arguments) => _runner.RunAsync(Root, arguments);
+
+    public Task<GitOutputModel> RunAsync(GitRunOptionsModel options, params string[] arguments) => _runner.RunAsync(Root, arguments, options);
+
     public string Read(params string[] arguments) => Require(Run(arguments), $"La commande « git {arguments.FirstOrDefault()} » a échoué.");
 
     public string Read(GitRunOptionsModel options, params string[] arguments) => Require(Run(options, arguments), $"La commande « git {arguments.FirstOrDefault()} » a échoué.");
+
+    public async Task<string> ReadAsync(GitRunOptionsModel options, params string[] arguments) =>
+        Require(await RunAsync(options, arguments).ConfigureAwait(false), $"La commande « git {arguments.FirstOrDefault()} » a échoué.");
 
     public byte[] ReadBytes(params string[] arguments) => _runner.ReadBytes(Root, arguments);
 
@@ -110,9 +119,15 @@ public sealed class GitRepository
 
     public bool IsAncestor(string ancestor, string descendant) => Run("merge-base", "--is-ancestor", ancestor, descendant).Succeeded;
 
-    public bool IsPublished(string sha) => Read("for-each-ref", "--contains", sha, "--count=1", "--format=%(refname)", "refs/remotes").Trim().Length > 0;
+    public bool IsPublished(string sha) => Read(PublishedArguments(sha)).Trim().Length > 0;
 
-    public IReadOnlyList<string> Remotes() => Read("remote").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    public async Task<bool> IsPublishedAsync(string sha) => (await ReadAsync(new GitRunOptionsModel(), PublishedArguments(sha)).ConfigureAwait(false)).Trim().Length > 0;
+
+    public IReadOnlyList<string> Remotes() => GitText.Lines(Read("remote"));
+
+    public async Task<IReadOnlyList<string>> RemotesAsync() => GitText.Lines(await ReadAsync(new GitRunOptionsModel(), "remote").ConfigureAwait(false));
+
+    private static string[] PublishedArguments(string sha) => ["for-each-ref", "--contains", sha, "--count=1", "--format=%(refname)", "refs/remotes"];
 
     public GitOperationKind? Operation()
     {
@@ -136,7 +151,10 @@ public sealed class GitRepository
     }
 
     public GitStatusModel Status(int limit = GitStatusParser.MaxFilesPerGroup) =>
-        GitStatusParser.Parse(Read("status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"), limit);
+        GitStatusParser.Parse(Read(StatusArguments), limit);
+
+    public async Task<GitStatusModel> StatusAsync(int limit = GitStatusParser.MaxFilesPerGroup) =>
+        GitStatusParser.Parse(await ReadAsync(new GitRunOptionsModel(), StatusArguments).ConfigureAwait(false), limit);
 
     public string FullPath(string relativePath) => Path.GetFullPath(Path.Combine(Root, GitNames.RequireRelativePath(relativePath)));
 

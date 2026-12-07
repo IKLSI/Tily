@@ -39,7 +39,14 @@ interface ForgeState {
 
 const DEFAULT_FILTER: MergeRequestFilter = { labels: [], assignees: [], text: '' }
 
-export const branchKey = (path: string, branch: string): string => `${path.toLowerCase()}\n${branch}`
+const BRANCH_KEY_SEPARATOR = '\n'
+
+export const branchKey = (path: string, branch: string): string => `${path.toLowerCase()}${BRANCH_KEY_SEPARATOR}${branch}`
+
+export const branchKeyParts = (key: string): { path: string; branch: string } => {
+  const separator = key.indexOf(BRANCH_KEY_SEPARATOR)
+  return { path: key.slice(0, separator), branch: key.slice(separator + BRANCH_KEY_SEPARATOR.length) }
+}
 
 export const useForgeStore = create<ForgeState>()((set) => ({
   expanded: false,

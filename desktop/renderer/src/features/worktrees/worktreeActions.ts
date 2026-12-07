@@ -3,22 +3,21 @@ import { CANCELLED_REPLY, dispatchReply, newAgentRequest } from '../../bridge/re
 import { PickTarget } from '../../bridge/messages'
 import { WorktreeBranchMode, WorktreeOperation, type WorktreePlan, type WorktreeSources } from '../../bridge/worktreeMessages'
 import { focusActivePane } from '../explorer/fileExplorerActions'
-import { activePane, activeTab, activeWorkspace, createPane, DEFAULT_SHELL, panesOf, SplitAxis } from '../../model/session'
+import { activePane, activeTab, activeWorkspace, createPane, DEFAULT_SHELL, panesOf, SplitAxis, allTabs } from '../../model/session'
 import { useAgentStore } from '../agents/agentStore'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
+import { currentTab } from '../../stores/sessionSelectors'
+import { createPlanScheduler } from '../../stores/planScheduler'
 import { useWorktreeStore, WorktreePickerKind, type WorktreeDraft, type WorktreeRemoval, type WorktreeTask } from './worktreeStore'
 import { requestClose } from '../terminal/closeGuard'
 import { joinPane } from '../terminal/terminalActions'
 import { terminalRegistry } from '../terminal/terminalRegistry'
-import { panesWithin, removalPanes, sameFolder, worktreeTarget } from './worktreePaths'
-
-const PLAN_DELAY_MS = 250
+import { sameFolder } from '../../model/paths'
+import { panesWithin, removalPanes, worktreeTarget } from './worktreePaths'
 
 export const WORKTREE_REPOSITORY_FIELD = 'worktree-repository'
 export const WORKTREE_FOLDER_FIELD = 'worktree-folder'
-
-let planTimer: ReturnType<typeof setTimeout> | undefined
 
 type DraftPreset = Partial<Pick<WorktreeDraft, 'branch' | 'mode' | 'base'>>
 
@@ -30,15 +29,11 @@ const sendPlan = (request: number): void => {
   bridge.send({ type: 'worktrees.plan', request, repository: draft.repository, branch: draft.branch, mode: draft.mode, base: draft.base || undefined, project: draft.project, folder: draft.folder ?? undefined })
 }
 
-const schedulePlan = (delay: number): void => {
-  clearTimeout(planTimer)
-  const request = useWorktreeStore.getState().requestPlan()
-  planTimer = setTimeout(() => sendPlan(request), delay)
-}
+const planScheduler = createPlanScheduler(() => useWorktreeStore.getState().requestPlan(), sendPlan)
 
 const openDraft = (folder: string, preset: DraftPreset, source: { path: string } | { project: string }): void => {
   const { setPicker, setDraft, setCreateFailure, requestSources } = useWorktreeStore.getState()
-  clearTimeout(planTimer)
+  planScheduler.cancel()
   setPicker(null)
   setCreateFailure(null)
   setDraft({ project: folder, repository: '', remember: false, branch: '', mode: WorktreeBranchMode.New, base: '', folder: null, rememberFolder: false, install: true, claude: true, claudePrompt: '', database: true, ...preset })
@@ -55,7 +50,7 @@ export const applyWorktreeSources = (request: number, sources: WorktreeSources):
     return
   }
   store.setDraft({ ...store.draft, project: sources.project, repository: sources.selected ?? sources.project })
-  schedulePlan(0)
+  planScheduler.schedule(0)
 }
 
 export const changeWorktreeDraft = (patch: Partial<WorktreeDraft>): void => {
@@ -65,7 +60,7 @@ export const changeWorktreeDraft = (patch: Partial<WorktreeDraft>): void => {
   }
   setDraft({ ...draft, ...patch })
   if (sources && ('branch' in patch || 'mode' in patch || 'base' in patch || 'folder' in patch || 'repository' in patch)) {
-    schedulePlan(PLAN_DELAY_MS)
+    planScheduler.schedule()
   }
 }
 
@@ -76,8 +71,10 @@ export const changeWorktreeFolder = (folder: string): void => changeWorktreeDraf
 export const pickWorktreeFolder = (): void => bridge.send({ type: 'dialog.pick', field: WORKTREE_FOLDER_FIELD, target: PickTarget.Folder })
 
 export const closeWorktreeDialog = (): void => {
-  clearTimeout(planTimer)
-  useWorktreeStore.getState().setDraft(null)
+  planScheduler.cancel()
+  const store = useWorktreeStore.getState()
+  store.detachTasks()
+  store.setDraft(null)
   focusActivePane()
 }
 
@@ -116,9 +113,8 @@ export const closeWorktreePicker = (): void => {
 }
 
 export const startWorktreeCreation = (): void => {
-  const { session } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  const pane = workspace ? activePane(activeTab(workspace)) : undefined
+  const tab = currentTab()
+  const pane = tab ? activePane(tab) : undefined
   if (pane && useHostStore.getState().contexts[pane.id]?.isRepository) {
     openWorktreeDialog(pane.path)
   } else {
@@ -203,7 +199,7 @@ export const cancelWorktreeRemoval = (): void => {
 const closePanesNow = (paneIds: string[]): void => {
   const targets = new Set(paneIds)
   const { session, closeTab, closePane } = useSessionStore.getState()
-  for (const tab of session?.workspaces.flatMap((workspace) => workspace.tabs) ?? []) {
+  for (const tab of session ? allTabs(session) : []) {
     const panes = panesOf(tab.tree)
     if (panes.every((pane) => targets.has(pane.id))) {
       closeTab(tab.id)

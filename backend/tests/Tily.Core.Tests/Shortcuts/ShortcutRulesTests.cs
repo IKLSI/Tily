@@ -60,7 +60,7 @@ public sealed class ShortcutRulesTests
     [Theory]
     [InlineData("Ctrl+C", "Ctrl + C est réservé : il interrompt le programme du terminal ou copie la sélection.")]
     [InlineData("Ctrl+Shift+V", "Ctrl + Maj + V est réservé : il colle dans le terminal.")]
-    [InlineData("Alt+F4", "Alt + F4 est réservé : il ferme Tily.")]
+    [InlineData("Cmd+Q", "Cmd + Q est réservé : il quitte Tily.")]
     [InlineData("Shift+D", "Maj + D n’est pas utilisable : un raccourci direct passe par Ctrl, Alt ou Cmd, sauf touche de fonction (F1 à F24) ou Maj + touche non imprimable.")]
     [InlineData("PageUp", "PgUp n’est pas utilisable : un raccourci direct passe par Ctrl, Alt ou Cmd, sauf touche de fonction (F1 à F24) ou Maj + touche non imprimable.")]
     public void DirectProblem_WhenChordReserved_ThenExplainsWhy(string chord, string expected)
@@ -86,7 +86,7 @@ public sealed class ShortcutRulesTests
 
     [Theory]
     [InlineData("Ctrl+C", "Ctrl + C ne peut pas servir de touche Leader : il interrompt le programme du terminal ou copie la sélection.")]
-    [InlineData("Alt+F4", "Alt + F4 ne peut pas servir de touche Leader : il ferme Tily.")]
+    [InlineData("Cmd+Q", "Cmd + Q ne peut pas servir de touche Leader : il quitte Tily.")]
     public void Check_WhenLeaderReserved_ThenExplainsWhy(string leader, string expected)
     {
         var provided = new ShortcutSettingsModel { Leader = leader };
@@ -139,7 +139,7 @@ public sealed class ShortcutRulesTests
     [Fact]
     public void Resolve_WhenOverridesInvalid_ThenFallsBackToDefaultsAndClampsTimeout()
     {
-        var provided = new ShortcutSettingsModel { Leader = "Alt+F4", LeaderTimeoutSeconds = 500, Bindings = new() { ["newTab"] = new ShortcutBindingModel("Ctrl+C", "1"), ["inconnu"] = new ShortcutBindingModel("Ctrl+Shift+K") } };
+        var provided = new ShortcutSettingsModel { Leader = "Cmd+Q", LeaderTimeoutSeconds = 500, Bindings = new() { ["newTab"] = new ShortcutBindingModel("Ctrl+C", "1"), ["inconnu"] = new ShortcutBindingModel("Ctrl+Shift+K") } };
 
         var settings = ShortcutRules.Resolve(provided);
 
@@ -157,10 +157,10 @@ public sealed class ShortcutRulesTests
     }
 
     [Fact]
-    public void InterceptedChords_WhenDefaults_ThenContainsLeaderDirectChordsAndCloseWindow()
+    public void InterceptedChords_WhenDefaults_ThenContainsLeaderAndDirectChords()
     {
         var chords = ShortcutRules.InterceptedChords(ShortcutSettingsModel.Default);
 
-        Assert.True(new[] { "Ctrl+Space", "Alt+F4", "Ctrl+P", "Ctrl+Shift+D", "Alt+PageUp", "Ctrl+Tab" }.All(chords.Contains));
+        Assert.True(new[] { "Ctrl+Space", "Ctrl+P", "Ctrl+Shift+D", "Alt+PageUp", "Ctrl+Tab" }.All(chords.Contains));
     }
 }

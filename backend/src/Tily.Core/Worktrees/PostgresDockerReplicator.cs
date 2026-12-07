@@ -12,7 +12,9 @@ public sealed partial class PostgresDockerReplicator : IDatabaseReplicator
     private const string ServerFolder = "server";
     private const string ContainerSuffix = "-pg";
     private const string BusySource = "being accessed";
-    private static readonly TimeSpan StartDelay = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan ReadinessLimit = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan BusySourceRetryDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan ReadinessInterval = TimeSpan.FromMilliseconds(200);
 
     public DatabaseProvider Provider => DatabaseProvider.PostgreSql;
 
@@ -25,12 +27,13 @@ public sealed partial class PostgresDockerReplicator : IDatabaseReplicator
         }
 
         var name = container.Name!;
-        if (!Exists(name, info, info.SourceDb))
+        var existing = ExistingDatabases(name, info, info.SourceDb, targetDb);
+        if (!existing.Contains(info.SourceDb))
         {
             return new DatabaseOutcomeModel(false, $"Base source « {info.SourceDb} » absente dans « {name} » : réplication ignorée.");
         }
 
-        if (Exists(name, info, targetDb))
+        if (existing.Contains(targetDb))
         {
             return new DatabaseOutcomeModel(true, $"Base « {targetDb} » déjà présente : réutilisée.");
         }
@@ -38,17 +41,17 @@ public sealed partial class PostgresDockerReplicator : IDatabaseReplicator
         var terminate = $"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = {DatabaseNames.Literal(info.SourceDb)} AND pid <> pg_backend_pid();";
         var create = $"CREATE DATABASE {DatabaseNames.PostgreSqlIdentifier(targetDb)} WITH TEMPLATE {DatabaseNames.PostgreSqlIdentifier(info.SourceDb)};";
         Psql(name, info, terminate);
-        var created = Psql(name, info, create);
-        if (!created.Succeeded && created.Output.Contains(BusySource, StringComparison.OrdinalIgnoreCase))
+        var created = Psql(name, info, create, timeout: ExternalCommand.LongTimeout);
+        if (!created.Succeeded && created.Details.Contains(BusySource, StringComparison.OrdinalIgnoreCase))
         {
-            Thread.Sleep(TimeSpan.FromSeconds(1));
+            Thread.Sleep(BusySourceRetryDelay);
             Psql(name, info, terminate);
-            created = Psql(name, info, create);
+            created = Psql(name, info, create, timeout: ExternalCommand.LongTimeout);
         }
 
-        return Exists(name, info, targetDb)
+        return ExistingDatabases(name, info, targetDb).Contains(targetDb)
             ? new DatabaseOutcomeModel(true, $"Base répliquée : {info.SourceDb} → {targetDb} (PostgreSQL, conteneur {name}).")
-            : new DatabaseOutcomeModel(false, $"Échec de CREATE DATABASE PostgreSQL : {created.Output}");
+            : new DatabaseOutcomeModel(false, $"Échec de CREATE DATABASE PostgreSQL : {created.Details}");
     }
 
     public DatabaseOutcomeModel Drop(DatabaseInfoModel info, string targetDb, DatabaseContextModel context)
@@ -59,10 +62,10 @@ public sealed partial class PostgresDockerReplicator : IDatabaseReplicator
             return failure;
         }
 
-        var dropped = Psql(container.Name!, info, $"DROP DATABASE IF EXISTS {DatabaseNames.PostgreSqlIdentifier(targetDb)} WITH (FORCE);");
+        var dropped = Psql(container.Name!, info, $"DROP DATABASE IF EXISTS {DatabaseNames.PostgreSqlIdentifier(targetDb)} WITH (FORCE);", timeout: ExternalCommand.LongTimeout);
         return dropped.Succeeded
             ? new DatabaseOutcomeModel(true, $"Base « {targetDb} » supprimée.")
-            : new DatabaseOutcomeModel(false, $"Échec de DROP DATABASE PostgreSQL : {dropped.Output}");
+            : new DatabaseOutcomeModel(false, $"Échec de DROP DATABASE PostgreSQL : {dropped.Details}");
     }
 
     private static (string? Name, DatabaseOutcomeModel? Failure) RunningContainer(DatabaseInfoModel info, DatabaseContextModel context, string consequence)
@@ -78,14 +81,11 @@ public sealed partial class PostgresDockerReplicator : IDatabaseReplicator
             return (name, null);
         }
 
-        if (!ContainerExists(name))
-        {
-            return (null, new DatabaseOutcomeModel(false, $"Conteneur « {name} » inexistant : {consequence}."));
-        }
-
         ExternalCommand.Run(Docker, ["start", name]);
-        Thread.Sleep(StartDelay);
-        return (name, null);
+        var ready = ReadinessPoll.Until(() => ExternalCommand.Run(Docker, ["exec", name, "pg_isready", "-q"]).Succeeded, ReadinessLimit, ReadinessInterval);
+        return ready
+            ? (name, null)
+            : (null, new DatabaseOutcomeModel(false, $"PostgreSQL ne répond pas dans « {name} » après {ReadinessLimit.TotalSeconds:0} secondes : {consequence}."));
     }
 
     private static string? ContainerOf(DatabaseInfoModel info, DatabaseContextModel context)
@@ -142,10 +142,16 @@ public sealed partial class PostgresDockerReplicator : IDatabaseReplicator
         return output.Succeeded ? output.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
     }
 
-    private static bool Exists(string container, DatabaseInfoModel info, string database) =>
-        Psql(container, info, $"SELECT 1 FROM pg_database WHERE datname = {DatabaseNames.Literal(database)};", true).Output.Trim() == "1";
+    private static HashSet<string> ExistingDatabases(string container, DatabaseInfoModel info, params string[] databases)
+    {
+        var output = Psql(container, info, ExistingDatabasesQuery(databases), true);
+        return output.Succeeded ? output.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal) : [];
+    }
 
-    private static ExternalOutputModel Psql(string container, DatabaseInfoModel info, string sql, bool tuples = false)
+    public static string ExistingDatabasesQuery(IEnumerable<string> databases) =>
+        $"SELECT datname FROM pg_database WHERE datname IN ({string.Join(", ", databases.Distinct(StringComparer.Ordinal).Select(DatabaseNames.Literal))});";
+
+    private static ExternalOutputModel Psql(string container, DatabaseInfoModel info, string sql, bool tuples = false, TimeSpan? timeout = null)
     {
         var user = string.IsNullOrWhiteSpace(info.User) ? DefaultUser : info.User;
         List<string> arguments = ["exec", "-i", "-e", PasswordVariable, container, "psql", "-U", user, "-d", AdminDatabase, "-v", "ON_ERROR_STOP=1"];
@@ -154,7 +160,7 @@ public sealed partial class PostgresDockerReplicator : IDatabaseReplicator
             arguments.Add("-tA");
         }
 
-        return ExternalCommand.Run(Docker, arguments, sql, new Dictionary<string, string> { [PasswordVariable] = info.Password ?? string.Empty });
+        return ExternalCommand.Run(Docker, arguments, sql, new Dictionary<string, string> { [PasswordVariable] = info.Password ?? string.Empty }, timeout);
     }
 
     [GeneratedRegex(@"^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.+?)\s*$", RegexOptions.Multiline)]

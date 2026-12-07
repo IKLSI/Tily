@@ -1,4 +1,4 @@
-import { panesOf } from '../../model/session'
+import { findHolderOfPane } from '../../model/session'
 import { mutateSession, mutateWorkspace } from './helpers'
 import type { SessionSlice, SelectionSlice } from './types'
 
@@ -12,14 +12,11 @@ export const createSelectionSlice: SessionSlice<SelectionSlice> = (set) => ({
   selectPane: (paneId) =>
     set((state) => ({
       session: mutateSession(state.session, (draft) => {
-        for (const workspace of draft.workspaces) {
-          for (const tab of workspace.tabs) {
-            if (panesOf(tab.tree).some((pane) => pane.id === paneId)) {
-              draft.active = workspace.id
-              workspace.active = tab.id
-              tab.active = paneId
-            }
-          }
+        const holder = findHolderOfPane(draft, paneId)
+        if (holder) {
+          draft.active = holder.workspace.id
+          holder.workspace.active = holder.tab.id
+          holder.tab.active = paneId
         }
       }),
     })),

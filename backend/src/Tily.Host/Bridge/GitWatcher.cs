@@ -17,42 +17,39 @@ public sealed class GitWatcher : IDisposable
 {
     private const int BufferSize = 64 * 1024;
     private static readonly TimeSpan ChangeDelay = TimeSpan.FromMilliseconds(300);
-    private static readonly HashSet<string> GitEntries = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "HEAD", "index", "packed-refs", "refs", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD", "rebase-merge", "rebase-apply"
-    };
-
-    private const string WorktreesEntry = "worktrees";
-    private const string IndexEntry = "index";
-    private static readonly HashSet<string> WorktreeEntries = new(StringComparer.OrdinalIgnoreCase) { "HEAD", "locked", "gitdir" };
-    private static readonly HashSet<string> BuildOutputEntries = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "node_modules", "bin", "obj", "dist", ".next", "target"
-    };
 
     private readonly string _root;
-    private readonly string[] _gitDirectories;
+    private readonly GitWatchPathsModel _paths;
     private readonly List<FileSystemWatcher> _watchers = [];
-    private readonly Action<GitChangeModel> _changed;
     private readonly Timer _timer;
+    private GitWatchSubscription[] _subscribers = [];
     private int _scheduled;
     private int _scope;
     private long _lastEvent;
     private bool _disposed;
 
-    public GitWatcher(GitLocationModel location, Action<GitChangeModel> changed)
+    internal GitWatcher(GitLocationModel location)
     {
-        _changed = changed;
         _root = location.Root;
-        _gitDirectories = [location.GitDirectory, location.CommonDirectory];
+        _paths = GitWatchPathsModel.From(location);
         _timer = new Timer(_ => Fire());
         foreach (var directory in new[] { location.Root, location.GitDirectory, location.CommonDirectory }.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            if (directory == location.Root || !IsWithin(directory, location.Root))
+            if (directory == location.Root || !GitChangeScopes.IsWithin(directory, location.Root, _paths.RootPrefix))
             {
                 Add(directory);
             }
         }
+    }
+
+    internal GitStatusShare Status { get; } = new();
+
+    internal void Attach(GitWatchSubscription subscriber) => Volatile.Write(ref _subscribers, [.. _subscribers, subscriber]);
+
+    internal bool Detach(GitWatchSubscription subscriber)
+    {
+        Volatile.Write(ref _subscribers, Array.FindAll(_subscribers, candidate => !ReferenceEquals(candidate, subscriber)));
+        return _subscribers.Length == 0;
     }
 
     private void Add(string directory)
@@ -80,7 +77,7 @@ public sealed class GitWatcher : IDisposable
 
     private void Signal(string path)
     {
-        var scope = ScopeOf(path);
+        var scope = GitChangeScopes.Of(path, _paths);
         if (scope != GitChangeScope.None)
         {
             Schedule(scope);
@@ -109,42 +106,17 @@ public sealed class GitWatcher : IDisposable
     {
         Interlocked.Exchange(ref _scheduled, 0);
         var scope = (GitChangeScope)Interlocked.Exchange(ref _scope, 0);
-        if (scope != GitChangeScope.None && !Volatile.Read(ref _disposed))
+        if (scope == GitChangeScope.None || Volatile.Read(ref _disposed))
         {
-            _changed(new GitChangeModel(scope, Volatile.Read(ref _lastEvent)));
+            return;
+        }
+
+        var change = new GitChangeModel(scope, Volatile.Read(ref _lastEvent));
+        foreach (var subscriber in Volatile.Read(ref _subscribers))
+        {
+            subscriber.Notify(change);
         }
     }
-
-    private GitChangeScope ScopeOf(string path)
-    {
-        var gitDirectory = _gitDirectories.FirstOrDefault(directory => IsWithin(path, directory));
-        if (gitDirectory is null)
-        {
-            var buildOutput = IsWithin(path, _root) && Path.GetRelativePath(_root, path).Split(Path.DirectorySeparatorChar).Any(BuildOutputEntries.Contains);
-            return buildOutput ? GitChangeScope.None : GitChangeScope.WorkingTree;
-        }
-
-        var relative = Path.GetRelativePath(gitDirectory, path);
-        var parts = relative.Split(Path.DirectorySeparatorChar);
-        if (relative.EndsWith(".lock", StringComparison.OrdinalIgnoreCase))
-        {
-            return GitChangeScope.None;
-        }
-
-        var relevant = string.Equals(parts[0], WorktreesEntry, StringComparison.OrdinalIgnoreCase)
-            ? parts.Length <= 2 || WorktreeEntries.Contains(parts[2])
-            : GitEntries.Contains(parts[0]);
-        if (!relevant)
-        {
-            return GitChangeScope.None;
-        }
-
-        return string.Equals(parts[0], IndexEntry, StringComparison.OrdinalIgnoreCase) ? GitChangeScope.WorkingTree : GitChangeScope.Repository;
-    }
-
-    private static bool IsWithin(string path, string directory) =>
-        path.StartsWith(directory.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-        || string.Equals(path, directory, StringComparison.OrdinalIgnoreCase);
 
     public void Dispose()
     {

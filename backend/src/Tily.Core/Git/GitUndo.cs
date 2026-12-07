@@ -11,7 +11,7 @@ public static class GitUndo
     private static readonly HashSet<GitUndoKind> RewritingKinds = [GitUndoKind.Commit, GitUndoKind.Amend, GitUndoKind.Merge, GitUndoKind.Rebase, GitUndoKind.CherryPick, GitUndoKind.Revert];
 
     public static Task<bool>? StartPublicationCheck(GitRepository repository, GitUndoRecordModel? record) =>
-        record is { Published: false, HeadAfter: { } after } && RewritingKinds.Contains(record.Kind) ? Task.Run(() => repository.IsPublished(after)) : null;
+        record is { Published: false, HeadAfter: { } after } && RewritingKinds.Contains(record.Kind) ? repository.IsPublishedAsync(after) : null;
 
     public static GitUndoInfoModel? Describe(GitRepository repository, GitUndoRecordModel? record, GitHeadModel head, GitOperationKind? operation, Task<bool>? publication = null)
     {
@@ -43,6 +43,41 @@ public static class GitUndo
 
     private static void Restore(GitRepository repository, GitUndoRecordModel record, string failure)
     {
+        if (HeadKinds.Contains(record.Kind))
+        {
+            RestoreHead(repository, record, failure);
+            return;
+        }
+
+        switch (record.Kind)
+        {
+            case GitUndoKind.BranchCreate or GitUndoKind.BranchDelete or GitUndoKind.BranchRename:
+                RestoreBranch(repository, record, failure);
+                break;
+            case GitUndoKind.TagCreate:
+                GitRepository.Require(repository.Run("tag", "-d", record.RefName!), failure);
+                break;
+            case GitUndoKind.TagDelete:
+                GitRepository.Require(repository.Run("update-ref", $"refs/tags/{record.RefName}", record.RefTarget!), failure);
+                break;
+            case GitUndoKind.StashPush or GitUndoKind.StashDrop:
+                RestoreStash(repository, record, failure);
+                break;
+            case GitUndoKind.Discard:
+                RestoreFiles(repository, record.Files);
+                break;
+            case GitUndoKind.RefsDelete:
+                foreach (var step in record.Steps.Reverse())
+                {
+                    Restore(repository, step, failure);
+                }
+
+                break;
+        }
+    }
+
+    private static void RestoreHead(GitRepository repository, GitUndoRecordModel record, string failure)
+    {
         switch (record.Kind)
         {
             case GitUndoKind.Commit or GitUndoKind.Amend:
@@ -65,6 +100,13 @@ public static class GitUndo
                 SwitchBack(repository, record, failure);
                 DeleteBranch(repository, record.RefName, failure);
                 break;
+        }
+    }
+
+    private static void RestoreBranch(GitRepository repository, GitUndoRecordModel record, string failure)
+    {
+        switch (record.Kind)
+        {
             case GitUndoKind.BranchCreate:
                 if (record.BranchAfter is not null)
                 {
@@ -85,32 +127,20 @@ public static class GitUndo
                 var caseOnly = string.Equals(record.RefName, record.NewName, StringComparison.OrdinalIgnoreCase);
                 GitRepository.Require(repository.Run("branch", caseOnly ? "-M" : "-m", record.NewName!, record.RefName!), failure);
                 break;
-            case GitUndoKind.TagCreate:
-                GitRepository.Require(repository.Run("tag", "-d", record.RefName!), failure);
-                break;
-            case GitUndoKind.TagDelete:
-                GitRepository.Require(repository.Run("update-ref", $"refs/tags/{record.RefName}", record.RefTarget!), failure);
-                break;
-            case GitUndoKind.StashPush:
-                if (!repository.Run("stash", "pop", "--index", "-q").Succeeded)
-                {
-                    GitRepository.Require(repository.Run("stash", "pop", "-q"), failure);
-                }
+        }
+    }
 
-                break;
-            case GitUndoKind.StashDrop:
-                GitRepository.Require(repository.Run("stash", "store", "-m", record.StashMessage ?? string.Empty, record.Backup!), failure);
-                break;
-            case GitUndoKind.Discard:
-                RestoreFiles(repository, record.Files);
-                break;
-            case GitUndoKind.RefsDelete:
-                foreach (var step in record.Steps.Reverse())
-                {
-                    Restore(repository, step, failure);
-                }
+    private static void RestoreStash(GitRepository repository, GitUndoRecordModel record, string failure)
+    {
+        if (record.Kind == GitUndoKind.StashDrop)
+        {
+            GitRepository.Require(repository.Run("stash", "store", "-m", record.StashMessage ?? string.Empty, record.Backup!), failure);
+            return;
+        }
 
-                break;
+        if (!repository.Run("stash", "pop", "--index", "-q").Succeeded)
+        {
+            GitRepository.Require(repository.Run("stash", "pop", "-q"), failure);
         }
     }
 

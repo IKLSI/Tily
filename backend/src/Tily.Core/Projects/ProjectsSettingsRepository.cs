@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Tily.Core.Session;
 using Tily.Core.Worktrees;
 
@@ -13,36 +12,13 @@ public sealed class ProjectsSettingsRepository
 {
     public const string FileName = "projects.json";
 
-    private readonly string _filePath;
+    private readonly JsonSettingsFile<ProjectsSettingsModel> _file;
 
-    public ProjectsSettingsRepository(string directory)
-    {
-        Directory.CreateDirectory(directory);
-        _filePath = Path.Combine(directory, FileName);
-    }
+    public ProjectsSettingsRepository(string directory) => _file = new JsonSettingsFile<ProjectsSettingsModel>(directory, FileName, ProjectsSettingsModel.Default, loaded: settings => string.IsNullOrWhiteSpace(settings.Root) ? ProjectsSettingsModel.Default : settings with { Worktrees = (settings.Worktrees ?? WorktreeSettingsModel.Default).Normalized() });
 
-    public string FilePath => _filePath;
+    public string FilePath => _file.FilePath;
 
-    public ProjectsSettingsModel Load()
-    {
-        if (!File.Exists(_filePath))
-        {
-            Save(ProjectsSettingsModel.Default);
-            return ProjectsSettingsModel.Default;
-        }
+    public ProjectsSettingsModel Load() => _file.Load();
 
-        try
-        {
-            var settings = JsonSerializer.Deserialize<ProjectsSettingsModel>(File.ReadAllText(_filePath), SessionRepository.JsonOptions);
-            return settings is null || string.IsNullOrWhiteSpace(settings.Root)
-                ? ProjectsSettingsModel.Default
-                : settings with { Worktrees = (settings.Worktrees ?? WorktreeSettingsModel.Default).Normalized() };
-        }
-        catch (JsonException)
-        {
-            return ProjectsSettingsModel.Default;
-        }
-    }
-
-    public void Save(ProjectsSettingsModel settings) => AtomicFile.Write(_filePath, JsonSerializer.Serialize(settings, SessionRepository.JsonOptions));
+    public void Save(ProjectsSettingsModel settings) => _file.Save(settings);
 }

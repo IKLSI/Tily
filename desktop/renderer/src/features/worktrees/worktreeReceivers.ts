@@ -6,6 +6,8 @@ import { applyWorktreeSources, changeWorktreeDraft, changeWorktreeFolder, openCr
 
 export const receiveWorktreeSources = applyWorktreeSources
 
+export const receiveWorktreeSourcesFailure = (error: string): void => useHostStore.getState().setStatus(error, StatusLevel.Error)
+
 export const receiveWorktreeRepositoryPicked = (path: string): void => changeWorktreeDraft({ repository: path })
 
 export const receiveWorktreeFolderPicked = (path: string): void => changeWorktreeFolder(path)
@@ -24,8 +26,11 @@ const createdStatus = (name: string, install: string | undefined, claude: string
   return install ? `${opened} : ${install} tourne ${claude ? 'dans le pane du dessous' : 'dans son terminal'}.` : `${opened}.`
 }
 
-export const receiveWorktreeCreated = (path: string, name: string, install: string | undefined, claude: string | undefined): void => {
-  useWorktreeStore.getState().setDraft(null)
+export const receiveWorktreeCreated = (request: number | undefined, path: string, name: string, install: string | undefined, claude: string | undefined): void => {
+  const { tasks, setDraft } = useWorktreeStore.getState()
+  if (tasks.some((task) => task.request === request && task.fromDialog)) {
+    setDraft(null)
+  }
   openCreatedWorktree(path, name, install, claude)
   useHostStore.getState().setStatus(createdStatus(name, install, claude))
 }

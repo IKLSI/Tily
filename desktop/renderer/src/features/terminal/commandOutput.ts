@@ -1,10 +1,10 @@
 import type { IBuffer, IMarker, Terminal } from '@xterm/xterm'
-import { COMMAND_DONE_OSC, decodeCommandText, parseCommandDone } from './commandNotices'
+import { COMMAND_DONE_OSC, decodeCommandText, DONE_KIND, parseCommandDone } from './commandNotices'
+import { textBetweenRows } from './terminalText'
 
 const CWD_OSC = 7
 export const ENTER = '\r'
 const EXEC_KIND = 'exec'
-const DONE_KIND = 'done'
 const PROMPT_KIND = 'prompt'
 const SEPARATOR = ';'
 const NEXT_ROW = 1
@@ -298,16 +298,6 @@ const outputOf = (terminal: Terminal, range: OutputRange): CommandOutput => {
   const buffer = terminal.buffer.normal
   const firstRow = firstOutputRow(buffer, range.start)
   const promptStart = Math.max(firstRow, range.end.line - (range.promptRows - 1))
-  const lines: string[] = []
-  for (let row = firstRow; row < promptStart; row++) {
-    const line = buffer.getLine(row)
-    const text = (line?.translateToString(true) ?? '').trimEnd()
-    if (line?.isWrapped && lines.length > 0) {
-      lines[lines.length - 1] += text
-    } else {
-      lines.push(text)
-    }
-  }
-  const output = lines.join('\n').replace(/^\s*\n/, '').trimEnd()
+  const output = textBetweenRows(buffer, firstRow, promptStart).replace(/^\s*\n/, '').trimEnd()
   return output.length > 0 ? { text: output } : { failure: OutputFailure.Empty }
 }

@@ -8,7 +8,9 @@ import { usePaneStore } from './paneStore'
 import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { usePasteStore } from './pasteStore'
 import { useSessionStore } from '../../stores/sessionStore'
-import { CommandDirection, lastCommandOutput, OutputFailure, scrollToCommand } from './commandOutput'
+import { currentTab } from '../../stores/sessionSelectors'
+import { copyToClipboard } from '../../stores/clipboard'
+import { ALTERNATE_BUFFER, CommandDirection, lastCommandOutput, OutputFailure, scrollToCommand } from './commandOutput'
 import { terminalRegistry } from './terminalRegistry'
 
 const COPY_FAILED = 'Copie dans le presse-papiers impossible.'
@@ -78,10 +80,7 @@ export const copyLastCommandOutput = (paneId: string): void => {
     useHostStore.getState().setStatus(OUTPUT_FAILURES[output.failure])
     return
   }
-  void navigator.clipboard
-    .writeText(output.text)
-    .then(() => useHostStore.getState().setStatus(`Sortie de la dernière commande copiée (${lineCountLabel(output.text)}).`))
-    .catch(reportFailure(COPY_FAILED))
+  copyToClipboard(output.text, `Sortie de la dernière commande copiée (${lineCountLabel(output.text)}).`)
 }
 
 const NO_COMMAND_ABOVE = 'Aucune commande plus haut dans ce terminal (zsh et bash uniquement).'
@@ -101,22 +100,20 @@ export const clearPaneScrollback = (paneId: string): void => {
   if (!terminal) {
     return
   }
-  if (terminal.buffer.active.type === 'alternate') {
+  if (terminal.buffer.active.type === ALTERNATE_BUFFER) {
     useHostStore.getState().setStatus(FULL_SCREEN_PROGRAM)
     return
   }
   terminalRegistry.clearScrollback(paneId, () => useHostStore.getState().setStatus(SCROLLBACK_CLEARED))
 }
 
-export const isPaneOnAlternateScreen = (paneId: string): boolean => terminalRegistry.get(paneId)?.terminal.buffer.active.type === 'alternate'
+export const isPaneOnAlternateScreen = (paneId: string): boolean => terminalRegistry.get(paneId)?.terminal.buffer.active.type === ALTERNATE_BUFFER
 
 const NOTHING_TO_SEND = 'Ligne vide : rien à envoyer au terminal.'
 const PANE_BUSY = 'Le terminal actif affiche un message : rien n’y a été envoyé.'
 
 export const sendTextToActivePane = (text: string, execute = false): void => {
-  const { session } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  const paneId = workspace ? activeTab(workspace).active : undefined
+  const paneId = currentTab()?.active
   const terminal = paneId ? terminalRegistry.get(paneId)?.terminal : undefined
   if (text.trim().length === 0) {
     useHostStore.getState().setStatus(NOTHING_TO_SEND)
@@ -203,9 +200,7 @@ export const insertIntoPane = (paneId: string, text: string): void => {
 }
 
 const activeTabShowsGit = (): boolean => {
-  const { session } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  const tab = workspace ? activeTab(workspace) : undefined
+  const tab = currentTab()
   return Boolean(tab?.explorer) && tab?.panel === RightPanelView.Git
 }
 

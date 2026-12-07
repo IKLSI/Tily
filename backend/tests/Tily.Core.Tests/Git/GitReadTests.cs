@@ -1,5 +1,6 @@
 using Tily.Core.Git;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Git;
 
@@ -7,7 +8,7 @@ public sealed class GitReadTests : IDisposable
 {
     private readonly GitSandbox _sandbox = new();
 
-    [Fact]
+    [MacFact]
     public void Locate_WhenFolderOutsideRepository_ThenNull()
     {
         var folder = Path.Combine(_sandbox.Root, "hors dépôt");
@@ -18,7 +19,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Null(location);
     }
 
-    [Fact]
+    [MacFact]
     public void AccessProblem_WhenOutsideOrInsideRepository_ThenNone()
     {
         var folder = Path.Combine(_sandbox.Root, "hors dépôt");
@@ -28,7 +29,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Null(GitRepository.AccessProblem(_sandbox.Runner, _sandbox.Work));
     }
 
-    [Fact]
+    [MacFact]
     public void AccessProblem_WhenGitFileInvalid_ThenGivesGitDetails()
     {
         var folder = Path.Combine(_sandbox.Root, "dépôt abîmé");
@@ -40,7 +41,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Contains("invalid gitfile format", problem);
     }
 
-    [Fact]
+    [MacFact]
     public void Run_WhenFolderMissing_ThenFailsInFrench()
     {
         var missing = Path.Combine(_sandbox.Root, "disparu");
@@ -50,7 +51,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal($"Dossier introuvable : {missing}", failure.Message);
     }
 
-    [Fact]
+    [MacFact]
     public void Locate_WhenNestedFolder_ThenReturnsRoot()
     {
         _sandbox.Commit("Premier", ("src/web/app.ts", "a"));
@@ -60,7 +61,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal(_sandbox.Work, location?.Root);
     }
 
-    [Fact]
+    [MacFact]
     public void Locate_WhenWorktree_ThenSeparatesGitAndCommonDirectories()
     {
         _sandbox.Commit("Premier", ("a.txt", "a"));
@@ -76,7 +77,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal("secondaire", state.Head.Branch);
     }
 
-    [Fact]
+    [MacFact]
     public void ReadState_WhenChangesAndRemote_ThenReportsFilesBranchesAndTracking()
     {
         _sandbox.CreateRemote();
@@ -100,7 +101,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal("Deuxième", state.LastMessage);
     }
 
-    [Fact]
+    [MacFact]
     public void ReadHistory_WhenBranchMerged_ThenLabelsAndLanes()
     {
         var root = _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -122,7 +123,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal([("v1", GitRefKind.Tag)], history.Commits[^1].Refs.Select(label => (label.Name, label.Kind)));
     }
 
-    [Fact]
+    [MacFact]
     public void ReadHistory_WhenAheadOfUpstream_ThenMarksCommitsPushableAsFastForward()
     {
         _sandbox.CreateRemote();
@@ -141,7 +142,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal(["Local", "Fusion"], history.Commits.Where(commit => commit.Pushable).Select(commit => commit.Subject));
     }
 
-    [Fact]
+    [MacFact]
     public void ReadHistory_WhenBranchUnpublished_ThenMarksCommitsAbsentFromRemotes()
     {
         _sandbox.CreateRemote();
@@ -157,7 +158,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal(["Second", "Premier"], history.Commits.Where(commit => commit.Pushable).Select(commit => commit.Subject));
     }
 
-    [Fact]
+    [MacFact]
     public void ReadHistory_WhenMoreCommitsThanCount_ThenHasMore()
     {
         _sandbox.Commit("Un", ("a.txt", "1"));
@@ -171,7 +172,7 @@ public sealed class GitReadTests : IDisposable
         Assert.True(history.HasMore);
     }
 
-    [Fact]
+    [MacFact]
     public void ReadHistory_WhenOtherBranchIsNewer_ThenWorkingTreeLinksToHeadWithDashedLane()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -187,7 +188,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal((0, true), (history.Commits[1].Graph.Lane, history.Commits[1].Graph.Segments.Any(segment => segment.Kind == GitSegmentKind.In && segment.Dashed)));
     }
 
-    [Fact]
+    [MacFact]
     public void ReadHistory_WhenStash_ThenInsertsItAboveItsBaseCommit()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -205,7 +206,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal(("On main: essai", head), (history.Commits[0].Subject, stash.Base));
     }
 
-    [Fact]
+    [MacFact]
     public void ReadHistory_WhenLocalAndRemoteBranchesShareCommit_ThenSingleLabelListsRemote()
     {
         _sandbox.CreateRemote();
@@ -231,7 +232,7 @@ public sealed class GitReadTests : IDisposable
             history.Commits[1].Refs.Select(label => (label.Name, label.Kind)).Order());
     }
 
-    [Fact]
+    [MacFact]
     public void ReadDiff_WhenStagedUnstagedAndUntracked_ThenReturnsEachVersion()
     {
         _sandbox.Commit("Base", ("a.txt", "un\ndeux\n"));
@@ -249,7 +250,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal([(1, "x"), (2, "y")], untracked.Hunks[0].Lines.Select(line => (line.New ?? 0, line.Text)));
     }
 
-    [Fact]
+    [MacFact]
     public void ReadDiff_WhenRenamedAndDeleted_ThenPatchAppliesWithGit()
     {
         _sandbox.Commit("Base", ("ancien.txt", "un\ndeux\ntrois\n"), ("parti.txt", "p\n"));
@@ -271,7 +272,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal((false, "un\ndeux\nquatre\n", false), (_sandbox.Exists("ancien.txt"), _sandbox.Read("nouveau.txt"), _sandbox.Exists("parti.txt")));
     }
 
-    [Fact]
+    [MacFact]
     public void ReadDiff_WhenFileNotUtf8_ThenNoPatchToCopy()
     {
         var file = Path.Combine(_sandbox.Work, "ansi.txt");
@@ -285,7 +286,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal((1, null), (diff.Hunks.Count, diff.Patch));
     }
 
-    [Fact]
+    [MacFact]
     public void ReadDiff_WhenTruncated_ThenNoPatchToCopy()
     {
         _sandbox.Write("long.txt", string.Concat(Enumerable.Range(0, GitDiffParser.MaxLines + 1).Select(index => $"{index}\n")));
@@ -295,7 +296,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal((true, null), (diff.Truncated, diff.Patch));
     }
 
-    [Fact]
+    [MacFact]
     public void ReadCommit_WhenRenameAndRootCommit_ThenListsFilesAndDiff()
     {
         var root = _sandbox.Commit("Base", ("ancien.txt", "contenu identique\n"), ("b.txt", "b\n"));
@@ -313,7 +314,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal([GitDiffLineKind.Added], rootDiff.Hunks[0].Lines.Select(line => line.Kind));
     }
 
-    [Fact]
+    [MacFact]
     public void ReadCommit_WhenMergeCommit_ThenComparesWithFirstParent()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -331,7 +332,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal([(GitDiffLineKind.Added, "f")], diff.Hunks[0].Lines.Select(line => (line.Kind, line.Text)));
     }
 
-    [Fact]
+    [MacFact]
     public void ReadCommit_WhenUnknownCommit_ThenFailsInFrench()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -341,7 +342,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Equal("Commit introuvable : inconnu.", failure.Message);
     }
 
-    [Fact]
+    [MacFact]
     public void ReadWorkingTree_WhenOnlyFilesChanged_ThenUpdatesChangesAndKeepsReferences()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -357,7 +358,7 @@ public sealed class GitReadTests : IDisposable
         Assert.Same(previous.Branches, state.Branches);
     }
 
-    [Fact]
+    [MacFact]
     public void ReadWorkingTree_WhenHeadMoved_ThenAsksForFullRead()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));

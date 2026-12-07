@@ -18,7 +18,7 @@ export const DEFAULT_SEARCH_OPTIONS: SearchOptions = {
 }
 
 const REGEX_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/g
-const WORD_SEPARATORS = '[ ~!@#$%^&*()+`\\-=[\\]{}|\\\;:"\',./<>?]'
+const WORD_SEPARATORS = '[ ~!@#$%^&*()+`\\-=[\\]{}|\\;:"\',./<>?]'
 
 const escapeRegex = (text: string): string => text.replace(REGEX_SPECIAL_CHARACTERS, '\\$&')
 

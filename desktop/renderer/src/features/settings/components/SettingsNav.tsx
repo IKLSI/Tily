@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react'
-import { SETTINGS_SECTION_LABELS, SettingsSection, settingsTabId } from './settingsSections'
+import { SETTINGS_SECTION_LABELS, SettingsSection, settingsTabId } from '../../../model/settingsSections'
 
 interface SettingsNavProps {
   section: SettingsSection

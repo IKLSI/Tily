@@ -1,14 +1,15 @@
 using Tily.Core.Appearance;
 using Tily.Core.Settings;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Appearance;
 
 public sealed class AccentResolverTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "tily-accent-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _root = new("tily-accent");
 
-    private string Projects => Path.Combine(_root, "Projets à moi");
+    private string Projects => Path.Combine(_root.Path, "Projets à moi");
 
     private string Worktrees => Path.Combine(Projects, "worktrees");
 
@@ -84,7 +85,7 @@ public sealed class AccentResolverTests : IDisposable
     [Fact]
     public void ProjectOf_WhenOutsideProjectsWithoutRepository_ThenNull()
     {
-        var folder = Directory.CreateDirectory(Path.Combine(_root, "ailleurs")).FullName;
+        var folder = Directory.CreateDirectory(Path.Combine(_root.Path, "ailleurs")).FullName;
 
         var project = AccentResolver.ProjectOf(folder, Projects, Worktrees);
 
@@ -94,7 +95,7 @@ public sealed class AccentResolverTests : IDisposable
     [Fact]
     public void ProjectOf_WhenOutsideProjectsInRepository_ThenRepositoryRoot()
     {
-        var repository = Path.Combine(_root, "depot externe");
+        var repository = Path.Combine(_root.Path, "depot externe");
         Directory.CreateDirectory(Path.Combine(repository, ".git"));
         var nested = Directory.CreateDirectory(Path.Combine(repository, "src")).FullName;
 
@@ -103,11 +104,5 @@ public sealed class AccentResolverTests : IDisposable
         Assert.Equal(repository, project);
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_root))
-        {
-            Directory.Delete(_root, true);
-        }
-    }
+    public void Dispose() => _root.Dispose();
 }

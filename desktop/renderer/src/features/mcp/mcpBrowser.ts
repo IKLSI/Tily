@@ -2,7 +2,8 @@ import type { BrowserAction, BrowserCapture, BrowserConsoleEntry, BrowserEvaluat
 import { isBrowserStarted } from '../browser/browserLayer'
 import { requestBrowser } from '../browser/browserRequests'
 import { BLANK_PAGE, BrowserViewport } from '../../model/browser'
-import { createOwnedBrowserPane, isBrowserPane, splitLeaf, SplitAxis, tabOfPane } from '../../model/session'
+import { createOwnedBrowserPane, isBrowserPane, SplitAxis, tabOfPane } from '../../model/session'
+import { splitLeaf } from '../../model/splitTree'
 import { useBrowserStore } from '../browser/browserStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { flagArgument, numberArgument, textArgument, type McpArguments } from './mcpArguments'
@@ -22,7 +23,7 @@ const START_TIMEOUT_MS = 15_000
 const START_POLL_MS = 100
 const ACTION_TIMEOUT_MS = 40_000
 const WAIT_MARGIN_MS = 10_000
-const DETAIL_MAX_CHARS = 500
+const LOCAL_FILE_ADDRESS = /^\s*(file:|\/|~)/i
 const DEFAULT_LIMIT = 50
 
 const lastBrowserOf = new Map<string, string>()
@@ -76,10 +77,17 @@ const startedBrowser = async (values: McpArguments, caller: string | undefined):
 }
 
 const confirmInteraction = async (place: PanePlace, caller: string | undefined, action: string, detail?: string): Promise<void> => {
-  if (place.pane.owner) {
+  if (caller && place.pane.owner === caller) {
     return
   }
-  await requireConsent({ caller, action, target: paneLabel(place), detail: detail && detail.length > DETAIL_MAX_CHARS ? `${detail.slice(0, DETAIL_MAX_CHARS)}…` : detail })
+  await requireConsent({ caller, action, target: paneLabel(place), detail })
+}
+
+const requireWebAddress = (url: string): string => {
+  if (LOCAL_FILE_ADDRESS.test(url)) {
+    throw new Error('Les agents ne peuvent pas ouvrir de fichier local dans le navigateur de Tily : servez-le en http (par exemple python3 -m http.server) ou lisez-le directement.')
+  }
+  return url
 }
 
 const requiredText = (values: McpArguments, name: string, message: string): string => {
@@ -100,7 +108,7 @@ export const openBrowserPane = async (values: McpArguments, caller: string | und
   const placement = (textArgument(values, 'placement') as Placement | undefined) ?? Placement.Right
   const viewport = viewportOf(textArgument(values, 'viewport')) ?? BrowserViewport.Desktop
   const focus = flagArgument(values, 'focus')
-  const url = textArgument(values, 'url') ?? BLANK_PAGE
+  const url = requireWebAddress(textArgument(values, 'url') ?? BLANK_PAGE)
   const pane = createOwnedBrowserPane(source.pane.path, source.pane.shell, BLANK_PAGE, viewport, owner)
   useSessionStore.getState().change((draft) => {
     const workspace = draft.workspaces.find((candidate) => candidate.id === source.workspace.id)
@@ -133,6 +141,7 @@ export const navigateBrowserPane = async (values: McpArguments, caller: string |
   if (!url) {
     throw new Error('Indiquez l’adresse à charger.')
   }
+  requireWebAddress(url)
   return { ...describe(place), ...(await requestBrowser<BrowserNavigation>({ type: 'browser.navigate', pane: place.pane.id, url }, NAVIGATION_TIMEOUT_MS)) }
 }
 

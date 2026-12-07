@@ -56,6 +56,7 @@
   --color-tily-syntax-comment: #94a1ae;
   --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
   --font-mono: 'SF Mono', Menlo, 'Symbols Nerd Font Mono', monospace;
+  --text-tily-2xs: 9px;
   --text-tily-xs: 11px;
   --text-tily-sm: 12px;
   --text-tily-base: 13px;
@@ -67,6 +68,7 @@
   --shadow-tily-popover: 0 0 0 0.5px rgb(0 0 0 / 0.28), 0 8px 24px rgb(0 0 0 / 0.32), 0 2px 6px rgb(0 0 0 / 0.2);
   --shadow-tily-dialog: 0 0 0 0.5px rgb(0 0 0 / 0.3), 0 24px 64px rgb(0 0 0 / 0.45), 0 4px 12px rgb(0 0 0 / 0.25);
   --shadow-tily-control: 0 0.5px 1px rgb(0 0 0 / 0.2);
+  --color-tily-scrim: rgb(0 0 0 / 0.3);
 }
 
 @media (prefers-color-scheme: light) {

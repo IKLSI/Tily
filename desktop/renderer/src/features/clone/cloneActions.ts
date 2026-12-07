@@ -4,16 +4,14 @@ import { focusActivePane } from '../explorer/fileExplorerActions'
 import { activeTab, activeWorkspace, DEFAULT_SHELL } from '../../model/session'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
+import { createPlanScheduler } from '../../stores/planScheduler'
 import { closeProjectPicker } from '../projects/projectOpenActions'
 import { startInPane } from '../worktrees/worktreeActions'
 import { cloneFromDialogPending, useCloneStore, type CloneDraft } from './cloneStore'
 
-const PLAN_DELAY_MS = 250
 const CLIPBOARD_MAX_LENGTH = 2048
 
 export const CLONE_FOLDER_FIELD = 'clone-folder'
-
-let planTimer: ReturnType<typeof setTimeout> | undefined
 
 const sendPlan = (request: number): void => {
   const { draft, planRequest } = useCloneStore.getState()
@@ -22,11 +20,7 @@ const sendPlan = (request: number): void => {
   }
 }
 
-const schedulePlan = (delay: number): void => {
-  clearTimeout(planTimer)
-  const request = useCloneStore.getState().requestPlan()
-  planTimer = setTimeout(() => sendPlan(request), delay)
-}
+const planScheduler = createPlanScheduler(() => useCloneStore.getState().requestPlan(), sendPlan)
 
 const suggestFromClipboard = (request: number): void => {
   navigator.clipboard.readText().then(
@@ -42,10 +36,10 @@ const suggestFromClipboard = (request: number): void => {
 
 export const openCloneDialog = (folder?: string): void => {
   const store = useCloneStore.getState()
-  clearTimeout(planTimer)
+  planScheduler.cancel()
   store.setFailure(null)
   store.setDraft({ url: '', folder: folder ?? null, name: '', install: false, claude: false, claudePrompt: '' })
-  schedulePlan(0)
+  planScheduler.schedule(0)
   suggestFromClipboard(store.requestSuggestion())
 }
 
@@ -61,14 +55,14 @@ export const changeCloneDraft = (patch: Partial<CloneDraft>): void => {
   }
   setDraft({ ...draft, ...patch })
   if ('url' in patch || 'folder' in patch || 'name' in patch) {
-    schedulePlan(PLAN_DELAY_MS)
+    planScheduler.schedule()
   }
 }
 
 export const pickCloneFolder = (): void => bridge.send({ type: 'dialog.pick', field: CLONE_FOLDER_FIELD, target: PickTarget.Folder })
 
 export const closeCloneDialog = (): void => {
-  clearTimeout(planTimer)
+  planScheduler.cancel()
   const store = useCloneStore.getState()
   store.detachTasks()
   store.setDraft(null)

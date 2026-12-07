@@ -1,10 +1,13 @@
-import { useEffect, useRef, type PointerEvent } from 'react'
+import { DialogBackdrop } from '../../../components/DialogBackdrop'
+import { DialogLayer, DialogPlacement } from '../../../components/dialogLayout'
+import { useEffect, useRef } from 'react'
 import { closeGroupColorDialog } from '../appearanceActions'
 import { useAppearanceStore } from '../../../stores/appearanceStore'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { findGroup } from '../../../model/workspaceGroups'
 import { AccentSwatches } from './AccentSwatches'
 import { keepTabInside } from '../../../components/focusTrap'
+import { useEscapeKey } from '../../../components/useEscapeKey'
 import { SETTINGS_PRIMARY } from '../../settings/components/settingsStyles'
 
 interface GroupColorContentProps {
@@ -17,28 +20,17 @@ function GroupColorContent({ groupId, name, color }: GroupColorContentProps) {
   const presets = useAppearanceStore((store) => store.accentPresets)
   const closeRef = useRef<HTMLButtonElement>(null)
 
+  useEscapeKey(closeGroupColorDialog)
+
   useEffect(() => {
     closeRef.current?.focus()
-    const handleDocumentKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        closeGroupColorDialog()
-      }
-    }
-    document.addEventListener('keydown', handleDocumentKeyDown)
-    return () => document.removeEventListener('keydown', handleDocumentKeyDown)
   }, [])
 
-  const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.target === event.currentTarget) {
-      closeGroupColorDialog()
-    }
-  }
   const handleColorChange = (value: string | undefined) => useSessionStore.getState().setGroupColor(groupId, value)
   const title = `Couleur du groupe « ${name} »`
 
   return (
-    <div className="absolute inset-0 z-40 flex items-start justify-center bg-black/30 backdrop-blur-[3px] pt-[12vh]" onPointerDown={handleBackdropPointerDown}>
+    <DialogBackdrop layer={DialogLayer.Alert} placement={DialogPlacement.Center} onDismiss={closeGroupColorDialog}>
       <div role="dialog" aria-label={title} className="flex w-[460px] max-w-[94vw] flex-col rounded-tily-lg border border-tily-line bg-tily-raised shadow-tily-dialog" onKeyDown={keepTabInside}>
         <div className="flex items-center gap-1.5 border-b border-tily-line px-4 py-3">
           <h2 className="min-w-0 truncate text-tily-lg font-semibold text-tily-ink">{title}</h2>
@@ -52,7 +44,7 @@ function GroupColorContent({ groupId, name, color }: GroupColorContentProps) {
           </button>
         </div>
       </div>
-    </div>
+    </DialogBackdrop>
   )
 }
 

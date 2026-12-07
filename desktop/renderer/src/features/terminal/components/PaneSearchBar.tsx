@@ -7,6 +7,7 @@ import { useUiStore } from '../../../stores/uiStore'
 import { openTerminalSearch } from '../globalSearch'
 import { focusPane } from '../terminalActions'
 import { terminalRegistry } from '../terminalRegistry'
+import { mixColors } from '../../../model/colors'
 
 interface PaneSearchBarProps {
   paneId: string
@@ -20,17 +21,26 @@ interface SearchResults {
 const NO_RESULTS: SearchResults = { index: -1, count: 0 }
 const BAR_BUTTON = `${ICON_BUTTON} size-[20px]`
 
-const HIDDEN_RULER_MARK = '#121416'
+const MATCH_STRENGTH = 0.3
+const ACTIVE_MATCH_STRENGTH = 0.6
+const FALLBACK_BACKGROUND = '#121416'
+const FALLBACK_ACCENT = '#8fb39f'
+const OPAQUE_HEX_LENGTH = 7
 
-const SEARCH_OPTIONS: ISearchOptions = {
-  decorations: {
-    matchBackground: '#3d4f46',
-    matchBorder: '#5b7f6c',
-    matchOverviewRuler: HIDDEN_RULER_MARK,
-    activeMatchBackground: '#5b7f6c',
-    activeMatchBorder: '#8fb39f',
-    activeMatchColorOverviewRuler: HIDDEN_RULER_MARK,
-  },
+const searchOptions = (): ISearchOptions => {
+  const { background = FALLBACK_BACKGROUND, selectionBackground = FALLBACK_ACCENT } = terminalRegistry.currentTheme()
+  const accent = selectionBackground.slice(0, OPAQUE_HEX_LENGTH)
+  const active = mixColors(accent, background, ACTIVE_MATCH_STRENGTH)
+  return {
+    decorations: {
+      matchBackground: mixColors(accent, background, MATCH_STRENGTH),
+      matchBorder: active,
+      matchOverviewRuler: background,
+      activeMatchBackground: active,
+      activeMatchBorder: accent,
+      activeMatchColorOverviewRuler: background,
+    },
+  }
 }
 
 const resultsLabel = (term: string, results: SearchResults): string => {
@@ -69,8 +79,8 @@ export function PaneSearchBar({ paneId }: PaneSearchBarProps) {
     focusPane(paneId)
   }
 
-  const findNext = () => terminalRegistry.get(paneId)?.search.findNext(term, SEARCH_OPTIONS)
-  const findPrevious = () => terminalRegistry.get(paneId)?.search.findPrevious(term, SEARCH_OPTIONS)
+  const findNext = () => terminalRegistry.get(paneId)?.search.findNext(term, searchOptions())
+  const findPrevious = () => terminalRegistry.get(paneId)?.search.findPrevious(term, searchOptions())
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const next = event.target.value
@@ -81,7 +91,7 @@ export function PaneSearchBar({ paneId }: PaneSearchBarProps) {
       terminalRegistry.get(paneId)?.terminal.clearSelection()
       setResults(NO_RESULTS)
     } else {
-      search?.findNext(next, { ...SEARCH_OPTIONS, incremental: true })
+      search?.findNext(next, { ...searchOptions(), incremental: true })
     }
   }
 

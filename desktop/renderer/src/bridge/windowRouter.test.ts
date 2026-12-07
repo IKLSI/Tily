@@ -109,9 +109,4 @@ describe('routage des messages de l’hôte entre fenêtres', () => {
     expect(router.ownerOf('a')).toBeNull()
     expect(router.flush(['a'])).toEqual([])
   })
-
-  it('autorise les messages d’activité pour une fenêtre détachée', () => {
-    expect(router.isDetachedMessageAllowed('activity.watch')).toBe(true)
-    expect(router.isDetachedMessageAllowed('session.save')).toBe(false)
-  })
 })

@@ -1,5 +1,6 @@
 using Tily.Core.Context;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Context;
 
@@ -48,7 +49,7 @@ public sealed class LocalActionsTests
         Assert.Equal(page, path);
     }
 
-    [Fact]
+    [MacFact]
     public void RequireLocalDocument_WhenExecutable_ThenRefusesWithoutRunningIt()
     {
         var exception = Assert.Throws<InvalidOperationException>(() => LocalActions.RequireLocalDocument(new Uri("file:///bin/ls")));

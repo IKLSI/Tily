@@ -4,13 +4,15 @@ import { ForgeKind, type ForgeRemote, type MergeRequest } from '../../../bridge/
 import { Icon } from '../../../components/Icon'
 import { IconName } from '../../../components/iconName'
 import { Spinner } from '../../../components/Spinner'
+import { sameFolder } from '../../../model/paths'
 import { PANEL_HEADER_BUTTON } from '../../right-panel/components/rightPanelStyles'
 import { branchKey, useForgeStore } from '../forgeStore'
-import { listMergeRequests, openMergeRequest, refreshMergeRequests, requestBranchMergeRequests, toggleMergeRequests } from '../mergeRequestActions'
+import { clearMergeRequestFilters, listMergeRequests, openMergeRequest, refreshMergeRequests, requestBranchMergeRequests, toggleMergeRequests } from '../mergeRequestActions'
 import { filterActive, filterMergeRequests } from '../mergeRequestFilter'
 import { openMergeRequestForm } from '../mergeRequestFormActions'
 import { kindNoun, sectionTitle } from '../mergeRequestLabels'
 import { BranchEditMergeRequestButton } from './BranchEditMergeRequestButton'
+import { MergeRequestEmpty } from './MergeRequestEmpty'
 import { MergeRequestFilters } from './MergeRequestFilters'
 import { MergeRequestPill } from './MergeRequestPill'
 import { MergeRequestRow } from './MergeRequestRow'
@@ -38,7 +40,7 @@ export function GitMergeRequests({ root, branch }: GitMergeRequestsProps) {
     listMergeRequests(root)
   }, [root])
 
-  const current = listing && listing.path.toLowerCase() === root.toLowerCase() ? listing : null
+  const current = listing && sameFolder(listing.path, root) ? listing : null
   const list = current?.list ?? null
   const forge = list?.forge ?? branchResult?.forge
   const noun = kindNoun(forge?.kind)
@@ -53,6 +55,7 @@ export function GitMergeRequests({ root, branch }: GitMergeRequestsProps) {
     }
   }
   const emptyMessage = filterActive(filter) ? `Aucune ${noun} ne correspond aux filtres.` : `Aucune ${noun} ouverte.`
+  const emptyAction = filterActive(filter) ? { actionLabel: 'Effacer les filtres', onAction: clearMergeRequestFilters } : {}
   const listLabel = forge ? `Toutes les ${noun} sur ${forge.host}` : ''
 
   return (
@@ -64,7 +67,7 @@ export function GitMergeRequests({ root, branch }: GitMergeRequestsProps) {
           className="flex min-w-0 cursor-pointer items-center gap-[4px] rounded-tily-sm text-left text-tily-xs font-semibold tracking-[0.06em] text-tily-ink uppercase"
           onClick={toggleMergeRequests}
         >
-          <Icon name={IconName.Chevron} size={10} className={`shrink-0 translate-y-[0.5px] transition-transform ${expanded ? 'rotate-90' : ''}`} />
+          <Icon name={IconName.Chevron} size={10} className={`shrink-0 -translate-y-[0.75px] transition-transform ${expanded ? 'rotate-90' : ''}`} />
           <span className="truncate">{sectionTitle(forge?.kind)}</span>
           <span className="ml-[4px] shrink-0 text-tily-xs font-normal tracking-normal text-tily-muted normal-case">{count}</span>
         </button>
@@ -94,7 +97,7 @@ export function GitMergeRequests({ root, branch }: GitMergeRequestsProps) {
               <MergeRequestFilters items={list.items} currentUser={list.currentUser} />
               <div className="flex min-h-0 flex-col gap-[2px] overflow-y-auto px-[2px] py-[4px]" role="list" aria-label={sectionTitle(forge?.kind)}>
                 {items.length === 0 ? (
-                  <p className="px-[10px] py-[4px] text-tily-sm text-tily-muted italic">{emptyMessage}</p>
+                  <MergeRequestEmpty message={emptyMessage} {...emptyAction} />
                 ) : (
                   items.map((item) => (
                     <div key={item.number} role="listitem">

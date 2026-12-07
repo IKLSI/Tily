@@ -5,9 +5,10 @@ namespace Tily.Host.Bridge;
 
 public sealed class PaneOutputBuffer
 {
-    private const long UnackedCharsLimit = 4L * 1024 * 1024;
+    public const long UnackedCharsLimit = 4L * 1024 * 1024;
     private const int DecodeChunkChars = 16 * 1024;
     private const int RecycledCapacityLimit = 64 * 1024;
+    private static readonly TimeSpan FlowGateTimeout = TimeSpan.FromSeconds(10);
 
     private readonly Decoder _decoder = Encoding.UTF8.GetDecoder();
     private readonly object _sync = new();
@@ -32,7 +33,7 @@ public sealed class PaneOutputBuffer
                 _flowGate.Set();
             }
 
-            _flowGate.Wait(TimeSpan.FromSeconds(10));
+            _flowGate.Wait(FlowGateTimeout);
         }
     }
 

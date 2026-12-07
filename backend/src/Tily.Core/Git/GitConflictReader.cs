@@ -29,11 +29,12 @@ public static class GitConflictReader
         }
 
         var blobs = new[] { BaseStage, OursStage, TheirsStage }.Select(stage => stages.GetValueOrDefault(stage)).ToList();
-        var contents = Task.WhenAll(blobs.Select(blob => blob is null ? Task.FromResult(Array.Empty<byte>()) : Task.Run(() => repository.ReadBytes("cat-file", "blob", blob)))).GetAwaiter().GetResult();
-        if (contents.Any(bytes => bytes.Length > MaxBytes))
+        if (AnyLargerThanLimit(repository, blobs.OfType<string>()))
         {
             return model with { View = GitConflictView.TooLarge };
         }
+
+        var contents = Task.WhenAll(blobs.Select(blob => blob is null ? Task.FromResult(Array.Empty<byte>()) : Task.Run(() => repository.ReadBytes("cat-file", "blob", blob)))).GetAwaiter().GetResult();
 
         var texts = new List<StageText>();
         for (var index = 0; index < contents.Length; index++)
@@ -95,8 +96,16 @@ public static class GitConflictReader
         return stages;
     }
 
-    public static string? VersionOf(string fullPath) =>
-        VersionOf(File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null);
+    public static string? VersionOf(string fullPath)
+    {
+        if (!File.Exists(fullPath))
+        {
+            return null;
+        }
+
+        using var stream = File.OpenRead(fullPath);
+        return Convert.ToHexStringLower(SHA256.HashData(stream));
+    }
 
     public static string? VersionOf(byte[]? content) =>
         content is null ? null : Convert.ToHexStringLower(SHA256.HashData(content));
@@ -111,6 +120,13 @@ public static class GitConflictReader
         }
 
         return new StageText(blob, lines, finalNewline);
+    }
+
+    private static bool AnyLargerThanLimit(GitRepository repository, IEnumerable<string> blobs)
+    {
+        var input = string.Concat(blobs.Select(blob => $"{blob}\n"));
+        var sizes = repository.Read(new GitRunOptionsModel(Input: input), "cat-file", "--batch-check=%(objectsize)");
+        return GitText.Lines(sizes).Any(line => long.TryParse(line, out var size) && size > MaxBytes);
     }
 
     private static IReadOnlyList<GitLineHunkModel> Diff(GitRepository repository, string from, string to) =>

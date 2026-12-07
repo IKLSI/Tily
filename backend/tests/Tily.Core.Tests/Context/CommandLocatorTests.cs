@@ -1,47 +1,56 @@
 using Tily.Core.Context;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Context;
 
 public sealed class CommandLocatorTests : IDisposable
 {
-    private readonly string _folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "tily-commande-" + Guid.NewGuid().ToString("N"))).FullName;
+    private readonly TemporaryDirectory _folder = new("tily-commande", create: true);
 
     [Fact]
-    public void Exists_WhenNameInPath_ThenFound()
+    public void Find_WhenNameInPath_ThenFound()
     {
-        File.WriteAllText(Path.Combine(_folder, "editeur"), "#!/bin/sh");
+        File.WriteAllText(Path.Combine(_folder.Path, "editeur"), "#!/bin/sh");
 
-        Assert.True(CommandLocator.Exists("editeur", $"/absent{Path.PathSeparator}{_folder}"));
+        Assert.NotNull(CommandLocator.Find("editeur", $"/absent{Path.PathSeparator}{_folder.Path}"));
     }
 
     [Fact]
     public void Find_WhenNameInPath_ThenReturnsFullPath()
     {
-        var editor = Path.Combine(_folder, "editeur");
+        var editor = Path.Combine(_folder.Path, "editeur");
         File.WriteAllText(editor, "#!/bin/sh");
 
-        Assert.Equal(editor, CommandLocator.Find("editeur", _folder));
+        Assert.Equal(editor, CommandLocator.Find("editeur", _folder.Path));
     }
 
     [Fact]
-    public void Exists_WhenNameMissingFromPath_ThenNotFound()
+    public void Find_WhenNameMissingFromPath_ThenNotFound()
     {
-        Assert.False(CommandLocator.Exists("editeur-introuvable-tily", _folder));
+        Assert.Null(CommandLocator.Find("editeur-introuvable-tily", _folder.Path));
     }
 
     [Fact]
-    public void Exists_WhenAbsolutePathQuoted_ThenChecksFile()
+    public void Find_WhenAbsolutePathQuoted_ThenChecksFile()
     {
-        var editor = Path.Combine(_folder, "dossier avec espace", "code");
+        var editor = Path.Combine(_folder.Path, "dossier avec espace", "code");
         Directory.CreateDirectory(Path.GetDirectoryName(editor)!);
 
-        var before = CommandLocator.Exists($"\"{editor}\"", null);
+        var before = CommandLocator.Find($"\"{editor}\"", null);
         File.WriteAllText(editor, "x");
 
-        Assert.False(before);
-        Assert.True(CommandLocator.Exists($"\"{editor}\"", null));
+        Assert.Null(before);
+        Assert.NotNull(CommandLocator.Find($"\"{editor}\"", null));
     }
 
-    public void Dispose() => Directory.Delete(_folder, true);
+    [Fact]
+    public void Find_WhenRelativePathMissing_ThenNotFound()
+    {
+        var relative = Path.Combine("dossier-introuvable-tily", "editeur");
+
+        Assert.Null(CommandLocator.Find(relative, _folder.Path));
+    }
+
+    public void Dispose() => _folder.Dispose();
 }

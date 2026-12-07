@@ -6,6 +6,12 @@ namespace Tily.Host.Bridge;
 
 public sealed class BridgeCommandModel
 {
+    public string RequirePath() => Path ?? throw new InvalidOperationException("Chemin manquant.");
+
+    public string RequirePane() => Pane ?? throw new InvalidOperationException("Identifiant de pane manquant.");
+
+    public InvalidOperationException Unknown() => new($"Commande inconnue : {Type}");
+
     public required string Type { get; init; }
     public string? Id { get; init; }
     public string? Error { get; init; }
@@ -84,8 +90,6 @@ public sealed class BridgeCommandModel
     public bool KeepBranch { get; init; }
     public bool DropDatabase { get; init; }
     public bool Active { get; init; }
-    public JsonElement? Session { get; init; }
-    public JsonElement? Text { get; init; }
     public JsonElement? Settings { get; init; }
     public JsonElement? Notifications { get; init; }
     public JsonElement? Result { get; init; }

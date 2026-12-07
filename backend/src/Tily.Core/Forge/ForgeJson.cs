@@ -13,18 +13,18 @@ internal static class ForgeJson
             using var document = JsonDocument.Parse(json);
             if (document.RootElement.ValueKind != JsonValueKind.Array)
             {
-                throw new ForgeException($"Réponse de {host} illisible.");
+                throw new ForgeException(ForgeErrors.Unreadable(host));
             }
 
             return document.RootElement.EnumerateArray().Select(read).OrderByDescending(item => item.UpdatedAt).ToList();
         }
         catch (JsonException)
         {
-            throw new ForgeException($"Réponse de {host} illisible.");
+            throw new ForgeException(ForgeErrors.Unreadable(host));
         }
         catch (InvalidOperationException)
         {
-            throw new ForgeException($"Réponse de {host} illisible.");
+            throw new ForgeException(ForgeErrors.Unreadable(host));
         }
     }
 
@@ -34,6 +34,8 @@ internal static class ForgeJson
     private static readonly JsonSerializerOptions BodyOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public static string Serialize(object body) => JsonSerializer.Serialize(body, BodyOptions);
+
+    public static string PageQuery(int page) => $"per_page={PageSize}&page={page.ToString(CultureInfo.InvariantCulture)}";
 
     public static IReadOnlyList<T> ReadPages<T>(ForgeRemoteModel remote, Func<int, ForgeOutputModel> fetch, Func<JsonElement, T?> read)
         where T : class
@@ -51,7 +53,7 @@ internal static class ForgeJson
             {
                 if (root.ValueKind != JsonValueKind.Array)
                 {
-                    throw new ForgeException($"Réponse de {remote.Host} illisible.");
+                    throw new ForgeException(ForgeErrors.Unreadable(remote.Host));
                 }
 
                 items.AddRange(root.EnumerateArray().Select(read).OfType<T>());
@@ -75,11 +77,11 @@ internal static class ForgeJson
         }
         catch (JsonException)
         {
-            throw new ForgeException($"Réponse de {host} illisible.");
+            throw new ForgeException(ForgeErrors.Unreadable(host));
         }
         catch (InvalidOperationException)
         {
-            throw new ForgeException($"Réponse de {host} illisible.");
+            throw new ForgeException(ForgeErrors.Unreadable(host));
         }
     }
 
@@ -90,7 +92,7 @@ internal static class ForgeJson
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
 
     public static int Number(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetInt32() : 0;
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) ? number : 0;
 
     public static DateTimeOffset Date(JsonElement element, string name) =>
         DateTimeOffset.TryParse(Text(element, name), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date) ? date : DateTimeOffset.MinValue;

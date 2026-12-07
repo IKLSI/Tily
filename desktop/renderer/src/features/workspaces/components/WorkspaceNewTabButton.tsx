@@ -5,7 +5,8 @@ import { Icon } from '../../../components/Icon'
 import { IconName } from '../../../components/iconName'
 import { DEFAULT_SHELL } from '../../../model/session'
 import { useHostStore } from '../../../stores/hostStore'
-import { isMenuKey, PANEL_HOVER_BUTTON, type WorkspacePanelActions } from './workspacePanel'
+import { PANEL_HOVER_BUTTON, type WorkspacePanelActions } from './workspacePanel'
+import { isMenuKey } from '../../../components/menuKeys'
 
 interface WorkspaceNewTabButtonProps {
   workspaceId: string

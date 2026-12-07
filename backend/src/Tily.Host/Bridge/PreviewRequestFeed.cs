@@ -4,12 +4,11 @@ namespace Tily.Host.Bridge;
 
 public sealed class PreviewRequestFeed : IDisposable
 {
-    private static readonly TimeSpan ChangeDelay = TimeSpan.FromMilliseconds(150);
+    private const string RequestFiles = "*.json";
 
     private readonly PreviewRequestRepository _requests;
     private readonly Action<object> _post;
-    private readonly FileSystemWatcher _watcher;
-    private readonly Timer _timer;
+    private readonly DebouncedWatcher _watcher;
     private readonly object _sync = new();
     private bool _disposed;
 
@@ -19,15 +18,13 @@ public sealed class PreviewRequestFeed : IDisposable
         _requests = new PreviewRequestRepository(dataDirectory);
         _requests.Clear();
         Directory.CreateDirectory(_requests.Directory);
-        _timer = new Timer(_ => Deliver());
-        _watcher = new FileSystemWatcher(_requests.Directory, "*.json") { NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite };
-        _watcher.Created += HandleChanged;
-        _watcher.Changed += HandleChanged;
-        _watcher.Renamed += HandleChanged;
-        _watcher.EnableRaisingEvents = true;
+        _watcher = new DebouncedWatcher(
+            _requests.Directory,
+            RequestFiles,
+            NotifyFilters.FileName | NotifyFilters.LastWrite,
+            WatcherChangeTypes.Created | WatcherChangeTypes.Changed | WatcherChangeTypes.Renamed,
+            Deliver);
     }
-
-    private void HandleChanged(object sender, FileSystemEventArgs args) => _timer.Change(ChangeDelay, Timeout.InfiniteTimeSpan);
 
     private void Deliver()
     {
@@ -54,7 +51,6 @@ public sealed class PreviewRequestFeed : IDisposable
     public void Dispose()
     {
         _watcher.Dispose();
-        _timer.Dispose();
         lock (_sync)
         {
             _disposed = true;

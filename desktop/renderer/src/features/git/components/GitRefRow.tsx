@@ -1,18 +1,22 @@
-import type { KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from 'react'
+import { memo, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import type { GitRefKind } from '../../../bridge/gitMessages'
 import { refIndent } from '../gitBranchTree'
 import { beginRefDrag, sameRef } from '../gitDrag'
-import { selectModeOf, type GitSelectMode } from '../gitRows'
-import { useGitStore, type GitRefHandle } from '../gitStore'
+import { selectModeOf, type GitRefHandlers } from '../gitRows'
+import { useGitStore } from '../gitStore'
+import { GitAheadBehind } from './GitAheadBehind'
 import { Icon } from '../../../components/Icon'
 import { IconName } from '../../../components/iconName'
 import { ROW_ACTION } from '../../right-panel/components/rightPanelStyles'
 import { Spinner } from '../../../components/Spinner'
-import { isMenuKey } from '../../workspaces/components/workspacePanel'
+import { isMenuKey } from '../../../components/menuKeys'
 
 interface GitRefRowProps {
   rowKey: string
   name: string
-  meta?: ReactNode
+  meta?: string
+  ahead?: number
+  behind?: number
   metaIcon?: IconName
   metaTip?: string
   tip?: string
@@ -20,30 +24,30 @@ interface GitRefRowProps {
   selected: boolean
   depth?: number
   focusable: boolean
-  handle?: GitRefHandle
+  dropKind?: GitRefKind
   refName?: string
-  onFocus: (key: string) => void
-  onActivate: () => void
-  onSelect: (mode: GitSelectMode) => void
-  onMenu: (x: number, y: number) => void
+  handlers: GitRefHandlers
 }
 
-export function GitRefRow({ rowKey, name, meta, metaIcon, metaTip, tip, current = false, selected, depth = 0, focusable, handle, refName, onFocus, onActivate, onSelect, onMenu }: GitRefRowProps) {
+export const GitRefRow = memo(function GitRefRow({ rowKey, name, meta, ahead = 0, behind = 0, metaIcon, metaTip, tip, current = false, selected, depth = 0, focusable, dropKind, refName, handlers }: GitRefRowProps) {
+  const handle = dropKind && refName !== undefined ? { kind: dropKind, name: refName } : undefined
   const dropTarget = useGitStore((store) => handle !== undefined && sameRef(store.drag?.target, handle))
   const pending = useGitStore((store) => refName !== undefined && store.busy !== null && store.busyRefs.includes(refName))
+  const shownMeta = meta ?? (ahead > 0 || behind > 0 ? <GitAheadBehind ahead={ahead} behind={behind} /> : undefined)
+  const handleActivate = () => handlers.activate(rowKey)
   const handleClick = (event: MouseEvent) => {
-    onFocus(rowKey)
-    onSelect(selectModeOf(event))
+    handlers.focus(rowKey)
+    handlers.select(rowKey, selectModeOf(event))
   }
   const handleContextMenu = (event: MouseEvent) => {
     event.preventDefault()
-    onFocus(rowKey)
-    onMenu(event.clientX, event.clientY)
+    handlers.focus(rowKey)
+    handlers.menu(rowKey, event.clientX, event.clientY)
   }
   const handleMoreClick = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
     const rect = event.currentTarget.getBoundingClientRect()
-    onMenu(rect.left, rect.bottom)
+    handlers.menu(rowKey, rect.left, rect.bottom)
   }
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (handle) {
@@ -55,12 +59,12 @@ export function GitRefRow({ rowKey, name, meta, metaIcon, metaTip, tip, current 
     if (event.key === 'Enter') {
       event.preventDefault()
       event.stopPropagation()
-      onActivate()
+      handleActivate()
     } else if (isMenuKey(event)) {
       event.preventDefault()
       event.stopPropagation()
       const rect = event.currentTarget.getBoundingClientRect()
-      onMenu(rect.left + 24, rect.bottom)
+      handlers.menu(rowKey, rect.left + 24, rect.bottom)
     }
   }
 
@@ -76,7 +80,7 @@ export function GitRefRow({ rowKey, name, meta, metaIcon, metaTip, tip, current 
       style={{ paddingLeft: refIndent(depth) }}
       className={`group flex h-[24px] cursor-pointer items-center gap-[6px] pr-[4px] text-tily-sm select-none ${selected ? 'bg-tily-green-soft' : 'hover:bg-tily-green-hover'} ${current || selected ? 'text-tily-green-deep' : 'text-tily-ink-soft hover:text-tily-ink'} ${dropTarget ? 'outline-2 -outline-offset-2 outline-tily-focus' : ''} ${pending ? 'opacity-60' : ''}`}
       onClick={handleClick}
-      onDoubleClick={onActivate}
+      onDoubleClick={handleActivate}
       onContextMenu={handleContextMenu}
       onPointerDown={handlePointerDown}
       onKeyDown={handleKeyDown}
@@ -91,9 +95,9 @@ export function GitRefRow({ rowKey, name, meta, metaIcon, metaTip, tip, current 
             <Icon name={metaIcon} />
           </span>
         )}
-        {meta && (
+        {shownMeta && (
           <span className="max-w-[45%] min-w-0 truncate text-tily-xs text-tily-muted" data-tip={metaTip}>
-            {meta}
+            {shownMeta}
           </span>
         )}
       </span>
@@ -102,4 +106,4 @@ export function GitRefRow({ rowKey, name, meta, metaIcon, metaTip, tip, current 
       </button>
     </div>
   )
-}
+})

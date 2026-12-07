@@ -4,13 +4,14 @@ public sealed record GitRefDeletionModel(IReadOnlyList<string> Branches, IReadOn
 
 public static class GitRefDeleteCommands
 {
-    private const string HeadsPrefix = "refs/heads/";
+    private const string SnapshotFormat = "--format=%(refname)%1f%(objectname)%1f%(upstream:short)";
 
     public static GitOutcomeModel Delete(GitRepository repository, GitRefDeletionModel deletion, bool confirmed)
     {
         GitPaths.RequireConfirmation(confirmed);
-        var branches = deletion.Branches.Select(name => GitNames.RequireBranchName(repository, name)).Distinct(StringComparer.Ordinal).ToList();
-        var tags = deletion.Tags.Select(name => GitNames.RequireTagName(repository, name)).Distinct(StringComparer.Ordinal).ToList();
+        var refs = deletion.Branches.Count + deletion.Tags.Count == 0 ? [] : ReadRefs(repository);
+        var branches = deletion.Branches.Select(name => RequireBranch(repository, refs, name)).Distinct(StringComparer.Ordinal).ToList();
+        var tags = deletion.Tags.Select(name => RequireTag(repository, refs, name)).Distinct(StringComparer.Ordinal).ToList();
         var remotes = RemoteTargets(repository, deletion.RemoteBranches);
         var stashes = RequireStashes(repository, deletion.Stashes);
         if (branches.Count + tags.Count + remotes.Count + stashes.Count == 0)
@@ -24,8 +25,8 @@ public static class GitRefDeleteCommands
             throw new GitCommandException($"Impossible de supprimer la branche courante « {current} » : faites d’abord le checkout d’une autre branche.", string.Empty);
         }
 
-        var steps = branches.Select(branch => BranchStep(repository, branch))
-            .Concat(tags.Select(tag => TagStep(repository, tag)))
+        var steps = branches.Select(branch => BranchStep(refs, branch))
+            .Concat(tags.Select(tag => TagStep(refs, tag)))
             .Concat(stashes.Select(stash => new GitUndoRecordModel { Kind = GitUndoKind.StashDrop, Label = stash.Message, Backup = stash.Sha, StashMessage = stash.Message }))
             .ToList();
 
@@ -61,8 +62,8 @@ public static class GitRefDeleteCommands
         var known = repository.Remotes();
         return names.Select(GitNames.RequireRevision).Distinct(StringComparer.Ordinal).Select(name =>
         {
-            var remote = GitRefsReader.RemoteOf(known, name) ?? throw new GitCommandException($"Branche distante inconnue : « {name} ».", string.Empty);
-            return (remote, $"{HeadsPrefix}{name[(remote.Length + 1)..]}");
+            var remote = GitRefNames.RemoteOf(known, name) ?? throw new GitCommandException($"Branche distante inconnue : « {name} ».", string.Empty);
+            return (remote, $"{GitRefNames.Heads}{name[(remote.Length + 1)..]}");
         }).ToList();
     }
 
@@ -79,17 +80,50 @@ public static class GitRefDeleteCommands
             .ToList();
     }
 
-    private static GitUndoRecordModel BranchStep(GitRepository repository, string branch)
+    private static Dictionary<string, RefSnapshotModel> ReadRefs(GitRepository repository)
     {
-        var target = repository.Resolve($"{HeadsPrefix}{branch}") ?? throw new GitCommandException($"La branche « {branch} » n’existe plus.", string.Empty);
-        var upstream = GitRepository.ValueOf(repository.Run("rev-parse", "--abbrev-ref", $"{branch}@{{upstream}}"));
-        return new GitUndoRecordModel { Kind = GitUndoKind.BranchDelete, Label = branch, RefName = branch, RefTarget = target, Upstream = upstream };
+        var refs = new Dictionary<string, RefSnapshotModel>(StringComparer.Ordinal);
+        foreach (var line in GitText.Lines(repository.Read("for-each-ref", SnapshotFormat, "refs/heads", "refs/tags")))
+        {
+            var fields = line.Split(GitText.FieldSeparator);
+            refs[fields[0]] = new RefSnapshotModel(fields[1], fields.Length > 2 && fields[2].Length > 0 ? fields[2] : null);
+        }
+
+        return refs;
     }
 
-    private static GitUndoRecordModel TagStep(GitRepository repository, string tag)
+    private static string RequireBranch(GitRepository repository, Dictionary<string, RefSnapshotModel> refs, string? name)
     {
-        var target = repository.RefValue($"refs/tags/{tag}") ?? throw new GitCommandException($"Le tag « {tag} » n’existe plus.", string.Empty);
-        return new GitUndoRecordModel { Kind = GitUndoKind.TagDelete, Label = tag, RefName = tag, RefTarget = target };
+        var trimmed = name?.Trim() ?? string.Empty;
+        if (trimmed.Length > 0 && !trimmed.StartsWith('-') && refs.ContainsKey($"{GitRefNames.Heads}{trimmed}"))
+        {
+            return trimmed;
+        }
+
+        throw new GitCommandException($"La branche « {GitNames.RequireBranchName(repository, name)} » n’existe plus.", string.Empty);
+    }
+
+    private static string RequireTag(GitRepository repository, Dictionary<string, RefSnapshotModel> refs, string? name)
+    {
+        var trimmed = name?.Trim() ?? string.Empty;
+        if (trimmed.Length > 0 && !trimmed.StartsWith('-') && refs.ContainsKey($"{GitRefNames.Tags}{trimmed}"))
+        {
+            return trimmed;
+        }
+
+        throw new GitCommandException($"Le tag « {GitNames.RequireTagName(repository, name)} » n’existe plus.", string.Empty);
+    }
+
+    private static GitUndoRecordModel BranchStep(Dictionary<string, RefSnapshotModel> refs, string branch)
+    {
+        var snapshot = refs[$"{GitRefNames.Heads}{branch}"];
+        return new GitUndoRecordModel { Kind = GitUndoKind.BranchDelete, Label = branch, RefName = branch, RefTarget = snapshot.Target, Upstream = snapshot.Upstream };
+    }
+
+    private static GitUndoRecordModel TagStep(Dictionary<string, RefSnapshotModel> refs, string tag)
+    {
+        var snapshot = refs[$"{GitRefNames.Tags}{tag}"];
+        return new GitUndoRecordModel { Kind = GitUndoKind.TagDelete, Label = tag, RefName = tag, RefTarget = snapshot.Target };
     }
 
     private static string Summary(int branches, int remotes, int tags, int stashes)
@@ -102,4 +136,6 @@ public static class GitRefDeleteCommands
     }
 
     private static string? Count(int count, string one, string several) => count == 0 ? null : $"{count} {(count > 1 ? several : one)}";
+
+    private sealed record RefSnapshotModel(string Target, string? Upstream);
 }

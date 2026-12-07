@@ -45,6 +45,13 @@ export const logicalLinesBetween = (buffer: IBuffer, from: number, to: number): 
   return lines
 }
 
+export const textBetweenRows = (buffer: IBuffer, firstRow: number, endRow: number): string =>
+  endRow <= firstRow
+    ? ''
+    : logicalLinesBetween(buffer, firstRow, endRow - 1)
+        .map((line) => line.text.trimEnd())
+        .join(LINE_BREAK)
+
 const firstRowOfLastLines = (buffer: IBuffer, end: number, count: number): number => {
   let found = 0
   for (let row = end; row > 0; row--) {

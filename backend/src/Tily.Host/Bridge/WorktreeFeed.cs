@@ -9,6 +9,8 @@ public sealed class WorktreeFeed
 {
     private const string CreateOperation = "create";
     private const string RemoveOperation = "remove";
+    private const string MissingFolder = "Dossier manquant.";
+    private const string MissingProject = "Projet manquant.";
 
     private readonly Action<object> _post;
     private readonly Func<SettingsModel> _settings;
@@ -59,29 +61,35 @@ public sealed class WorktreeFeed
                 _operations.Enqueue(() => Remove(command));
                 break;
             default:
-                throw new InvalidOperationException($"Commande inconnue : {command.Type}");
+                throw command.Unknown();
         }
     }
 
-    private void Sources(BridgeCommandModel command)
+    private void Sources(BridgeCommandModel command) =>
+        FindSources(command, "worktrees.sourcesFound", command.Project ?? command.Path, command.Project is not null, MissingFolder);
+
+    private void ProjectRepositories(BridgeCommandModel command) =>
+        FindSources(command, "projects.repositoriesFound", command.Project, true, MissingProject);
+
+    private void FindSources(BridgeCommandModel command, string type, string? path, bool fromProject, string missing) =>
+        BridgeReply.Post(
+            _post,
+            () => new { type, request = command.Request, sources = ResolveSources(path ?? throw new InvalidOperationException(missing), fromProject) },
+            error => new { type, request = command.Request, error },
+            IsAnswerable);
+
+    private WorktreeSourcesModel ResolveSources(string path, bool fromProject)
     {
         var settings = _settings();
-        var path = command.Project ?? command.Path ?? throw new InvalidOperationException("Dossier manquant.");
-        var sources = WorktreeSources.Resolve(_runner, path, command.Project is not null, settings.ProjectsRoot, settings.Worktrees.FolderFor(settings.ProjectsRoot), _projects.RepositoryOf);
-        _post(new { type = "worktrees.sourcesFound", request = command.Request, sources });
+        return WorktreeSources.Resolve(_runner, path, fromProject, settings.ProjectsRoot, settings.Worktrees.FolderFor(settings.ProjectsRoot), _projects.RepositoryOf);
     }
 
-    private void ProjectRepositories(BridgeCommandModel command)
-    {
-        var settings = _settings();
-        var project = command.Project ?? throw new InvalidOperationException("Projet manquant.");
-        var sources = WorktreeSources.Resolve(_runner, project, true, settings.ProjectsRoot, settings.Worktrees.FolderFor(settings.ProjectsRoot), _projects.RepositoryOf);
-        _post(new { type = "projects.repositoriesFound", request = command.Request, sources });
-    }
+    private static bool IsAnswerable(Exception exception) =>
+        exception is InvalidOperationException or ArgumentException or GitCommandException or IOException or UnauthorizedAccessException;
 
     private void RememberRepository(BridgeCommandModel command)
     {
-        var project = command.Project ?? throw new InvalidOperationException("Projet manquant.");
+        var project = command.Project ?? throw new InvalidOperationException(MissingProject);
         var repository = command.Repository ?? throw new InvalidOperationException("Dépôt manquant.");
         if (GitRepository.Locate(_runner, repository) is null)
         {
@@ -92,32 +100,36 @@ public sealed class WorktreeFeed
         _post(new { type = "projects.repositoryRemembered", project = WorktreeLister.NormalizePath(project), repository = WorktreeLister.NormalizePath(repository) });
     }
 
-    private void Plan(BridgeCommandModel command)
+    private void Plan(BridgeCommandModel command) =>
+        BridgeReply.Post(
+            _post,
+            () => new { type = "worktrees.planned", request = command.Request, plan = PlanOf(command) },
+            error => new { type = "worktrees.planned", request = command.Request, plan = new WorktreePlanModel(command.Repository ?? string.Empty, command.Project ?? string.Empty, null, null, null, [], [], error) },
+            IsAnswerable);
+
+    private WorktreePlanModel PlanOf(BridgeCommandModel command)
     {
         var settings = _settings();
-        var plan = WorktreeCreator.Plan(_runner, RequestOf(command, settings), settings.Worktrees, settings.ProjectsRoot)
+        return WorktreeCreator.Plan(_runner, RequestOf(command, settings), settings.Worktrees, settings.ProjectsRoot)
             with { DefaultFolder = settings.WorktreeFolderOf(command.Project) ?? settings.Worktrees.FolderFor(settings.ProjectsRoot) };
-        _post(new { type = "worktrees.planned", request = command.Request, plan });
     }
 
     private void List(BridgeCommandModel command)
     {
-        var path = command.Path ?? throw new InvalidOperationException("Dossier manquant.");
-        try
-        {
-            var location = GitRepository.Locate(_runner, path);
-            if (location is null)
-            {
-                _post(new { type = "worktrees.listed", request = command.Request, error = $"Aucun dépôt Git dans {path}." });
-                return;
-            }
+        var path = command.Path ?? throw new InvalidOperationException(MissingFolder);
+        BridgeReply.Post(
+            _post,
+            () => Listed(command.Request, path),
+            error => new { type = "worktrees.listed", request = command.Request, error },
+            exception => exception is GitCommandException or IOException or UnauthorizedAccessException);
+    }
 
-            _post(new { type = "worktrees.listed", request = command.Request, root = location.Root, worktrees = WorktreeLister.List(new GitRepository(_runner, location)) });
-        }
-        catch (Exception exception) when (exception is GitCommandException or IOException or UnauthorizedAccessException)
-        {
-            _post(new { type = "worktrees.listed", request = command.Request, error = UserErrorMessage.Of(exception) });
-        }
+    private object Listed(int request, string path)
+    {
+        var location = GitRepository.Locate(_runner, path);
+        return location is null
+            ? new { type = "worktrees.listed", request, error = $"Aucun dépôt Git dans {path}." }
+            : new { type = "worktrees.listed", request, root = location.Root, worktrees = WorktreeLister.List(new GitRepository(_runner, location)) };
     }
 
     private void Create(BridgeCommandModel command)
@@ -181,25 +193,9 @@ public sealed class WorktreeFeed
             var warnings = steps.Where(step => step.Status != WorktreeStepStatus.Ok).Select(step => step.Message).ToList();
             _post(new { type = "worktrees.done", request, operation, message, warnings });
         }
-        catch (WorktreeException failure)
-        {
-            _post(new
-            {
-                type = "worktrees.failed",
-                request,
-                operation,
-                step = failure.Step,
-                message = failure.Message,
-                output = failure.Output.Length > 0 ? failure.Output : null
-            });
-        }
-        catch (Exception exception) when (exception is GitCommandException or IOException or UnauthorizedAccessException)
-        {
-            _post(new { type = "worktrees.failed", request, operation, step = WorktreeSteps.Verification, message = UserErrorMessage.Of(exception), output = (exception as GitCommandException)?.Output is { Length: > 0 } output ? output : null });
-        }
         catch (Exception exception)
         {
-            _post(new { type = "worktrees.failed", request, operation, step = WorktreeSteps.Verification, message = UserErrorMessage.Of(exception) });
+            _post(new { type = "worktrees.failed", request, operation, step = (exception as WorktreeException)?.Step ?? WorktreeSteps.Verification, message = UserErrorMessage.Of(exception), output = BridgeReply.OutputOf(exception) });
         }
     }
 
@@ -215,7 +211,7 @@ public sealed class WorktreeFeed
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return WorktreeSteps.Warning(WorktreeSteps.Ports, $"Randomisation des ports ignorée : {exception.Message}");
+            return WorktreeSteps.Warning(WorktreeSteps.Ports, $"Randomisation des ports ignorée : {UserErrorMessage.Of(exception)}");
         }
     }
 
@@ -228,7 +224,7 @@ public sealed class WorktreeFeed
         }
         catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            return WorktreeSteps.Warning(WorktreeSteps.Repository, $"Dépôt par défaut non enregistré : {exception.Message}");
+            return WorktreeSteps.Warning(WorktreeSteps.Repository, $"Dépôt par défaut non enregistré : {UserErrorMessage.Of(exception)}");
         }
     }
 

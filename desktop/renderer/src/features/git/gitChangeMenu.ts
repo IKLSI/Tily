@@ -5,7 +5,8 @@ import { revealInFileTree } from '../right-panel/rightPanel'
 import { useGitStore } from './gitStore'
 import { absolutePath, fileName } from './gitLabels'
 import { promptStashFiles } from './gitRefActions'
-import { copyToClipboard, discardChanges, ignoreFiles, openInEditor, resolveConflicts, stageChanges, unstageChanges, withOldPaths } from './gitRequests'
+import { discardChanges, ignoreFiles, openInEditor, resolveConflicts, stageChanges, unstageChanges, withOldPaths } from './gitRequests'
+import { copyToClipboard } from '../../stores/clipboard'
 import { GitRowGroup, rowPath, type GitChangeRow } from './gitRows'
 
 const byCount = (count: number, one: string, several: string): string => (count > 1 ? several : one)

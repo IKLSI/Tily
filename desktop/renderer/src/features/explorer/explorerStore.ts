@@ -1,6 +1,7 @@
+import { isWithinFolder } from '../../model/paths'
 import { create } from 'zustand'
 import type { EntryKind, FileEntry, GitPathMark } from '../../bridge/messages'
-import { folderMarksOf, markKey } from './gitMarks'
+import { folderMarksOf, markKey, reuseMarks } from './gitMarks'
 
 export interface DirectoryListing {
   entries: FileEntry[]
@@ -44,8 +45,6 @@ interface ExplorerState {
   removed: (path: string) => void
 }
 
-const isWithin = (path: string, ancestor: string): boolean => path === ancestor || path.startsWith(`${ancestor.replace(/\/+$/, '')}/`)
-
 export const useExplorerStore = create<ExplorerState>()((set) => ({
   listings: {},
   expanded: {},
@@ -55,9 +54,14 @@ export const useExplorerStore = create<ExplorerState>()((set) => ({
   deleteRequest: null,
   gitMarks: new Map(),
   gitFolderMarks: new Map(),
-  setGitMarks: (root, marks) => set({ gitMarks: new Map(marks.map((mark) => [markKey(mark.path), mark])), gitFolderMarks: folderMarksOf(root, marks) }),
+  setGitMarks: (root, marks) =>
+    set((state) => {
+      const gitMarks = reuseMarks(state.gitMarks, new Map(marks.map((mark) => [markKey(mark.path), mark])))
+      const gitFolderMarks = reuseMarks(state.gitFolderMarks, folderMarksOf(root, marks))
+      return gitMarks === state.gitMarks && gitFolderMarks === state.gitFolderMarks ? state : { gitMarks, gitFolderMarks }
+    }),
   setListing: (path, listing) => set((state) => ({ listings: { ...state.listings, [path]: listing } })),
-  collapseUnder: (root) => set((state) => ({ expanded: Object.fromEntries(Object.entries(state.expanded).filter(([path]) => path === root || !isWithin(path, root))) })),
+  collapseUnder: (root) => set((state) => ({ expanded: Object.fromEntries(Object.entries(state.expanded).filter(([path]) => path === root || !isWithinFolder(path, root))) })),
   setExpanded: (path, expanded) => set((state) => (Boolean(state.expanded[path]) === expanded ? state : { expanded: { ...state.expanded, [path]: expanded } })),
   select: (selectedPath) => set({ selectedPath }),
   startRename: (renamingPath) => set({ renamingPath, draft: null }),
@@ -71,5 +75,5 @@ export const useExplorerStore = create<ExplorerState>()((set) => ({
       selectedPath: state.selectedPath === path ? target : state.selectedPath,
       expanded: state.expanded[path] ? { ...state.expanded, [path]: false, [target]: true } : state.expanded,
     })),
-  removed: (path) => set((state) => ({ selectedPath: state.selectedPath && isWithin(state.selectedPath, path) ? null : state.selectedPath })),
+  removed: (path) => set((state) => ({ selectedPath: state.selectedPath && isWithinFolder(state.selectedPath, path) ? null : state.selectedPath })),
 }))

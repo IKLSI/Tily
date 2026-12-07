@@ -12,8 +12,15 @@ internal sealed class FakeForgeRunner(Func<IReadOnlyList<string>, ForgeOutputMod
 
     public ForgeOutputModel Run(ForgeKind kind, string directory, IReadOnlyList<string> arguments, string? input = null)
     {
-        Calls.Add((kind, arguments));
-        Inputs.Add(input);
+        lock (Calls)
+        {
+            Calls.Add((kind, arguments));
+            Inputs.Add(input);
+        }
+
         return answer(arguments);
     }
+
+    public string? InputOf(string path, string method) =>
+        Inputs[Calls.FindIndex(call => call.Arguments.Count > 5 && call.Arguments[3] == path && call.Arguments[5] == method)];
 }

@@ -27,16 +27,23 @@ public static class ProjectFiles
         }
 
         var location = GitRunner.IsInstalled ? GitRepository.Locate(runner, folder) : null;
-        return location is null ? FromDisk(folder, maxFiles, diskTimeLimit ?? DiskTimeLimit, cancellation) : FromGit(runner, folder, location, maxFiles);
+        return location is null ? FromDisk(folder, maxFiles, diskTimeLimit ?? DiskTimeLimit, cancellation) : FromGit(runner, folder, location, maxFiles, cancellation);
     }
 
-    private static ProjectFilesModel FromGit(GitRunner runner, string folder, GitLocationModel location, int maxFiles)
+    private static ProjectFilesModel FromGit(GitRunner runner, string folder, GitLocationModel location, int maxFiles, CancellationToken cancellation)
     {
+        cancellation.ThrowIfCancellationRequested();
         var root = location.Root;
-        var listed = GitRepository.Require(runner.Run(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]), "Liste des fichiers du dépôt impossible.");
-        var deleted = runner.Run(root, ["ls-files", "-z", "--deleted"]);
+        var deletedRead = runner.RunAsync(root, ["ls-files", "-z", "--deleted"]);
+        var stagedRead = runner.RunAsync(root, ["ls-files", "-z", "--stage"]);
+        var listedRead = runner.RunAsync(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
+        Task.WhenAll(deletedRead, stagedRead, listedRead).GetAwaiter().GetResult();
+        var listed = GitRepository.Require(listedRead.Result, "Liste des fichiers du dépôt impossible.");
+        cancellation.ThrowIfCancellationRequested();
+        var statusRead = new GitRepository(runner, location).StatusAsync();
+        var deleted = deletedRead.Result;
         var gone = deleted.Succeeded ? Entries(deleted.Output).ToHashSet(StringComparer.Ordinal) : [];
-        var staged = runner.Run(root, ["ls-files", "-z", "--stage"]);
+        var staged = stagedRead.Result;
         var submodules = staged.Succeeded ? Submodules(staged.Output) : [];
         var files = Entries(listed)
             .Where(path => !gone.Contains(path) && !submodules.Contains(path) && !path.EndsWith(GitSeparator))
@@ -44,7 +51,8 @@ public static class ProjectFiles
             .Select(LocalPath)
             .ToList();
         var present = files.ToHashSet(StringComparer.Ordinal);
-        var status = new GitRepository(runner, location).Status();
+        var status = statusRead.GetAwaiter().GetResult();
+        cancellation.ThrowIfCancellationRequested();
         var changed = status.Staged.Concat(status.Unstaged)
             .Where(change => change.Kind != GitChangeKind.Deleted)
             .Select(change => change.Path)

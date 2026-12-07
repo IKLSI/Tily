@@ -28,7 +28,7 @@ public sealed class McpFeed : IDisposable
         _paneOwnsProcess = paneOwnsProcess;
         _post = post;
         _fail = fail;
-        Installer = new ClaudeMcpInstaller(Path.Combine(AppContext.BaseDirectory, ClaudeMcpInstaller.ExecutableName));
+        Installer = ClaudeMcpInstaller.Default();
     }
 
     public ClaudeMcpInstaller Installer { get; }
@@ -41,7 +41,11 @@ public sealed class McpFeed : IDisposable
         }
         catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            _error = UserErrorMessage.Of(exception);
+            lock (_serverLock)
+            {
+                _error = UserErrorMessage.Of(exception);
+            }
+
             _fail(exception);
         }
     });
@@ -52,16 +56,22 @@ public sealed class McpFeed : IDisposable
 
     public void Remove() => Apply(Installer.Remove());
 
-    public object Describe() => new
+    public object Describe()
     {
-        configFile = Installer.ConfigFile,
-        executable = Installer.ExecutablePath,
-        available = File.Exists(Installer.ExecutablePath),
-        installed = _status?.Installed ?? false,
-        command = _status?.Command,
-        listening = _server is not null,
-        error = _error
-    };
+        lock (_serverLock)
+        {
+            return new
+            {
+                configFile = Installer.ConfigFile,
+                executable = Installer.ExecutablePath,
+                available = File.Exists(Installer.ExecutablePath),
+                installed = _status?.Installed ?? false,
+                command = _status?.Command,
+                listening = _server is not null,
+                error = _error
+            };
+        }
+    }
 
     public void Receive(BridgeCommandModel command)
     {
@@ -77,9 +87,9 @@ public sealed class McpFeed : IDisposable
 
     private void Apply(ClaudeMcpStatusModel status)
     {
-        _status = status;
         lock (_serverLock)
         {
+            _status = status;
             if (status.Installed && _server is null)
             {
                 var server = new McpPipeServer(_pipeName, HandleAsync);
@@ -92,7 +102,7 @@ public sealed class McpFeed : IDisposable
                 catch (InvalidOperationException exception)
                 {
                     server.Dispose();
-                    _error = exception.Message;
+                    _error = UserErrorMessage.Of(exception);
                 }
             }
             else if (!status.Installed && _server is not null)

@@ -65,6 +65,23 @@ public sealed class ForgeServiceTests
     }
 
     [Fact]
+    public void ForBranch_WhenCacheFull_ThenEvictsOldestEntry()
+    {
+        var runner = GitHubAnswering("[]");
+        var service = FormServiceWith(runner, new FakeMergeRequestGit());
+        for (var index = 0; index <= ForgeService.MaxCachedBranches; index++)
+        {
+            service.ForBranch(_folder, $"feat/{index}", false);
+            _now += TimeSpan.FromMilliseconds(1);
+        }
+
+        service.ForBranch(_folder, "feat/0", false);
+        service.ForBranch(_folder, $"feat/{ForgeService.MaxCachedBranches}", false);
+
+        Assert.Equal(ForgeService.MaxCachedBranches + 2, runner.Calls.Count);
+    }
+
+    [Fact]
     public void ForBranch_WhenHostAnswersOtherBranches_ThenKeepsOnlyExactSourceBranch()
     {
         var service = ServiceWith(GitHubAnswering(ForgeProviderTests.GitHubJson));
@@ -135,6 +152,18 @@ public sealed class ForgeServiceTests
     }
 
     [Fact]
+    public void FormData_WhenOpened_ThenDetectsRemoteAndOpensRepositoryOnce()
+    {
+        var (detections, openings) = (0, 0);
+        var git = new FakeMergeRequestGit { Current = "feat/creation" };
+        var service = new ForgeService(GitHubForm(), _ => { detections++; return Origin; }, () => new HashSet<string>(), () => _now, _ => { openings++; return git; }, () => "develop");
+
+        service.FormData(_folder, null);
+
+        Assert.Equal((1, 1), (detections, openings));
+    }
+
+    [Fact]
     public void FormData_WhenTargetRequested_ThenUsesItInsteadOfConfiguredBase()
     {
         var service = FormServiceWith(GitHubForm(), new FakeMergeRequestGit());
@@ -188,7 +217,7 @@ public sealed class ForgeServiceTests
 
         var created = service.Create(_folder, Creation, true);
 
-        Assert.Equal(("feat/creation", "#42"), (string.Join(',', git.Pushed), created.Reference));
+        Assert.Equal(("feat/creation", "#42", ForgeKind.GitHub), (string.Join(',', git.Pushed), created.Reference, created.Kind));
     }
 
     [Fact]
@@ -287,7 +316,7 @@ public sealed class ForgeServiceTests
 
         var updated = service.Update(_folder, 157, Edition, Edition, true, false);
 
-        Assert.Equal(("feat/creation", "#157", 0), (string.Join(',', git.Pushed), updated.Reference, runner.Calls.Count));
+        Assert.Equal(("feat/creation", "#157", ForgeKind.GitHub, 0), (string.Join(',', git.Pushed), updated.Reference, updated.Kind, runner.Calls.Count));
     }
 
     [Fact]

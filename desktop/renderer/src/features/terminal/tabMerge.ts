@@ -1,4 +1,5 @@
-import { activeTab, activeWorkspace, distinctTabName, distinctWorkspaceName, PaneEdge, panesOf, type Session, type Tab } from '../../model/session'
+import { currentTab } from '../../stores/sessionSelectors'
+import { distinctTabName, distinctWorkspaceName, PaneEdge, panesOf, type Session, type Tab, allTabs, findTabOfPane, findWorkspaceOfTab } from '../../model/session'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
@@ -30,12 +31,12 @@ const PLACEMENT_EDGES: Record<MergePlacement, PaneEdge> = {
 const NO_TARGET_STATUS = 'Aucun autre onglet où fusionner l’onglet actif.'
 const TOO_DEEP_STATUS = 'Fusion impossible : la disposition de l’onglet obtenu serait trop imbriquée.'
 
-const allTabs = (session: Session | null): Tab[] => session?.workspaces.flatMap((workspace) => workspace.tabs) ?? []
+const tabsOf = (session: Session | null): Tab[] => (session ? allTabs(session) : [])
 
-const tabHoldingPane = (session: Session | null, paneId: string): Tab | undefined => allTabs(session).find((tab) => panesOf(tab.tree).some((pane) => pane.id === paneId))
+const tabHoldingPane = (session: Session | null, paneId: string): Tab | undefined => (session ? findTabOfPane(session, paneId) : undefined)
 
 export const tabMergeTargets = (session: Session, tabId: string, sameWorkspaceOnly = false): TabMergeTarget[] => {
-  const source = session.workspaces.find((workspace) => workspace.tabs.some((tab) => tab.id === tabId))
+  const source = findWorkspaceOfTab(session, tabId)
   if (!source) {
     return []
   }
@@ -52,7 +53,7 @@ export const tabMergeTargets = (session: Session, tabId: string, sameWorkspaceOn
 
 export const mergeTabIntoPane = (tabId: string, paneId: string, edge: PaneEdge): void => {
   const { session } = useSessionStore.getState()
-  const source = allTabs(session).find((tab) => tab.id === tabId)
+  const source = tabsOf(session).find((tab) => tab.id === tabId)
   const target = tabHoldingPane(session, paneId)
   if (!source || !target || source.id === target.id) {
     return
@@ -70,16 +71,10 @@ export const mergeTabIntoPane = (tabId: string, paneId: string, edge: PaneEdge):
 }
 
 export const mergeTabIntoTab = (tabId: string, targetTabId: string, placement: MergePlacement): void => {
-  const target = allTabs(useSessionStore.getState().session).find((tab) => tab.id === targetTabId)
+  const target = tabsOf(useSessionStore.getState().session).find((tab) => tab.id === targetTabId)
   if (target) {
     mergeTabIntoPane(tabId, target.active, PLACEMENT_EDGES[placement])
   }
-}
-
-const currentTab = (): Tab | undefined => {
-  const { session } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  return workspace ? activeTab(workspace) : undefined
 }
 
 export const openTabMergePicker = (): void => {

@@ -1,5 +1,6 @@
 using Tily.Core.Git;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Git;
 
@@ -7,7 +8,7 @@ public sealed class GitConflictReaderTests : IDisposable
 {
     private readonly GitSandbox _sandbox = new();
 
-    [Fact]
+    [MacFact]
     public void Read_WhenContentIsBinary_ThenReportsBinaryView()
     {
         CreateConflict("a\0b\n", "ours\0\n", "theirs\0\n");
@@ -17,7 +18,7 @@ public sealed class GitConflictReaderTests : IDisposable
         Assert.Equal(GitConflictView.Binary, file.View);
     }
 
-    [Fact]
+    [MacFact]
     public void Read_WhenContentIsTooLarge_ThenReportsTooLargeView()
     {
         var large = new string('x', GitConflictReader.MaxBytes + 1) + "\n";
@@ -28,7 +29,7 @@ public sealed class GitConflictReaderTests : IDisposable
         Assert.Equal(GitConflictView.TooLarge, file.View);
     }
 
-    [Fact]
+    [MacFact]
     public void Read_WhenOneSideDeleted_ThenReportsPresenceViewWithMissingSide()
     {
         _sandbox.Commit("Base", ("f.txt", "a\n"));
@@ -44,7 +45,7 @@ public sealed class GitConflictReaderTests : IDisposable
         Assert.Equal((GitConflictView.Presence, GitConflictKind.DeletedByUs, false, true), (file.View, file.Kind, file.OursExists, file.TheirsExists));
     }
 
-    [Fact]
+    [MacFact]
     public void RequireConflict_WhenOtherFileIsConflicted_ThenRefusesThisOne()
     {
         CreateConflict("a\n", "ours\n", "theirs\n");

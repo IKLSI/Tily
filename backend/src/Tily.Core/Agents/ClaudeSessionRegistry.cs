@@ -1,7 +1,6 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using Tily.Core.Terminal;
 
 namespace Tily.Core.Agents;
 
@@ -140,16 +139,8 @@ public sealed class ClaudeSessionRegistry
             ? DateTime.UnixEpoch.AddMilliseconds(milliseconds)
             : null;
 
-    private static DateTime? ProcessStartOf(int processId)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(processId);
-            return process.StartTime.ToUniversalTime();
-        }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or Win32Exception or NotSupportedException)
-        {
-            return null;
-        }
-    }
+    private static DateTime? ProcessStartOf(int processId) =>
+        ProcessTree.Find(processId) is { StartTime: > 0 } process
+            ? DateTime.UnixEpoch.AddTicks((long)process.StartTime * TimeSpan.TicksPerMicrosecond)
+            : null;
 }

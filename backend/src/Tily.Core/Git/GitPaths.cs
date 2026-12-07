@@ -17,8 +17,7 @@ public static class GitPaths
         }
 
         string[] arguments = store ? ["hash-object", "-w", "--no-filters", "--stdin-paths"] : ["hash-object", "--stdin-paths"];
-        var hashes = repository.Read(new GitRunOptionsModel(Input: string.Join('\n', files) + "\n"), arguments)
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var hashes = GitText.Lines(repository.Read(new GitRunOptionsModel(Input: string.Join('\n', files) + "\n"), arguments));
         return files.Zip(hashes).ToDictionary(pair => pair.First, pair => pair.Second, StringComparer.Ordinal);
     }
 

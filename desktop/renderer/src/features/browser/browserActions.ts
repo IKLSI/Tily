@@ -1,7 +1,7 @@
 import { bridge } from '../../bridge/bridge'
 import type { BrowserState } from '../../bridge/browserMessages'
 import { BLANK_PAGE, BrowserViewport } from '../../model/browser'
-import { activePane, activeTab, activeWorkspace, createBrowserPane, findPane, isBrowserPane, panesOf, SplitAxis } from '../../model/session'
+import { activePane, activeTab, activeWorkspace, createBrowserPane, findPane, isBrowserPane, panesOf, SplitAxis, findTabOfPane } from '../../model/session'
 import { useBrowserStore } from './browserStore'
 import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
@@ -77,7 +77,7 @@ export const openDevServer = (paneId: string, url: string): void => {
   if (!store.session) {
     return
   }
-  const tab = store.session.workspaces.flatMap((workspace) => workspace.tabs).find((candidate) => panesOf(candidate.tree).some((pane) => pane.id === paneId))
+  const tab = findTabOfPane(store.session, paneId)
   const existing = tab ? panesOf(tab.tree).find((pane) => isBrowserPane(pane) && originOf(pane.url) === originOf(url)) : undefined
   if (existing) {
     store.selectPane(existing.id)

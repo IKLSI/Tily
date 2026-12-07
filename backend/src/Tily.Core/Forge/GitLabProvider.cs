@@ -42,13 +42,13 @@ public sealed partial class GitLabProvider(IForgeCommandRunner runner) : IForgeP
     }
 
     public IReadOnlyList<ForgeUserModel> Members(ForgeRemoteModel remote, string directory) =>
-        ForgeJson.ReadPages(remote, page => Api(remote, directory, $"{Project(remote)}/members/all?{PageQuery(page)}"), Member)
+        ForgeJson.ReadPages(remote, page => Api(remote, directory, $"{Project(remote)}/members/all?{ForgeJson.PageQuery(page)}"), Member)
             .DistinctBy(user => user.Login, StringComparer.OrdinalIgnoreCase)
             .OrderBy(user => user.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
     public IReadOnlyList<ForgeLabelModel> Labels(ForgeRemoteModel remote, string directory) =>
-        ForgeJson.ReadPages(remote, page => Api(remote, directory, $"{Project(remote)}/labels?{PageQuery(page)}"), Label);
+        ForgeJson.ReadPages(remote, page => Api(remote, directory, $"{Project(remote)}/labels?{ForgeJson.PageQuery(page)}"), Label);
 
     public string? DefaultBranch(ForgeRemoteModel remote, string directory)
     {
@@ -65,8 +65,10 @@ public sealed partial class GitLabProvider(IForgeCommandRunner runner) : IForgeP
     public MergeRequestCreatedModel Create(ForgeRemoteModel remote, string directory, MergeRequestInputModel input)
     {
         var warnings = new List<string>();
-        var assignees = UserIds(remote, directory, input.Assignee is { } assignee ? [assignee] : [], warnings);
-        var reviewers = UserIds(remote, directory, input.Reviewers, warnings);
+        IReadOnlyList<string> assigneeLogins = input.Assignee is { } assignee ? [assignee] : [];
+        var ids = UserIds(remote, directory, [.. assigneeLogins, .. input.Reviewers], warnings);
+        var assignees = IdsOf(ids, assigneeLogins);
+        var reviewers = IdsOf(ids, input.Reviewers);
         var request = new Dictionary<string, object>
         {
             ["source_branch"] = input.SourceBranch,
@@ -96,7 +98,7 @@ public sealed partial class GitLabProvider(IForgeCommandRunner runner) : IForgeP
         }
 
         var (number, url) = ForgeJson.ReadObject(output.Output, remote.Host, root => (ForgeJson.Number(root, "iid"), ForgeJson.Text(root, "web_url")));
-        return number > 0 ? new MergeRequestCreatedModel(number, $"!{number}", url, warnings) : throw new ForgeException($"Réponse de {remote.Host} illisible.");
+        return number > 0 ? new MergeRequestCreatedModel(number, $"!{number}", url, warnings, ForgeKind.GitLab) : throw new ForgeException(ForgeErrors.Unreadable(remote.Host));
     }
 
     public MergeRequestDetailModel Get(ForgeRemoteModel remote, string directory, int number)
@@ -112,7 +114,7 @@ public sealed partial class GitLabProvider(IForgeCommandRunner runner) : IForgeP
             var item = Read(root);
             if (item.Number <= 0)
             {
-                throw new ForgeException($"Réponse de {remote.Host} illisible.");
+                throw new ForgeException(ForgeErrors.Unreadable(remote.Host));
             }
 
             var title = item.Draft ? DraftPrefixes().Replace(item.Title, string.Empty) : item.Title;
@@ -124,6 +126,9 @@ public sealed partial class GitLabProvider(IForgeCommandRunner runner) : IForgeP
     {
         var edited = changes.Edited;
         var warnings = new List<string>();
+        IReadOnlyList<string> assigneeLogins = changes.AssigneeChanged && edited.Assignee is { } assignee ? [assignee] : [];
+        IReadOnlyList<string> reviewerLogins = changes.ReviewersChanged ? edited.Reviewers : [];
+        var ids = UserIds(remote, directory, [.. assigneeLogins, .. reviewerLogins], warnings);
         var request = new Dictionary<string, object>();
         if (changes.TitleChanged || changes.DraftChanged)
         {
@@ -142,12 +147,12 @@ public sealed partial class GitLabProvider(IForgeCommandRunner runner) : IForgeP
 
         if (changes.AssigneeChanged)
         {
-            request["assignee_ids"] = UserIds(remote, directory, edited.Assignee is { } assignee ? [assignee] : [], warnings);
+            request["assignee_ids"] = IdsOf(ids, assigneeLogins);
         }
 
         if (changes.ReviewersChanged)
         {
-            request["reviewer_ids"] = UserIds(remote, directory, edited.Reviewers, warnings);
+            request["reviewer_ids"] = IdsOf(ids, reviewerLogins);
         }
 
         if (changes.LabelsChanged)
@@ -162,7 +167,7 @@ public sealed partial class GitLabProvider(IForgeCommandRunner runner) : IForgeP
 
         var output = runner.Run(ForgeKind.GitLab, directory, ["api", MergeRequest(remote, changes.Number), "--method", "PUT", "--input", "-", "--hostname", remote.Host], ForgeJson.Serialize(request));
         return output.Succeeded
-            ? new MergeRequestUpdatedModel(changes.Number, $"!{changes.Number}", changes.Close, warnings)
+            ? new MergeRequestUpdatedModel(changes.Number, $"!{changes.Number}", changes.Close, warnings, ForgeKind.GitLab)
             : throw new ForgeException(ForgeErrors.DescribeRequest(remote, output));
     }
 
@@ -172,17 +177,21 @@ public sealed partial class GitLabProvider(IForgeCommandRunner runner) : IForgeP
 
     private static string MergeRequest(ForgeRemoteModel remote, int number) => $"{Project(remote)}/merge_requests/{number.ToString(CultureInfo.InvariantCulture)}";
 
-    private static string PageQuery(int page) => $"per_page={ForgeJson.PageSize}&page={page.ToString(CultureInfo.InvariantCulture)}";
-
     private ForgeOutputModel Api(ForgeRemoteModel remote, string directory, string path) =>
         runner.Run(ForgeKind.GitLab, directory, ["api", path, "--hostname", remote.Host]);
 
-    private List<int> UserIds(ForgeRemoteModel remote, string directory, IReadOnlyList<string> logins, List<string> warnings)
+    private static List<int> IdsOf(Dictionary<string, int> ids, IEnumerable<string> logins) =>
+        logins.Where(ids.ContainsKey).Select(login => ids[login]).ToList();
+
+    private Dictionary<string, int> UserIds(ForgeRemoteModel remote, string directory, IEnumerable<string> requested, List<string> warnings)
     {
-        var ids = new List<int>();
-        foreach (var login in logins)
+        var logins = requested.Distinct(StringComparer.Ordinal).ToList();
+        var ids = new Dictionary<string, int>(StringComparer.Ordinal);
+        var requests = logins.Select(login => Task.Run(() => Api(remote, directory, $"users?username={Uri.EscapeDataString(login)}"))).ToList();
+        for (var index = 0; index < logins.Count; index++)
         {
-            var output = Api(remote, directory, $"users?username={Uri.EscapeDataString(login)}");
+            var login = logins[index];
+            var output = requests[index].GetAwaiter().GetResult();
             if (!output.Succeeded)
             {
                 throw new ForgeException(ForgeErrors.Describe(remote, output));
@@ -192,7 +201,7 @@ public sealed partial class GitLabProvider(IForgeCommandRunner runner) : IForgeP
                 root.ValueKind == JsonValueKind.Array ? root.EnumerateArray().Select(user => ForgeJson.Number(user, "id")).FirstOrDefault() : 0);
             if (id > 0)
             {
-                ids.Add(id);
+                ids[login] = id;
             }
             else
             {

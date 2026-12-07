@@ -8,6 +8,7 @@ interface TerminalTheme {
   foreground: string
   cursor: string
   selectionBackground: string
+  ansi?: Record<string, string>
 }
 
 export interface AccentScheme {

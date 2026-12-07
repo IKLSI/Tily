@@ -7,17 +7,13 @@ namespace Tily.Host.Bridge;
 
 public sealed class FileExplorerFeed : IDisposable
 {
-    private static readonly TimeSpan ChangeDelay = TimeSpan.FromMilliseconds(150);
-
     private readonly Func<string> _editorCommand;
     private readonly Action<object> _post;
     private readonly BackgroundQueue _queue;
     private readonly BackgroundQueue _searchQueue;
     private CancellationTokenSource _search = new();
-    private readonly Dictionary<string, FileSystemWatcher?> _watchers = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _changed = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DebouncedWatcher?> _watchers = new(StringComparer.Ordinal);
     private readonly object _sync = new();
-    private readonly Timer _changeTimer;
     private readonly ExplorerGitMarks _gitMarks;
 
     public FileExplorerFeed(Func<string> editorCommand, Action<object> post, Action<Exception> onError)
@@ -26,7 +22,6 @@ public sealed class FileExplorerFeed : IDisposable
         _post = post;
         _queue = new BackgroundQueue(onError);
         _searchQueue = new BackgroundQueue(onError);
-        _changeTimer = new Timer(_ => ListChanged());
         _gitMarks = new ExplorerGitMarks(post, onError);
     }
 
@@ -42,31 +37,31 @@ public sealed class FileExplorerFeed : IDisposable
                 _gitMarks.Refresh();
                 break;
             case "files.open":
-                LocalActions.OpenFileInEditor(RequirePath(command), _editorCommand());
+                LocalActions.OpenFileInEditor(command.RequirePath(), _editorCommand());
                 break;
             case "files.openAt":
-                var location = RequirePath(command);
+                var location = command.RequirePath();
                 _queue.Enqueue(() => OpenAt(command.Cwd, location, command.Line, command.Column, command));
                 break;
             case "files.search":
-                var folder = RequirePath(command);
+                var folder = command.RequirePath();
                 var cancellation = RestartSearch();
                 _searchQueue.Enqueue(() => PostProjectFiles(folder, cancellation));
                 break;
             case "files.reveal":
-                LocalActions.RevealInExplorer(RequirePath(command));
+                LocalActions.RevealInExplorer(command.RequirePath());
                 break;
             case "files.create":
-                Create(RequirePath(command), command.Name, command.Kind);
+                Create(command.RequirePath(), command.Name, command.Kind);
                 break;
             case "files.rename":
-                Rename(RequirePath(command), RequireParent(command), command.Name);
+                Rename(command.RequirePath(), RequireParent(command), command.Name);
                 break;
             case "files.delete":
-                Delete(RequirePath(command), RequireParent(command));
+                Delete(command.RequirePath(), RequireParent(command));
                 break;
             default:
-                throw new InvalidOperationException($"Commande inconnue : {command.Type}");
+                throw command.Unknown();
         }
     }
 
@@ -93,45 +88,28 @@ public sealed class FileExplorerFeed : IDisposable
         List(added);
     }
 
-    private FileSystemWatcher? CreateWatcher(string path)
-    {
-        try
-        {
-            FileExplorer.RequireFullPath(path);
-            var watcher = new FileSystemWatcher(path) { NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName };
-            watcher.Created += (_, _) => MarkChanged(path);
-            watcher.Deleted += (_, _) => MarkChanged(path);
-            watcher.Renamed += (_, _) => MarkChanged(path);
-            watcher.Error += (_, _) => MarkChanged(path);
-            watcher.EnableRaisingEvents = true;
-            return watcher;
-        }
-        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or InvalidOperationException)
-        {
-            return null;
-        }
-    }
+    private DebouncedWatcher? CreateWatcher(string path) =>
+        Path.IsPathFullyQualified(path)
+            ? DebouncedWatcher.TryCreate(
+                path,
+                DebouncedWatcher.AllFiles,
+                NotifyFilters.FileName | NotifyFilters.DirectoryName,
+                WatcherChangeTypes.Created | WatcherChangeTypes.Deleted | WatcherChangeTypes.Renamed,
+                () => ListIfWatched(path),
+                true)
+            : null;
 
-    private void MarkChanged(string path)
+    private void ListIfWatched(string path)
     {
         lock (_sync)
         {
-            _changed.Add(path);
+            if (!_watchers.ContainsKey(path))
+            {
+                return;
+            }
         }
 
-        _changeTimer.Change(ChangeDelay, Timeout.InfiniteTimeSpan);
-    }
-
-    private void ListChanged()
-    {
-        List<string> changed;
-        lock (_sync)
-        {
-            changed = _changed.Where(_watchers.ContainsKey).ToList();
-            _changed.Clear();
-        }
-
-        List(changed);
+        List([path]);
     }
 
     private List<string> WatchedPaths()
@@ -225,15 +203,11 @@ public sealed class FileExplorerFeed : IDisposable
             _post(new { type = "files.deleted", path });
         });
 
-    private static string RequirePath(BridgeCommandModel command) =>
-        command.Path ?? throw new InvalidOperationException("Chemin manquant.");
-
     private static string RequireParent(BridgeCommandModel command) =>
         command.Parent ?? throw new InvalidOperationException("Dossier parent manquant.");
 
     public void Dispose()
     {
-        _changeTimer.Dispose();
         _gitMarks.Dispose();
         _search.Cancel();
         _search.Dispose();

@@ -5,13 +5,23 @@ namespace Tily.Host.Bridge;
 
 public sealed class BrowserDriver
 {
-    private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan DefaultCallTimeout = TimeSpan.FromSeconds(30);
 
     private readonly Action<object> _send;
+    private readonly TimeSpan _callTimeout;
     private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonElement>> _pending = new();
     private long _nextId;
 
-    public BrowserDriver(Action<object> send) => _send = send;
+    public BrowserDriver(Action<object> send)
+        : this(send, DefaultCallTimeout)
+    {
+    }
+
+    public BrowserDriver(Action<object> send, TimeSpan callTimeout)
+    {
+        _send = send;
+        _callTimeout = callTimeout;
+    }
 
     public async Task<JsonElement> CallAsync(string operation, string pane, object? arguments = null)
     {
@@ -21,7 +31,7 @@ public sealed class BrowserDriver
         _send(new { type = "host.browser", id, operation, pane, arguments });
         try
         {
-            return await completion.Task.WaitAsync(CallTimeout);
+            return await completion.Task.WaitAsync(_callTimeout);
         }
         catch (TimeoutException)
         {

@@ -1,4 +1,4 @@
-import { createGroupWithIn, dissolveGroupIn, joinGroupIn, leaveGroupIn, moveGroupBeforeIn, moveGroupIn, moveWorkspaceToIn, setAllGroupsCollapsedIn } from '../../features/workspaces/workspaceGroupMutations'
+import { createGroupWithIn, dissolveGroupIn, joinGroupIn, leaveGroupIn, moveGroupBeforeIn, moveGroupIn, moveWorkspaceToIn, setAllGroupsCollapsedIn } from '../workspaceGroupMutations'
 import { CLOSED_TABS_MAX, GROUP_NAME_MAX_CHARS } from '../../model/session'
 import { findGroup } from '../../model/workspaceGroups'
 import { closedTabOf, mutateContent, mutateSession } from './helpers'

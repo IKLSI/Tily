@@ -2,9 +2,19 @@ namespace Tily.Core.Git;
 
 public sealed class GitConfigModel
 {
+    private const string RemotePrefix = "remote.";
+    private const string UrlSuffix = ".url";
+
     private readonly Dictionary<string, string> _values;
 
     private GitConfigModel(Dictionary<string, string> values) => _values = values;
+
+    public IReadOnlyList<string> Remotes() =>
+        _values.Keys
+            .Where(key => key.StartsWith(RemotePrefix, StringComparison.Ordinal) && key.EndsWith(UrlSuffix, StringComparison.Ordinal) && key.Length > RemotePrefix.Length + UrlSuffix.Length)
+            .Select(key => key[RemotePrefix.Length..^UrlSuffix.Length])
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
 
     public static GitConfigModel Parse(string output)
     {

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Tily.Core.Mcp;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Mcp;
 
@@ -9,13 +10,13 @@ public sealed class ClaudeMcpInstallerTests : IDisposable
     private const string Executable = "/Applications/Tily.app/Contents/Resources/backend/tily-mcp";
     private const string ForeignServer = """{ "mcpServers": { "tily": { "command": "autre" } } }""";
 
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "tily-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _directory = new();
     private readonly string _file;
     private readonly ClaudeMcpInstaller _installer;
 
     public ClaudeMcpInstallerTests()
     {
-        _file = Path.Combine(_directory, ".claude.json");
+        _file = Path.Combine(_directory.Path, ".claude.json");
         _installer = new ClaudeMcpInstaller(Executable, _file);
     }
 
@@ -30,7 +31,7 @@ public sealed class ClaudeMcpInstallerTests : IDisposable
         Assert.Equal(Executable, server["command"]!.GetValue<string>());
     }
 
-    [Fact]
+    [MacFact]
     public void Install_WhenOtherKeysAndServersExist_ThenPreservesThem()
     {
         Write("""{ "numStartups": 42, "projects": { "/Users/moi/x": { "allowedTools": [] } }, "mcpServers": { "gitlab": { "command": "gitlab-mcp" } } }""");
@@ -54,7 +55,7 @@ public sealed class ClaudeMcpInstallerTests : IDisposable
         Assert.Equal(ForeignServer, File.ReadAllText(_file));
     }
 
-    [Fact]
+    [MacFact]
     public void Install_WhenDeclaredForAnotherCopy_ThenReplacesCommand()
     {
         Write("""{ "mcpServers": { "tily": { "command": "/Users/moi/Dev/tily-mcp" } } }""");
@@ -84,7 +85,7 @@ public sealed class ClaudeMcpInstallerTests : IDisposable
         Assert.Equal(_file, status.ConfigFile);
     }
 
-    [Fact]
+    [MacFact]
     public void Remove_WhenInstalled_ThenKeepsOtherServers()
     {
         Write("""{ "mcpServers": { "gitlab": { "command": "gitlab-mcp" } } }""");
@@ -119,15 +120,9 @@ public sealed class ClaudeMcpInstallerTests : IDisposable
 
     private void Write(string content)
     {
-        Directory.CreateDirectory(_directory);
+        Directory.CreateDirectory(_directory.Path);
         File.WriteAllText(_file, content);
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_directory))
-        {
-            Directory.Delete(_directory, true);
-        }
-    }
+    public void Dispose() => _directory.Dispose();
 }

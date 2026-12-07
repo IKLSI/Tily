@@ -4,6 +4,7 @@ using System.Text;
 using Tily.Core.Shell;
 using Tily.Core.Terminal;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Terminal;
 
@@ -14,13 +15,13 @@ public sealed class TerminalManagerTests : IDisposable
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(10);
     private const string Escape = "\u001b";
 
-    private readonly string _integration = Path.Combine(Path.GetTempPath(), $"tily-integration-{Guid.NewGuid():N}");
+    private readonly TemporaryDirectory _integration = new("tily-integration");
     private readonly string _home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
-    [Fact]
+    [MacFact]
     public async Task Start_WhenZsh_ThenReportsCurrentDirectoryAndInjectsPaneVariable()
     {
-        using var manager = new TerminalManager(integrationDirectory: _integration);
+        using var manager = new TerminalManager(integrationDirectory: _integration.Path);
         var (session, output, reported) = await StartAsync(manager, "pane-test", ShellCatalog.DefaultShellId);
 
         session.Write(Encoding.UTF8.GetBytes("print -r -- \"TILYVAR|$TILY_PANE_ID|FIN\"\r"));
@@ -29,10 +30,10 @@ public sealed class TerminalManagerTests : IDisposable
         Assert.Equal(Path.TrimEndingDirectorySeparator(_home), Path.TrimEndingDirectorySeparator(reported));
     }
 
-    [Fact]
+    [MacFact]
     public async Task Start_WhenBuildServersNonPersistent_ThenShellSeesBuildVariables()
     {
-        using var manager = new TerminalManager(integrationDirectory: _integration);
+        using var manager = new TerminalManager(integrationDirectory: _integration.Path);
         manager.UpdateSettings(new TerminalSettingsModel(true));
         var (session, output, _) = await StartAsync(manager, "pane-build", ShellCatalog.DefaultShellId);
 
@@ -40,10 +41,10 @@ public sealed class TerminalManagerTests : IDisposable
         await WaitForAsync(() => Text(output).Contains("BUILD|1|0|false|FIN"));
     }
 
-    [Fact]
+    [MacFact]
     public async Task Resize_WhenZshRunning_ThenShellSeesStartAndNewSize()
     {
-        using var manager = new TerminalManager(integrationDirectory: _integration);
+        using var manager = new TerminalManager(integrationDirectory: _integration.Path);
         var (session, output, _) = await StartAsync(manager, "pane-size", ShellCatalog.DefaultShellId);
 
         session.Write(Encoding.UTF8.GetBytes("print -r -- \"SIZE|$(stty size)|FIN\"\r"));
@@ -54,10 +55,10 @@ public sealed class TerminalManagerTests : IDisposable
         await WaitForAsync(() => Text(output).Contains("SIZE|40 120|FIN"));
     }
 
-    [Fact]
+    [MacFact]
     public async Task Write_WhenZshRunsCommand_ThenAnnouncesExecutionEndAndPrompt()
     {
-        using var manager = new TerminalManager(integrationDirectory: _integration);
+        using var manager = new TerminalManager(integrationDirectory: _integration.Path);
         var (session, output, _) = await StartAsync(manager, "pane-osc", ShellCatalog.DefaultShellId);
         var command = Convert.ToBase64String(Encoding.UTF8.GetBytes("false"));
 
@@ -68,10 +69,10 @@ public sealed class TerminalManagerTests : IDisposable
         Assert.Contains($"{Escape}]6973;prompt;", Text(output));
     }
 
-    [Fact]
+    [MacFact]
     public async Task Start_WhenBash_ThenReportsCurrentDirectoryAndCommandEnd()
     {
-        using var manager = new TerminalManager(integrationDirectory: _integration);
+        using var manager = new TerminalManager(integrationDirectory: _integration.Path);
         var (session, output, reported) = await StartAsync(manager, "pane-bash", ShellCatalog.BashShellId);
         var command = Convert.ToBase64String(Encoding.UTF8.GetBytes("true"));
 
@@ -81,14 +82,14 @@ public sealed class TerminalManagerTests : IDisposable
         Assert.Equal(Path.TrimEndingDirectorySeparator(_home), Path.TrimEndingDirectorySeparator(reported));
     }
 
-    [Fact]
+    [MacFact]
     public async Task Stop_WhenChildProcessesRunning_ThenNoneSurvive()
     {
-        using var manager = new TerminalManager(integrationDirectory: _integration);
+        using var manager = new TerminalManager(integrationDirectory: _integration.Path);
         var (session, _, _) = await StartAsync(manager, "pane-job", ShellCatalog.DefaultShellId);
         session.Write(Encoding.UTF8.GetBytes("sleep 300 & sleep 301 &\r"));
-        await WaitForAsync(() => session.ProcessIds().Count >= 3);
-        var processes = session.ProcessIds().Select(OpenProcess).OfType<Process>().ToList();
+        await WaitForAsync(() => session.ProcessIds(new ProcessSnapshotIndex(ProcessTree.Snapshot())).Count >= 3);
+        var processes = session.ProcessIds(new ProcessSnapshotIndex(ProcessTree.Snapshot())).Select(OpenProcess).OfType<Process>().ToList();
 
         manager.Stop("pane-job");
 
@@ -102,10 +103,10 @@ public sealed class TerminalManagerTests : IDisposable
         }
     }
 
-    [Fact]
+    [MacFact]
     public async Task Activity_WhenProgramRunning_ThenListsItWithoutTheShell()
     {
-        using var manager = new TerminalManager(integrationDirectory: _integration);
+        using var manager = new TerminalManager(integrationDirectory: _integration.Path);
         var (session, _, _) = await StartAsync(manager, "pane-activity", ShellCatalog.DefaultShellId);
 
         session.Write(Encoding.UTF8.GetBytes("sleep 300\r"));
@@ -116,10 +117,10 @@ public sealed class TerminalManagerTests : IDisposable
         Assert.DoesNotContain("zsh", activity.Processes);
     }
 
-    [Fact]
+    [MacFact]
     public async Task Write_WhenCtrlC_ThenInterruptsForegroundProgram()
     {
-        using var manager = new TerminalManager(integrationDirectory: _integration);
+        using var manager = new TerminalManager(integrationDirectory: _integration.Path);
         var (session, _, _) = await StartAsync(manager, "pane-ctrl-c", ShellCatalog.DefaultShellId);
         session.Write(Encoding.UTF8.GetBytes("sleep 300\r"));
         await WaitForAsync(() => RunsSleep(manager, "pane-ctrl-c"));
@@ -129,10 +130,10 @@ public sealed class TerminalManagerTests : IDisposable
         Assert.True(await EventuallyAsync(() => !RunsSleep(manager, "pane-ctrl-c")), "Ctrl + C n’a pas interrompu le programme du pane.");
     }
 
-    [Fact]
+    [MacFact]
     public async Task Write_WhenShellExits_ThenReportsExitCode()
     {
-        using var manager = new TerminalManager(integrationDirectory: _integration);
+        using var manager = new TerminalManager(integrationDirectory: _integration.Path);
         var exited = new TaskCompletionSource<uint>();
         manager.Exited += (_, code) => exited.TrySetResult(code);
         var (session, _, _) = await StartAsync(manager, "pane-exit", ShellCatalog.DefaultShellId);
@@ -142,7 +143,7 @@ public sealed class TerminalManagerTests : IDisposable
         Assert.Equal(3u, await exited.Task.WaitAsync(Timeout));
     }
 
-    [Fact]
+    [MacFact]
     public void MergeEnvironment_WhenLaunchAndBuildVariablesShareAKey_ThenBuildVariableWins()
     {
         var launch = new Dictionary<string, string> { ["UseSharedCompilation"] = "true", ["ZDOTDIR"] = "/tmp/zsh" };
@@ -152,7 +153,7 @@ public sealed class TerminalManagerTests : IDisposable
         Assert.Equal(("false", "/tmp/zsh", "1"), (environment["UseSharedCompilation"], environment["ZDOTDIR"], environment["MSBUILDDISABLENODEREUSE"]));
     }
 
-    [Fact]
+    [MacFact]
     public void MergeEnvironment_WhenBuildSettingDisabled_ThenKeepsLaunchEnvironmentOnly()
     {
         var launch = new Dictionary<string, string> { ["ZDOTDIR"] = "/tmp/zsh" };
@@ -162,10 +163,10 @@ public sealed class TerminalManagerTests : IDisposable
         Assert.Equal(["ZDOTDIR"], environment.Keys);
     }
 
-    [Fact]
+    [MacFact]
     public void Activity_WhenPaneUnknown_ThenReportsNothing()
     {
-        using var manager = new TerminalManager(integrationDirectory: _integration);
+        using var manager = new TerminalManager(integrationDirectory: _integration.Path);
 
         var activity = manager.Activity(["pane-inconnu"]);
 
@@ -205,32 +206,9 @@ public sealed class TerminalManagerTests : IDisposable
         }
     }
 
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        var clock = Stopwatch.StartNew();
-        while (!condition())
-        {
-            if (clock.Elapsed > Timeout)
-            {
-                throw new TimeoutException("Condition non remplie dans le délai imparti.");
-            }
+    private static Task WaitForAsync(Func<bool> condition) => Eventually.UntilAsync(condition, Timeout);
 
-            await Task.Delay(100);
-        }
-    }
-
-    private static async Task<bool> EventuallyAsync(Func<bool> condition)
-    {
-        try
-        {
-            await WaitForAsync(condition);
-            return true;
-        }
-        catch (TimeoutException)
-        {
-            return false;
-        }
-    }
+    private static Task<bool> EventuallyAsync(Func<bool> condition) => Eventually.HoldsWithinAsync(condition, Timeout);
 
     private static bool RunsSleep(TerminalManager manager, string paneId) =>
         manager.Activity([paneId]).Any(activity => activity.Processes.Contains("sleep"));
@@ -247,11 +225,5 @@ public sealed class TerminalManagerTests : IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_integration))
-        {
-            Directory.Delete(_integration, true);
-        }
-    }
+    public void Dispose() => _integration.Dispose();
 }

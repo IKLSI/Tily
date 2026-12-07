@@ -36,6 +36,16 @@ public sealed class GitConfigModelTests
     }
 
     [Fact]
+    public void Remotes_WhenRemotesConfigured_ThenListsThemInConfigOrder()
+    {
+        var config = GitConfigModel.Parse("remote.origin.url\ngit@exemple:a.git\0remote.origin.fetch\n+refs/heads/*:refs/remotes/origin/*\0remote.mon.fork.url\n../fork\0branch.main.remote\norigin\0");
+
+        var remotes = config.Remotes();
+
+        Assert.Equal(["origin", "mon.fork"], remotes);
+    }
+
+    [Fact]
     public void Get_WhenKeyWithoutValue_ThenNull()
     {
         var config = GitConfigModel.Parse("branch.main.rebase\0");

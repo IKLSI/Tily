@@ -1,6 +1,6 @@
 import { bridge } from '../../bridge/bridge'
 import { TransferDestination, type ExportedTerminal, type TransferPayload } from '../../bridge/windowMessages'
-import { isBrowserPane, panesOf } from '../../model/session'
+import { allTabs, findWorkspace, isBrowserPane, panesOf, type Workspace } from '../../model/session'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
@@ -32,7 +32,15 @@ const waitForHold = (): Promise<boolean> =>
     })
   })
 
-const allTabIds = (): string[] => useSessionStore.getState().session?.workspaces.flatMap((workspace) => workspace.tabs.map((tab) => tab.id)) ?? []
+const allTabIds = (): string[] => {
+  const { session } = useSessionStore.getState()
+  return session ? allTabs(session).map((tab) => tab.id) : []
+}
+
+const workspaceById = (workspaceId: string): Workspace | undefined => {
+  const { session } = useSessionStore.getState()
+  return session ? findWorkspace(session, workspaceId) : undefined
+}
 
 const transferTabs = async (tabIds: string[], to: TransferDestination): Promise<void> => {
   const session = useSessionStore.getState().session
@@ -95,7 +103,7 @@ export const detachTab = (tabId: string): Promise<void> => {
 }
 
 export const detachWorkspace = (workspaceId: string): Promise<void> => {
-  const workspace = useSessionStore.getState().session?.workspaces.find((candidate) => candidate.id === workspaceId)
+  const workspace = workspaceById(workspaceId)
   if (!workspace) {
     return Promise.resolve()
   }
@@ -107,7 +115,7 @@ export const detachWorkspace = (workspaceId: string): Promise<void> => {
 }
 
 export const attachWorkspace = (workspaceId: string): Promise<void> =>
-  transferTabs(useSessionStore.getState().session?.workspaces.find((candidate) => candidate.id === workspaceId)?.tabs.map((tab) => tab.id) ?? [], TransferDestination.Main)
+  transferTabs(workspaceById(workspaceId)?.tabs.map((tab) => tab.id) ?? [], TransferDestination.Main)
 
 export const attachTab = (tabId: string): Promise<void> => transferTabs([tabId], TransferDestination.Main)
 

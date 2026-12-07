@@ -6,6 +6,10 @@ namespace Tily.Core.Tests.Bridge;
 
 public sealed class PaneOutputBufferTests
 {
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan BlockedProbe = TimeSpan.FromMilliseconds(300);
+    private static readonly byte[] LimitOfOutput = Enumerable.Repeat((byte)'a', (int)PaneOutputBuffer.UnackedCharsLimit).ToArray();
+
     [Fact]
     public void Append_WhenCharacterSplitBetweenReads_ThenDecodedOnce()
     {
@@ -48,5 +52,31 @@ public sealed class PaneOutputBufferTests
         var buffer = new PaneOutputBuffer("pane-1");
 
         Assert.Null(buffer.Take());
+    }
+
+    [Fact]
+    public async Task Append_WhenLimitReached_ThenWaitsUntilAcknowledged()
+    {
+        var buffer = new PaneOutputBuffer("pane-1");
+        var append = Task.Run(() => buffer.Append(LimitOfOutput));
+        await Task.Delay(BlockedProbe);
+        var blocked = !append.IsCompleted;
+
+        buffer.Acknowledge(LimitOfOutput.Length);
+        await append.WaitAsync(Timeout);
+
+        Assert.True(blocked);
+    }
+
+    [Fact]
+    public async Task Append_WhenLimitReachedAfterRelease_ThenDoesNotWait()
+    {
+        var buffer = new PaneOutputBuffer("pane-1");
+        buffer.Release();
+
+        var append = Task.Run(() => buffer.Append(LimitOfOutput));
+
+        await append.WaitAsync(Timeout);
+        Assert.Equal(LimitOfOutput.Length, buffer.Take()?.Length);
     }
 }

@@ -1,9 +1,6 @@
 import { chordKey, formatChord, hasAlt, hasCmd, hasCtrl, hasShift, isFunctionKey, isPrintableKey } from './keyChords'
 
-export const MIN_LEADER_TIMEOUT_SECONDS = 1
-export const MAX_LEADER_TIMEOUT_SECONDS = 60
-
-const CLOSE_WINDOW = 'Alt+F4'
+const QUIT_APPLICATION = 'Cmd+Q'
 const CANCEL_LEADER_KEY = 'Escape'
 const TAB_NUMBER = /^[1-9]$/
 
@@ -11,9 +8,8 @@ const RESERVED_DIRECT: Record<string, string> = {
   'Ctrl+C': 'interrompt le programme du terminal ou copie la sélection',
   'Ctrl+Shift+C': 'copie la sélection du terminal',
   'Ctrl+Shift+V': 'colle dans le terminal',
-  [CLOSE_WINDOW]: 'ferme Tily',
   'Ctrl+Space': 'démarre le Leader',
-  'Cmd+Q': 'quitte Tily',
+  [QUIT_APPLICATION]: 'quitte Tily',
   'Cmd+W': 'ferme la fenêtre',
   'Cmd+H': 'masque Tily',
   'Cmd+M': 'réduit la fenêtre',
@@ -29,7 +25,7 @@ const RESERVED_DIRECT: Record<string, string> = {
   'Shift+Enter': 'insère un retour à la ligne dans un agent',
 }
 
-const RESERVED_LEADER = new Set(['Ctrl+C', 'Ctrl+Shift+C', 'Ctrl+Shift+V', CLOSE_WINDOW])
+const RESERVED_LEADER = new Set(['Ctrl+C', 'Ctrl+Shift+C', 'Ctrl+Shift+V', QUIT_APPLICATION])
 
 export const directProblem = (chord: string): string | null => {
   const shown = formatChord(chord)

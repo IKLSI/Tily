@@ -2,6 +2,7 @@ import { session, WebContentsView, type BrowserWindow, type Rectangle, type WebC
 import { isFiniteNumber, isRecord } from './messageGuards'
 
 const PARTITION = 'persist:browser'
+const AGENT_PARTITION_PREFIX = 'agent-'
 const PROTOCOL_VERSION = '1.3'
 const KEY_BINDING = '__tilyKey'
 const ABORTED = -3
@@ -12,6 +13,22 @@ const HIDDEN_SLEEP_DELAY_MS = 30_000
 const POPUP_FEATURES = /(^|,)\s*(width|height|left|top)\s*=/i
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'file:'])
 const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write'])
+const FORWARDED_CDP_EVENTS = new Set([
+  'Runtime.bindingCalled',
+  'Runtime.consoleAPICalled',
+  'Runtime.exceptionThrown',
+  'Log.entryAdded',
+  'Network.requestWillBeSent',
+  'Network.responseReceived',
+  'Network.loadingFinished',
+  'Network.loadingFailed',
+])
+
+const restrictPermissions = (partition: string): void => {
+  const browserSession = session.fromPartition(partition)
+  browserSession.setPermissionRequestHandler((_contents, permission, callback) => callback(ALLOWED_PERMISSIONS.has(permission)))
+  browserSession.setPermissionCheckHandler((_contents, permission) => ALLOWED_PERMISSIONS.has(permission))
+}
 
 const isAllowedAddress = (url: string): boolean => {
   if (url === BLANK) {
@@ -61,15 +78,13 @@ export class BrowserPanes {
     private readonly window: BrowserWindow,
     private readonly emit: BrowserEmit,
   ) {
-    const browserSession = session.fromPartition(PARTITION)
-    browserSession.setPermissionRequestHandler((_contents, permission, callback) => callback(ALLOWED_PERMISSIONS.has(permission)))
-    browserSession.setPermissionCheckHandler((_contents, permission) => ALLOWED_PERMISSIONS.has(permission))
+    restrictPermissions(PARTITION)
   }
 
   async call(request: BrowserCall): Promise<unknown> {
     const args = request.arguments ?? {}
     if (request.operation === 'create') {
-      await this.create(request.pane)
+      await this.create(request.pane, args.isolated === true)
       return null
     }
 
@@ -168,12 +183,16 @@ export class BrowserPanes {
     }
   }
 
-  private async create(pane: string): Promise<void> {
+  private async create(pane: string, isolated: boolean): Promise<void> {
     if (this.views.has(pane)) {
       return
     }
 
-    const view = new WebContentsView({ webPreferences: { partition: PARTITION, sandbox: true, contextIsolation: true } })
+    const partition = isolated ? `${AGENT_PARTITION_PREFIX}${pane}` : PARTITION
+    if (isolated) {
+      restrictPermissions(partition)
+    }
+    const view = new WebContentsView({ webPreferences: { partition, sandbox: true, contextIsolation: true } })
     view.setBackgroundColor(BACKGROUND)
     view.setVisible(false)
     view.webContents.setBackgroundThrottling(false)
@@ -220,22 +239,21 @@ export class BrowserPanes {
         this.window.webContents.focus()
       }
 
-      this.emit(pane, 'cdp', { method, params })
+      if (FORWARDED_CDP_EVENTS.has(method)) {
+        this.emit(pane, 'cdp', { method, params })
+      }
     })
     this.guard(pane, contents)
   }
 
   private guard(pane: string, contents: WebContents): void {
-    contents.on('will-navigate', (event) => {
+    const refuseDisallowed = (event: { url: string; preventDefault: () => void }) => {
       if (!isAllowedAddress(event.url)) {
         event.preventDefault()
       }
-    })
-    contents.on('will-redirect', (event) => {
-      if (!isAllowedAddress(event.url)) {
-        event.preventDefault()
-      }
-    })
+    }
+    contents.on('will-navigate', refuseDisallowed)
+    contents.on('will-redirect', refuseDisallowed)
     contents.setWindowOpenHandler(({ url, features }) => {
       if (!isAllowedAddress(url)) {
         return { action: 'deny' }

@@ -2,8 +2,9 @@ namespace Tily.Core.Git;
 
 public static class GitSyncCommands
 {
-    private const string HeadsPrefix = "refs/heads/";
     private const string Origin = "origin";
+    private const string PushDefaultKey = "remote.pushDefault";
+    private static readonly TimeSpan AutoFetchTimeout = TimeSpan.FromMinutes(2);
     private static readonly PushAdviceModel ForceAdvice = new("votre branche", "un pull", true);
 
     public static GitOutcomeModel Push(GitRepository repository, bool force, bool confirmed, bool forceAllowed)
@@ -22,12 +23,12 @@ public static class GitSyncCommands
     }
 
     public static GitOutcomeModel PushBranch(GitRepository repository, string branch) =>
-        PushRef(repository, branch, $"{HeadsPrefix}{branch}", false);
+        PushRef(repository, branch, $"{GitRefNames.Heads}{branch}", false);
 
     public static GitOutcomeModel PushUpTo(GitRepository repository, string? name, string? commit)
     {
         var branch = GitNames.RequireBranchName(repository, name);
-        var tip = repository.Resolve($"{HeadsPrefix}{branch}") ?? throw new GitCommandException($"La branche « {branch} » n’existe plus.", string.Empty);
+        var tip = repository.Resolve($"{GitRefNames.Heads}{branch}") ?? throw new GitCommandException($"La branche « {branch} » n’existe plus.", string.Empty);
         var sha = commit is null ? tip : repository.RequireCommit(commit);
         if (sha != tip && !repository.IsAncestor(sha, tip))
         {
@@ -37,7 +38,7 @@ public static class GitSyncCommands
         var advice = branch == repository.CurrentBranch()
             ? ForceAdvice with { ForceOffered = false }
             : new PushAdviceModel($"« {branch} »", $"un checkout de « {branch} » puis un pull", false);
-        return sha == tip ? PushRef(repository, branch, $"{HeadsPrefix}{branch}", false, advice) : PushRef(repository, branch, sha, false, advice, sha);
+        return sha == tip ? PushRef(repository, branch, $"{GitRefNames.Heads}{branch}", false, advice) : PushRef(repository, branch, sha, false, advice, sha);
     }
 
     private static GitOutcomeModel PushRef(GitRepository repository, string branch, string source, bool force, PushAdviceModel? advice = null, string? upTo = null)
@@ -67,7 +68,7 @@ public static class GitSyncCommands
         }
 
         GitRepository.Require(output, "Le push a échoué.");
-        var destination = $"{target.Remote}/{target.Destination[HeadsPrefix.Length..]}";
+        var destination = $"{target.Remote}/{target.Destination[GitRefNames.Heads.Length..]}";
         if (upTo is not null)
         {
             return PartialOutcome(repository, branch, target, destination, GitRepository.Short(upTo));
@@ -137,14 +138,23 @@ public static class GitSyncCommands
             throw new GitCommandException("Aucun dépôt distant configuré : ajoutez-en un avec « git remote add ».", string.Empty);
         }
 
-        GitRepository.Require(repository.Run("fetch", "--all"), "Le fetch a échoué.");
+        return FetchAll(repository, new GitRunOptionsModel());
+    }
+
+    public static GitOutcomeModel AutoFetch(GitRepository repository) =>
+        FetchAll(repository, new GitRunOptionsModel(Timeout: AutoFetchTimeout));
+
+    private static GitOutcomeModel FetchAll(GitRepository repository, GitRunOptionsModel options)
+    {
+        GitRepository.Require(repository.Run(options, "fetch", "--all"), "Le fetch a échoué.");
         return new GitOutcomeModel("Fetch terminé.");
     }
 
     public static GitOutcomeModel PushTag(GitRepository repository, string? name)
     {
         var tag = GitNames.RequireTagName(repository, name);
-        var remote = DefaultRemote(repository, null);
+        var config = repository.ConfigSnapshot();
+        var remote = DefaultRemote(config.Remotes(), config.Get(PushDefaultKey));
         var output = repository.Run("push", "--porcelain", remote, $"refs/tags/{tag}:refs/tags/{tag}");
         if (output.Output.Split('\n').Any(line => line.StartsWith('!')))
         {
@@ -159,8 +169,8 @@ public static class GitSyncCommands
     {
         GitPaths.RequireConfirmation(confirmed);
         var name = GitNames.RequireRevision(reference);
-        var remote = GitRefsReader.RemoteOf(repository.Remotes(), name) ?? throw new GitCommandException($"Branche distante inconnue : « {name} ».", string.Empty);
-        GitRepository.Require(repository.Run("push", "--porcelain", remote, "--delete", $"{HeadsPrefix}{name[(remote.Length + 1)..]}"), $"La suppression de « {name} » a échoué.");
+        var remote = GitRefNames.RemoteOf(repository.Remotes(), name) ?? throw new GitCommandException($"Branche distante inconnue : « {name} ».", string.Empty);
+        GitRepository.Require(repository.Run("push", "--porcelain", remote, "--delete", $"{GitRefNames.Heads}{name[(remote.Length + 1)..]}"), $"La suppression de « {name} » a échoué.");
         return new GitOutcomeModel($"Branche distante « {name} » supprimée.", ClearUndo: true);
     }
 
@@ -169,20 +179,19 @@ public static class GitSyncCommands
         var config = repository.ConfigSnapshot();
         var upstreamRemote = config.Get($"branch.{branch}.remote");
         var merge = config.Get($"branch.{branch}.merge");
-        var pushRemote = config.Get($"branch.{branch}.pushRemote") ?? config.Get("remote.pushDefault");
-        if (upstreamRemote is not null && upstreamRemote != "." && merge is not null && merge.StartsWith(HeadsPrefix, StringComparison.Ordinal))
+        var pushRemote = config.Get($"branch.{branch}.pushRemote") ?? config.Get(PushDefaultKey);
+        if (upstreamRemote is not null && upstreamRemote != "." && merge is not null && merge.StartsWith(GitRefNames.Heads, StringComparison.Ordinal))
         {
             var remote = pushRemote ?? upstreamRemote;
-            return new PushTargetModel(remote, remote == upstreamRemote ? merge : $"{HeadsPrefix}{branch}", false);
+            return new PushTargetModel(remote, remote == upstreamRemote ? merge : $"{GitRefNames.Heads}{branch}", false);
         }
 
-        return new PushTargetModel(DefaultRemote(repository, pushRemote), $"{HeadsPrefix}{branch}", true);
+        return new PushTargetModel(DefaultRemote(config.Remotes(), pushRemote), $"{GitRefNames.Heads}{branch}", true);
     }
 
-    private static string DefaultRemote(GitRepository repository, string? preferred)
+    private static string DefaultRemote(IReadOnlyList<string> remotes, string? preferred)
     {
-        var remotes = repository.Remotes();
-        var remote = preferred ?? repository.Config("remote.pushDefault") ?? (remotes.Contains(Origin) ? Origin : remotes.Count == 1 ? remotes[0] : null);
+        var remote = preferred ?? (remotes.Contains(Origin) ? Origin : remotes.Count == 1 ? remotes[0] : null);
         return remote ?? throw new GitCommandException(
             remotes.Count == 0 ? "Aucun dépôt distant configuré : ajoutez-en un avec « git remote add »." : "Plusieurs dépôts distants et aucun « origin » : faites un premier push au terminal.",
             string.Empty);

@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent } from 'react'
+import { useArmedAfterDelay } from '../../../components/useArmedAfterDelay'
+import { DialogBackdrop } from '../../../components/DialogBackdrop'
+import { useEffect, useRef, type ChangeEvent } from 'react'
 import type { WorktreeRemoval } from '../worktreeStore'
 import { cancelWorktreeRemoval, changeWorktreeRemoval, confirmWorktreeRemoval } from '../worktreeActions'
 import { keepTabInside } from '../../../components/focusTrap'
@@ -13,15 +15,8 @@ interface WorktreeRemoveDialogProps {
 }
 
 const DANGER = `${SETTINGS_BUTTON} border-tily-error text-tily-error hover:bg-tily-green-hover aria-disabled:cursor-default aria-disabled:opacity-50`
-const ARM_DELAY_MS = 600
 const ROW_LABEL = 'flex min-h-[28px] items-center text-tily-sm text-tily-muted'
 const ROW_VALUE = 'flex min-h-[28px] min-w-0 items-center'
-
-const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-  if (event.target === event.currentTarget) {
-    cancelWorktreeRemoval()
-  }
-}
 
 const handleClosePanesChange = (event: ChangeEvent<HTMLInputElement>) => changeWorktreeRemoval({ closePanes: event.target.checked })
 const handleKeepBranchChange = (event: ChangeEvent<HTMLInputElement>) => changeWorktreeRemoval({ keepBranch: event.target.checked })
@@ -31,7 +26,7 @@ export function WorktreeRemoveDialog({ removal }: WorktreeRemoveDialogProps) {
   const { name, path, branch, panes, closePanes, keepBranch, dropDatabase, failure, requestedBy } = removal
   const confirmRef = useRef<HTMLButtonElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
-  const [armed, setArmed] = useState(!requestedBy)
+  const armed = useArmedAfterDelay(Boolean(requestedBy))
   const title = `Supprimer le worktree « ${name} » ?`
 
   useEscapeKey(cancelWorktreeRemoval)
@@ -39,10 +34,6 @@ export function WorktreeRemoveDialog({ removal }: WorktreeRemoveDialogProps) {
   useEffect(() => {
     const initialButton = requestedBy ? cancelRef.current : confirmRef.current
     initialButton?.focus()
-    const timer = requestedBy ? setTimeout(() => setArmed(true), ARM_DELAY_MS) : undefined
-    return () => {
-      clearTimeout(timer)
-    }
   }, [requestedBy])
 
   const handleConfirm = () => {
@@ -52,7 +43,7 @@ export function WorktreeRemoveDialog({ removal }: WorktreeRemoveDialogProps) {
   }
 
   return (
-    <div className="absolute inset-0 z-30 flex items-start justify-center bg-black/30 backdrop-blur-[3px] pt-[12vh]" onPointerDown={handleBackdropPointerDown}>
+    <DialogBackdrop onDismiss={cancelWorktreeRemoval}>
       <div role="alertdialog" aria-label={title} className="flex max-h-[76vh] w-[540px] max-w-[94vw] flex-col rounded-tily-lg border border-tily-line bg-tily-raised shadow-tily-dialog" onKeyDown={keepTabInside}>
         <div className="flex items-baseline justify-between border-b border-tily-line px-4 py-3">
           <h2 className="truncate text-tily-lg font-semibold text-tily-ink">{title}</h2>
@@ -132,6 +123,6 @@ export function WorktreeRemoveDialog({ removal }: WorktreeRemoveDialogProps) {
           </button>
         </div>
       </div>
-    </div>
+    </DialogBackdrop>
   )
 }

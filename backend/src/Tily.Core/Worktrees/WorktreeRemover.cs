@@ -30,8 +30,9 @@ public sealed class WorktreeRemover
             throw new WorktreeException($"Worktree introuvable : {target}", WorktreeSteps.Verification);
         }
 
-        var worktrees = WorktreeLister.List(new GitRepository(_runner, location));
-        var mainRoot = WorktreeTarget.MainRoot(new GitRepository(_runner, location), worktrees);
+        var repository = new GitRepository(_runner, location);
+        var worktrees = WorktreeLister.List(repository);
+        var mainRoot = WorktreeTarget.MainRoot(repository, worktrees);
         if (WorktreeTarget.SamePath(target, mainRoot))
         {
             throw new WorktreeException($"Refus : impossible de supprimer le dépôt principal ({mainRoot}).", WorktreeSteps.Verification);
@@ -39,7 +40,7 @@ public sealed class WorktreeRemover
 
         var entry = worktrees.FirstOrDefault(worktree => WorktreeTarget.SamePath(worktree.Path, target))
             ?? throw new WorktreeException($"Ce dossier n’est pas un worktree de {WorktreeTarget.Project(mainRoot)} : {target}", WorktreeSteps.Verification);
-        var main = GitRepository.Locate(_runner, mainRoot) is { } mainLocation ? new GitRepository(_runner, mainLocation) : new GitRepository(_runner, location);
+        var main = WorktreeTarget.Main(_runner, repository, mainRoot);
         var branch = entry.IsDetached ? null : entry.Branch;
         var replicated = dropDatabase ? WorktreeDatabase.Replicated(target, mainRoot) : null;
         var steps = new List<WorktreeStepModel>();

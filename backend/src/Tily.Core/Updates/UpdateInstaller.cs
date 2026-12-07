@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
+using Tily.Core.Processes;
 
 namespace Tily.Core.Updates;
 
@@ -10,6 +11,8 @@ public static class UpdateInstaller
     private const string BundleExtension = ".app";
     private const string ScriptName = "tily-update.sh";
     private const string Shell = "/bin/sh";
+    private const string Perl = "/usr/bin/perl";
+    private const string DetachProgram = "use POSIX; POSIX::setsid(); exec @ARGV";
     private const string StagedSuffix = ".update";
     private const string Hdiutil = "/usr/bin/hdiutil";
     private const string Ditto = "/usr/bin/ditto";
@@ -19,6 +22,7 @@ public static class UpdateInstaller
     public const string Script = """
         #!/bin/sh
         set -u
+        trap '' HUP TERM INT
         DMG="$1"
         exec </dev/null >"$(dirname "$DMG")/../update.log" 2>&1
         set -x
@@ -137,14 +141,12 @@ public static class UpdateInstaller
 
         var script = Path.Combine(Path.GetDirectoryName(installerPath)!, ScriptName);
         File.WriteAllText(script, Script.ReplaceLineEndings("\n") + "\n");
-        var start = new ProcessStartInfo(Shell)
+        var start = new ProcessStartInfo(Perl)
         {
             UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
+            RedirectStandardInput = true
         };
-        foreach (var argument in new[] { script, installerPath, bundle, ApplicationProcess(processId).ToString() })
+        foreach (var argument in new[] { "-e", DetachProgram, Shell, script, installerPath, bundle, ApplicationProcess(processId).ToString() })
         {
             start.ArgumentList.Add(argument);
         }
@@ -155,23 +157,13 @@ public static class UpdateInstaller
 
     private static string Run(string program, string failure, params string[] arguments)
     {
-        var start = new ProcessStartInfo(program) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var argument in arguments)
+        var result = ProcessRunner.Run(new ProcessRequestModel(program, arguments, StepTimeout));
+        if (result.TimedOut)
         {
-            start.ArgumentList.Add(argument);
-        }
-
-        using var process = Process.Start(start) ?? throw new UpdateException($"{failure}.");
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(StepTimeout))
-        {
-            process.Kill(true);
             throw new UpdateException($"{failure} : délai dépassé.");
         }
 
-        Task.WaitAll(output, error);
-        return process.ExitCode == 0 ? output.Result : throw new UpdateException($"{failure} : {error.Result.Trim()}");
+        return result.ExitCode == 0 ? result.Output : throw new UpdateException($"{failure} : {result.Error.Trim()}");
     }
 
     private static void Detach(string mount)

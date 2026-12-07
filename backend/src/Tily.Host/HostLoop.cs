@@ -23,7 +23,7 @@ public sealed class HostLoop : IDisposable
             _work.Add(work);
             return true;
         }
-        catch (InvalidOperationException)
+        catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException)
         {
             return false;
         }
@@ -77,6 +77,14 @@ public sealed class HostLoop : IDisposable
     public void Dispose()
     {
         Stop();
+        foreach (var timer in _timers.Keys)
+        {
+            if (_timers.TryRemove(timer, out _))
+            {
+                timer.Dispose();
+            }
+        }
+
         _work.Dispose();
     }
 }

@@ -38,13 +38,13 @@ internal sealed class BrowserCommandModel
     public string? Chord { get; init; }
     public string? Expression { get; init; }
     public bool Clear { get; init; }
+    public bool Isolated { get; init; }
     public bool Submit { get; init; }
     public bool Gone { get; init; }
     public int TimeoutMs { get; init; }
     public string? Error { get; init; }
     public JsonElement? Params { get; init; }
     public JsonElement? Result { get; init; }
-    public JsonElement? Key { get; init; }
     public double X { get; init; }
     public double Y { get; init; }
     public double Width { get; init; }

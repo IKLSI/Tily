@@ -1,7 +1,5 @@
-using System.Diagnostics;
 using System.Text.Json;
 using Tily.Core.Browser;
-using Tily.Core.Mcp;
 
 namespace Tily.Host.Bridge;
 
@@ -11,8 +9,7 @@ internal sealed class BrowserView
     private static readonly TimeSpan ErrorsDelay = TimeSpan.FromMilliseconds(250);
     private static readonly string[] ConsoleEvents = [DevToolsConsole.ConsoleApiCalled, DevToolsConsole.ExceptionThrown, DevToolsConsole.EntryAdded];
     private const string BindingCalled = "Runtime.bindingCalled";
-    private static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(300);
-    private static readonly TimeSpan PollDelay = TimeSpan.FromMilliseconds(150);
+    public const string ClosedMessage = "Le pane navigateur a été fermé.";
 
     private readonly BrowserDriver _driver;
     private readonly BrowserCallbacks _callbacks;
@@ -23,8 +20,9 @@ internal sealed class BrowserView
     private bool _visible;
     private string? _keysScriptId;
     private bool _shown;
-    private bool _capturing;
+    private int _offscreenActions;
     private bool _errorsScheduled;
+    private bool _closed;
     private int _lastErrors;
     private int? _lastStatus;
 
@@ -35,9 +33,12 @@ internal sealed class BrowserView
         _driver = driver;
         _loop = loop;
         _callbacks = callbacks;
+        Actions = new BrowserPageActions(this);
     }
 
     public string PaneId { get; }
+    public BrowserPageActions Actions { get; }
+    public bool Closed => _closed;
     public BrowserLog Log { get; } = new();
     public BrowserViewport Viewport { get; private set; }
     public bool Ready { get; private set; }
@@ -47,9 +48,9 @@ internal sealed class BrowserView
     public bool CanGoBack { get; private set; }
     public bool CanGoForward { get; private set; }
 
-    public async Task InitializeAsync(string url, IReadOnlyList<string> shortcutChords)
+    public async Task InitializeAsync(string url, IReadOnlyList<string> shortcutChords, bool isolated)
     {
-        await _driver.SendAsync("create", PaneId);
+        await _driver.SendAsync("create", PaneId, new { isolated });
         foreach (var domain in new[] { "Runtime.enable", "Log.enable", "Network.enable", "Page.enable" })
         {
             await CdpAsync(domain);
@@ -70,7 +71,7 @@ internal sealed class BrowserView
     {
         _bounds = (x, y, width, height);
         _visible = visible;
-        return _capturing ? Task.CompletedTask : LayoutAsync();
+        return _offscreenActions > 0 ? Task.CompletedTask : LayoutAsync();
     }
 
     public async Task SetViewportAsync(BrowserViewport viewport)
@@ -110,123 +111,6 @@ internal sealed class BrowserView
         return result.ValueKind == JsonValueKind.String ? result.GetString() ?? string.Empty : string.Empty;
     }
 
-    public async Task<BrowserCaptureModel> CaptureAsync(BrowserViewport viewport, bool fullPage)
-    {
-        var size = BrowserViewports.Capture(viewport);
-        _capturing = true;
-        try
-        {
-            if (!_visible)
-            {
-                await _driver.SendAsync("layout", PaneId, new { x = OffscreenLeft, y = 0, width = size.Width, height = size.Height, visible = true });
-            }
-
-            await CdpAsync("Emulation.setDeviceMetricsOverride", new { width = size.Width, height = size.Height, deviceScaleFactor = size.Scale, mobile = size.Mobile });
-            await CdpAsync("Runtime.evaluate", new { expression = "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 150))))", awaitPromise = true });
-            var (width, height) = fullPage ? await ContentSizeAsync() : (size.Width, size.Height);
-            var parameters = fullPage
-                ? (object)new { format = "png", captureBeyondViewport = true, clip = new { x = 0, y = 0, width, height, scale = 1 } }
-                : new { format = "png" };
-            var capture = await CdpAsync("Page.captureScreenshot", parameters);
-            var data = capture.GetProperty("data").GetString() ?? string.Empty;
-            return new BrowserCaptureModel(data, width, height, size.Scale, BrowserViewports.Name(viewport), Url, Title);
-        }
-        finally
-        {
-            _capturing = false;
-            await ApplyViewportAsync();
-            await LayoutAsync();
-        }
-    }
-
-    public Task<BrowserSnapshotModel> PageSnapshotAsync() => InteractAsync(async () =>
-    {
-        var value = await RunAgentAsync("window.__tilyAgent.snapshot()");
-        return new BrowserSnapshotModel(
-            value.GetProperty("url").GetString() ?? Url,
-            value.GetProperty("title").GetString() ?? Title,
-            value.GetProperty("count").GetInt32(),
-            value.GetProperty("total").GetInt32(),
-            value.GetProperty("truncated").GetBoolean(),
-            value.GetProperty("text").GetString() ?? string.Empty);
-    });
-
-    public Task<BrowserActionModel> ClickAsync(string reference) => InteractAsync(async () =>
-    {
-        var target = await RunAgentAsync($"window.__tilyAgent.target({Quote(reference)})");
-        var x = target.GetProperty("x").GetDouble();
-        var y = target.GetProperty("y").GetDouble();
-        await CdpAsync("Input.dispatchMouseEvent", new { type = "mouseMoved", x, y });
-        await CdpAsync("Input.dispatchMouseEvent", new { type = "mousePressed", x, y, button = "left", buttons = 1, clickCount = 1 });
-        await CdpAsync("Input.dispatchMouseEvent", new { type = "mouseReleased", x, y, button = "left", buttons = 0, clickCount = 1 });
-        await Task.Delay(SettleDelay);
-        return Acted("click", Describe(target), null);
-    });
-
-    public Task<BrowserActionModel> TypeAsync(string reference, string text, bool clear, bool submit) => InteractAsync(async () =>
-    {
-        var target = await RunAgentAsync($"window.__tilyAgent.focus({Quote(reference)}, {(clear ? "true" : "false")})");
-        await CdpAsync("Input.insertText", new { text });
-        if (submit)
-        {
-            await PressKeyAsync(BrowserKeys.Parse("Enter"));
-        }
-
-        await Task.Delay(SettleDelay);
-        return Acted("type", Describe(target), submit ? "validé avec Entrée" : null);
-    });
-
-    public Task<BrowserActionModel> PressAsync(string chord) => InteractAsync(async () =>
-    {
-        await PressKeyAsync(BrowserKeys.Parse(chord));
-        await Task.Delay(SettleDelay);
-        return Acted("press", null, chord);
-    });
-
-    public Task<BrowserActionModel> SelectOptionAsync(string reference, string option) => InteractAsync(async () =>
-    {
-        var chosen = await RunAgentAsync($"window.__tilyAgent.select({Quote(reference)}, {Quote(option)})");
-        await Task.Delay(SettleDelay);
-        return Acted("select", reference, chosen.GetProperty("selected").GetString());
-    });
-
-    public Task<BrowserWaitModel> WaitForAsync(string? text, string? reference, string? url, bool gone, int timeoutMs) => InteractAsync(async () =>
-    {
-        var condition = JsonSerializer.Serialize(new { text, @ref = reference, url });
-        var clock = Stopwatch.StartNew();
-        while (true)
-        {
-            var met = false;
-            try
-            {
-                met = (await RunAgentAsync($"window.__tilyAgent.check({condition})")).GetBoolean();
-            }
-            catch (InvalidOperationException)
-            {
-            }
-
-            if (met != gone || clock.ElapsedMilliseconds >= timeoutMs)
-            {
-                return new BrowserWaitModel(met != gone, (int)clock.ElapsedMilliseconds, Url, Title);
-            }
-
-            await Task.Delay(PollDelay);
-        }
-    });
-
-    public async Task<BrowserEvaluationModel> EvaluateAsync(string expression)
-    {
-        var response = await CdpAsync("Runtime.evaluate", new { expression, returnByValue = true, awaitPromise = true, userGesture = true });
-        ThrowIfFailed(response);
-        var result = response.GetProperty("result");
-        var type = result.TryGetProperty("type", out var kind) ? kind.GetString() ?? "undefined" : "undefined";
-        var value = result.TryGetProperty("value", out var raw)
-            ? raw.ValueKind == JsonValueKind.String ? raw.GetString() ?? string.Empty : raw.GetRawText()
-            : result.TryGetProperty("description", out var description) ? description.GetString() ?? type : type;
-        var truncated = value.Length > McpBrowser.MaxResultChars;
-        return new BrowserEvaluationModel(truncated ? value[..McpBrowser.MaxResultChars] : value, type, truncated, Url, Title);
-    }
-
     public void Receive(BrowserCommandModel message)
     {
         switch (message.Kind)
@@ -261,9 +145,10 @@ internal sealed class BrowserView
 
     public void Fail()
     {
+        _closed = true;
         foreach (var waiter in _navigations.ToList())
         {
-            waiter.Completion.TrySetException(new InvalidOperationException("Le pane navigateur a été fermé."));
+            waiter.Completion.TrySetException(new InvalidOperationException(ClosedMessage));
         }
     }
 
@@ -303,13 +188,13 @@ internal sealed class BrowserView
             }
             else if (ConsoleEvents.Contains(method))
             {
-                if (DevToolsConsole.Parse(method, parameters.GetRawText()) is { } message)
+                if (DevToolsConsole.Parse(method, parameters) is { } message)
                 {
                     Log.AddConsole(message);
                     PostErrorsIfChanged();
                 }
             }
-            else if (DevToolsNetwork.Events.Contains(method) && _network.Handle(method, parameters.GetRawText()) is { } finished)
+            else if (DevToolsNetwork.Events.Contains(method) && _network.Handle(method, parameters) is { } finished)
             {
                 var entry = Log.AddNetwork(finished.Entry);
                 PostErrorsIfChanged();
@@ -344,7 +229,7 @@ internal sealed class BrowserView
         try
         {
             var result = await CdpAsync("Network.getResponseBody", new { requestId });
-            if (DevToolsNetwork.BodyOf(result.GetRawText()) is { } body)
+            if (DevToolsNetwork.BodyOf(result) is { } body)
             {
                 Log.AttachBody(sequence, body);
             }
@@ -354,71 +239,22 @@ internal sealed class BrowserView
         }
     }
 
-    private async Task<T> InteractAsync<T>(Func<Task<T>> action)
+    public async Task BeginOffscreenActionAsync(BrowserViewportSizeModel size)
     {
-        _capturing = true;
-        try
+        _offscreenActions++;
+        if (!_visible)
         {
-            if (!_visible)
-            {
-                var size = BrowserViewports.Capture(Viewport);
-                await _driver.SendAsync("layout", PaneId, new { x = OffscreenLeft, y = 0, width = size.Width, height = size.Height, visible = true });
-            }
-
-            return await action();
-        }
-        finally
-        {
-            _capturing = false;
-            await LayoutAsync();
+            await _driver.SendAsync("layout", PaneId, new { x = OffscreenLeft, y = 0, width = size.Width, height = size.Height, visible = true });
         }
     }
 
-    private async Task<JsonElement> RunAgentAsync(string call)
+    public Task EndOffscreenActionAsync()
     {
-        var response = await CdpAsync("Runtime.evaluate", new { expression = BrowserAgentScript.Prepare(call), returnByValue = true });
-        ThrowIfFailed(response);
-        return response.GetProperty("result").GetProperty("value");
+        _offscreenActions--;
+        return _offscreenActions > 0 ? Task.CompletedTask : LayoutAsync();
     }
 
-    private static void ThrowIfFailed(JsonElement response)
-    {
-        if (!response.TryGetProperty("exceptionDetails", out var details))
-        {
-            return;
-        }
-
-        var text = details.TryGetProperty("exception", out var exception) && exception.TryGetProperty("description", out var description)
-            ? description.GetString() ?? string.Empty
-            : details.TryGetProperty("text", out var fallback) ? fallback.GetString() ?? string.Empty : string.Empty;
-        var line = text.Split('\n')[0];
-        throw new InvalidOperationException(line.StartsWith("Error: ", StringComparison.Ordinal) ? line[7..] : line);
-    }
-
-    private async Task PressKeyAsync(BrowserKeyModel key)
-    {
-        var type = key.Text is null ? "rawKeyDown" : "keyDown";
-        await CdpAsync("Input.dispatchKeyEvent", new { type, modifiers = key.Modifiers, key = key.Key, code = key.Code, windowsVirtualKeyCode = key.VirtualKeyCode, text = key.Text, unmodifiedText = key.Text });
-        await CdpAsync("Input.dispatchKeyEvent", new { type = "keyUp", modifiers = key.Modifiers, key = key.Key, code = key.Code, windowsVirtualKeyCode = key.VirtualKeyCode });
-    }
-
-    private BrowserActionModel Acted(string action, string? target, string? detail) => new(action, target, detail, Url, Title, Loading, Log.ErrorCount());
-
-    private static string Describe(JsonElement target) =>
-        $"{target.GetProperty("role").GetString()} \"{target.GetProperty("name").GetString()}\"";
-
-    private static string Quote(string value) => JsonSerializer.Serialize(value);
-
-    private async Task<(int Width, int Height)> ContentSizeAsync()
-    {
-        var metrics = await CdpAsync("Page.getLayoutMetrics");
-        var content = metrics.GetProperty("cssContentSize");
-        var width = (int)Math.Ceiling(content.GetProperty("width").GetDouble());
-        var height = (int)Math.Min(Math.Ceiling(content.GetProperty("height").GetDouble()), BrowserCaptureModel.MaxFullPageHeight);
-        return (width, height);
-    }
-
-    private Task ApplyViewportAsync() =>
+    public Task ApplyViewportAsync() =>
         Viewport == BrowserViewport.Mobile
             ? CdpAsync("Emulation.setDeviceMetricsOverride", new { width = 0, height = 0, deviceScaleFactor = 0, mobile = true })
             : CdpAsync("Emulation.clearDeviceMetricsOverride");
@@ -472,7 +308,7 @@ internal sealed class BrowserView
         }
     }
 
-    private async Task<JsonElement> CdpAsync(string method, object? parameters = null) =>
+    public async Task<JsonElement> CdpAsync(string method, object? parameters = null) =>
         await _driver.CallAsync("cdp", PaneId, new { method, @params = parameters ?? new { } });
 
     private void PostErrorsIfChanged()
@@ -489,6 +325,11 @@ internal sealed class BrowserView
     private void PostErrorsNow()
     {
         _errorsScheduled = false;
+        if (_closed)
+        {
+            return;
+        }
+
         var errors = Log.ErrorCount();
         if (errors != _lastErrors)
         {

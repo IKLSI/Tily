@@ -53,6 +53,7 @@ export interface WorktreeSettings {
 
 export type WorktreeHostMessage =
   | { type: 'worktrees.sourcesFound'; request: number; sources: WorktreeSources }
+  | { type: 'worktrees.sourcesFound'; request: number; error: string }
   | { type: 'worktrees.planned'; request: number; plan: WorktreePlan }
   | { type: 'worktrees.listed'; request: number; root?: string; worktrees?: Worktree[]; error?: string }
   | { type: 'worktrees.progress'; request?: number; operation: WorktreeOperation; message: string }

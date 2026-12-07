@@ -1,11 +1,11 @@
 import { bridge } from '../../bridge/bridge'
 import type { HostMessageOf } from '../../bridge/messages'
-import { activePane, activeTab, activeWorkspace, folderName, RightPanelView } from '../../model/session'
+import { activePane, folderName, RightPanelView } from '../../model/session'
 import { openPanelView, revealInFileTree } from '../right-panel/rightPanel'
 import { openPreview } from '../preview/previewActions'
 import { useFilePickerStore } from './filePickerStore'
 import { useHostStore } from '../../stores/hostStore'
-import { useSessionStore } from '../../stores/sessionStore'
+import { currentTab } from '../../stores/sessionSelectors'
 import { focusActivePane, insertPathInActivePane } from './fileExplorerActions'
 
 const SLASH = '/'
@@ -13,12 +13,11 @@ const SLASH = '/'
 const fullPath = (root: string, relative: string): string => (root.endsWith(SLASH) ? `${root}${relative}` : `${root}${SLASH}${relative}`)
 
 export const openFilePicker = (): void => {
-  const { session } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  if (!workspace) {
+  const tab = currentTab()
+  if (!tab) {
     return
   }
-  const folder = activePane(activeTab(workspace)).path
+  const folder = activePane(tab).path
   useFilePickerStore.getState().open(folder)
   bridge.send({ type: 'files.search', path: folder })
 }

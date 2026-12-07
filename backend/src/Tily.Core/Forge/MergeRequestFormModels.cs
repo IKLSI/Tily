@@ -12,7 +12,7 @@ public sealed record MergeRequestInputModel(
     IReadOnlyList<string> Labels,
     bool Draft);
 
-public sealed record MergeRequestCreatedModel(int Number, string Reference, string Url, IReadOnlyList<string> Warnings);
+public sealed record MergeRequestCreatedModel(int Number, string Reference, string Url, IReadOnlyList<string> Warnings, ForgeKind Kind);
 
 public sealed record MergeRequestCommitModel(string Subject, string Body);
 
@@ -48,4 +48,4 @@ public sealed record MergeRequestDetailModel(MergeRequestModel Item, string Titl
 
 public sealed record MergeRequestEditModel(int Number, string Reference, string Url, MergeRequestInputModel Input, IReadOnlyList<ForgeUserModel> Assignees);
 
-public sealed record MergeRequestUpdatedModel(int Number, string Reference, bool Closed, IReadOnlyList<string> Warnings);
+public sealed record MergeRequestUpdatedModel(int Number, string Reference, bool Closed, IReadOnlyList<string> Warnings, ForgeKind Kind);

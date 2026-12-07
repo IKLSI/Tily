@@ -1,17 +1,18 @@
 using Tily.Core.Files;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Files;
 
 public sealed class PreviewLinksTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "tily-links-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _root = new("tily-links");
     private readonly string _readme;
 
     public PreviewLinksTests()
     {
-        Directory.CreateDirectory(Path.Combine(_root, ".git"));
-        Directory.CreateDirectory(Path.Combine(_root, "docs", "guide été"));
+        Directory.CreateDirectory(Path.Combine(_root.Path, ".git"));
+        Directory.CreateDirectory(Path.Combine(_root.Path, "docs", "guide été"));
         _readme = Touch(Path.Combine("docs", "README.md"));
     }
 
@@ -74,7 +75,7 @@ public sealed class PreviewLinksTests : IDisposable
     {
         var exception = Assert.Throws<InvalidOperationException>(() => PreviewLinks.Resolve(_readme, "absent.md"));
 
-        Assert.Equal($"Fichier introuvable : {Path.Combine(_root, "docs", "absent.md")}", exception.Message);
+        Assert.Equal($"Fichier introuvable : {Path.Combine(_root.Path, "docs", "absent.md")}", exception.Message);
     }
 
     [Fact]
@@ -87,10 +88,10 @@ public sealed class PreviewLinksTests : IDisposable
 
     private string Touch(string relative)
     {
-        var path = Path.Combine(_root, relative);
+        var path = Path.Combine(_root.Path, relative);
         File.WriteAllText(path, string.Empty);
         return path;
     }
 
-    public void Dispose() => Directory.Delete(_root, true);
+    public void Dispose() => _root.Dispose();
 }

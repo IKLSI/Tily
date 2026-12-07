@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Tily.Core.Session;
 
 namespace Tily.Core.Shortcuts;
@@ -7,34 +6,14 @@ public sealed class ShortcutSettingsRepository
 {
     public const string FileName = "shortcuts.json";
 
-    private readonly string _filePath;
+    private readonly JsonSettingsFile<ShortcutSettingsModel> _file;
 
-    public ShortcutSettingsRepository(string directory)
-    {
-        Directory.CreateDirectory(directory);
-        _filePath = Path.Combine(directory, FileName);
-    }
+    public ShortcutSettingsRepository(string directory) =>
+        _file = new JsonSettingsFile<ShortcutSettingsModel>(directory, FileName, ShortcutSettingsModel.Default, ShortcutRules.Resolve, ShortcutRules.Overrides);
 
-    public string FilePath => _filePath;
+    public string FilePath => _file.FilePath;
 
-    public ShortcutSettingsModel Load()
-    {
-        if (!File.Exists(_filePath))
-        {
-            var defaults = ShortcutSettingsModel.Default;
-            Save(defaults);
-            return defaults;
-        }
+    public ShortcutSettingsModel Load() => _file.Load();
 
-        try
-        {
-            return ShortcutRules.Resolve(JsonSerializer.Deserialize<ShortcutSettingsModel>(File.ReadAllText(_filePath), SessionRepository.JsonOptions));
-        }
-        catch (JsonException)
-        {
-            return ShortcutSettingsModel.Default;
-        }
-    }
-
-    public void Save(ShortcutSettingsModel settings) => AtomicFile.Write(_filePath, JsonSerializer.Serialize(ShortcutRules.Overrides(settings), SessionRepository.JsonOptions));
+    public void Save(ShortcutSettingsModel settings) => _file.Save(settings);
 }

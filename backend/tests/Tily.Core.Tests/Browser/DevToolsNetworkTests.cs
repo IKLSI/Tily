@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Tily.Core.Browser;
 using Xunit;
 
@@ -5,6 +6,12 @@ namespace Tily.Core.Tests.Browser;
 
 public sealed class DevToolsNetworkTests
 {
+    private static DevToolsNetworkEventModel? Handle(DevToolsNetwork network, string eventName, string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return network.Handle(eventName, document.RootElement);
+    }
+
     private static string Sent(string id, string url, double timestamp, string method = "GET") =>
         $$"""{"requestId":"{{id}}","request":{"url":"{{url}}","method":"{{method}}"},"timestamp":{{timestamp.ToString(System.Globalization.CultureInfo.InvariantCulture)}},"type":"Fetch"}""";
 
@@ -18,10 +25,10 @@ public sealed class DevToolsNetworkTests
     public void Handle_WhenRequestFinishesWithError_ThenEntryWithDurationAndBodyNeeded()
     {
         var network = new DevToolsNetwork();
-        network.Handle(DevToolsNetwork.RequestWillBeSent, Sent("1", "http://localhost:5871/api/fail", 10.0, "POST"));
-        network.Handle(DevToolsNetwork.ResponseReceived, Received("1", 500, "Internal Server Error"));
+        Handle(network, DevToolsNetwork.RequestWillBeSent, Sent("1", "http://localhost:5871/api/fail", 10.0, "POST"));
+        Handle(network, DevToolsNetwork.ResponseReceived, Received("1", 500, "Internal Server Error"));
 
-        var finished = network.Handle(DevToolsNetwork.LoadingFinished, Finished("1", 10.1319));
+        var finished = Handle(network, DevToolsNetwork.LoadingFinished, Finished("1", 10.1319));
 
         Assert.Equal(
             (true, "POST", 500, "Internal Server Error", "application/json", 131.9, false),
@@ -32,10 +39,10 @@ public sealed class DevToolsNetworkTests
     public void Handle_WhenRequestSucceeds_ThenNoBodyNeeded()
     {
         var network = new DevToolsNetwork();
-        network.Handle(DevToolsNetwork.RequestWillBeSent, Sent("1", "http://localhost:5871/api/ok", 1));
-        network.Handle(DevToolsNetwork.ResponseReceived, Received("1", 200));
+        Handle(network, DevToolsNetwork.RequestWillBeSent, Sent("1", "http://localhost:5871/api/ok", 1));
+        Handle(network, DevToolsNetwork.ResponseReceived, Received("1", 200));
 
-        var finished = network.Handle(DevToolsNetwork.LoadingFinished, Finished("1", 1.01));
+        var finished = Handle(network, DevToolsNetwork.LoadingFinished, Finished("1", 1.01));
 
         Assert.False(finished!.NeedsBody);
     }
@@ -44,9 +51,9 @@ public sealed class DevToolsNetworkTests
     public void Handle_WhenLoadingFails_ThenFailedWithError()
     {
         var network = new DevToolsNetwork();
-        network.Handle(DevToolsNetwork.RequestWillBeSent, Sent("2", "http://127.0.0.1:9/down", 1));
+        Handle(network, DevToolsNetwork.RequestWillBeSent, Sent("2", "http://127.0.0.1:9/down", 1));
 
-        var finished = network.Handle(DevToolsNetwork.LoadingFailed, """{"requestId":"2","timestamp":1.02,"type":"Fetch","errorText":"net::ERR_CONNECTION_REFUSED","canceled":false}""");
+        var finished = Handle(network, DevToolsNetwork.LoadingFailed, """{"requestId":"2","timestamp":1.02,"type":"Fetch","errorText":"net::ERR_CONNECTION_REFUSED","canceled":false}""");
 
         Assert.Equal((true, "net::ERR_CONNECTION_REFUSED", true), (finished!.Entry.Failed, finished.Entry.Error, finished.Entry.IsError));
     }
@@ -55,9 +62,9 @@ public sealed class DevToolsNetworkTests
     public void Handle_WhenRequestCanceled_ThenNotAnError()
     {
         var network = new DevToolsNetwork();
-        network.Handle(DevToolsNetwork.RequestWillBeSent, Sent("3", "http://localhost:5871/api/slow", 1));
+        Handle(network, DevToolsNetwork.RequestWillBeSent, Sent("3", "http://localhost:5871/api/slow", 1));
 
-        var finished = network.Handle(DevToolsNetwork.LoadingFailed, """{"requestId":"3","timestamp":1.5,"errorText":"net::ERR_ABORTED","canceled":true}""");
+        var finished = Handle(network, DevToolsNetwork.LoadingFailed, """{"requestId":"3","timestamp":1.5,"errorText":"net::ERR_ABORTED","canceled":true}""");
 
         Assert.Equal((false, "annulée"), (finished!.Entry.IsError, finished.Entry.Error));
     }
@@ -66,10 +73,10 @@ public sealed class DevToolsNetworkTests
     public void Handle_WhenRedirected_ThenRedirectHopRecordedAndNewRequestTracked()
     {
         var network = new DevToolsNetwork();
-        network.Handle(DevToolsNetwork.RequestWillBeSent, Sent("4", "http://localhost:5871/ancien", 1));
+        Handle(network, DevToolsNetwork.RequestWillBeSent, Sent("4", "http://localhost:5871/ancien", 1));
 
-        var hop = network.Handle(DevToolsNetwork.RequestWillBeSent, """{"requestId":"4","request":{"url":"http://localhost:5871/nouveau","method":"GET"},"timestamp":1.01,"redirectResponse":{"status":302,"statusText":"Found"}}""");
-        var final = network.Handle(DevToolsNetwork.LoadingFinished, Finished("4", 1.02));
+        var hop = Handle(network, DevToolsNetwork.RequestWillBeSent, """{"requestId":"4","request":{"url":"http://localhost:5871/nouveau","method":"GET"},"timestamp":1.01,"redirectResponse":{"status":302,"statusText":"Found"}}""");
+        var final = Handle(network, DevToolsNetwork.LoadingFinished, Finished("4", 1.02));
 
         Assert.Equal(("http://localhost:5871/ancien", 302, "http://localhost:5871/nouveau"), (hop!.Entry.Url, hop.Entry.Status, final!.Entry.Url));
     }
@@ -78,9 +85,9 @@ public sealed class DevToolsNetworkTests
     public void Handle_WhenDataUrl_ThenIgnored()
     {
         var network = new DevToolsNetwork();
-        network.Handle(DevToolsNetwork.RequestWillBeSent, Sent("5", "data:image/png;base64,AAAA", 1));
+        Handle(network, DevToolsNetwork.RequestWillBeSent, Sent("5", "data:image/png;base64,AAAA", 1));
 
-        var finished = network.Handle(DevToolsNetwork.LoadingFinished, Finished("5", 1.1));
+        var finished = Handle(network, DevToolsNetwork.LoadingFinished, Finished("5", 1.1));
 
         Assert.Null(finished);
     }
@@ -91,12 +98,13 @@ public sealed class DevToolsNetworkTests
         var network = new DevToolsNetwork();
         for (var index = 0; index <= DevToolsNetwork.MaxPending; index++)
         {
-            network.Handle(DevToolsNetwork.RequestWillBeSent, Sent($"r{index}", $"http://localhost/{index}", 1));
+            Handle(network, DevToolsNetwork.RequestWillBeSent, Sent($"r{index}", $"http://localhost/{index}", 1));
         }
 
-        var forgotten = network.Handle(DevToolsNetwork.LoadingFinished, Finished("r0", 2));
+        var forgotten = Handle(network, DevToolsNetwork.LoadingFinished, Finished("r0", 2));
+        var kept = Handle(network, DevToolsNetwork.LoadingFinished, Finished("r1", 2));
 
-        Assert.Equal((DevToolsNetwork.MaxPending, (DevToolsNetworkEventModel?)null), (network.PendingCount, forgotten));
+        Assert.Equal((false, true), (forgotten is not null, kept is not null));
     }
 
     [Theory]
@@ -104,7 +112,9 @@ public sealed class DevToolsNetworkTests
     [InlineData("""{"body":"AAAAAAAA","base64Encoded":true}""", "(contenu binaire, 6 octets)")]
     public void BodyOf_WhenResponseBody_ThenTextOrBinaryLabel(string json, string expected)
     {
-        var body = DevToolsNetwork.BodyOf(json);
+        using var document = JsonDocument.Parse(json);
+
+        var body = DevToolsNetwork.BodyOf(document.RootElement);
 
         Assert.Equal(expected, body);
     }

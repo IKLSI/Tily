@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Tily.Core.Agents;
+using Tily.Core.Mcp;
 using Tily.Core.Terminal;
 
 namespace Tily.Host.Bridge;
@@ -7,14 +8,14 @@ namespace Tily.Host.Bridge;
 public sealed class AgentStateFeed : IDisposable
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan ChangeDelay = TimeSpan.FromMilliseconds(150);
+    private const string StateFiles = "*.json";
 
     private readonly TerminalManager _terminals;
     private readonly Action<object> _post;
     private readonly AgentStateRepository _states;
     private readonly AgentMonitor _monitor;
-    private readonly FileSystemWatcher _watcher;
     private readonly object _refreshLock = new();
+    private DebouncedWatcher? _watcher;
     private Timer? _timer;
     private int _changePending;
     private bool _disposed;
@@ -29,14 +30,9 @@ public sealed class AgentStateFeed : IDisposable
         Directory.CreateDirectory(_states.Directory);
         _monitor = new AgentMonitor(_states, new ClaudeSessionRegistry(ClaudeSessionRegistry.DefaultDirectory()));
         Hooks = new ClaudeHooksInstaller(ScriptPath);
-        _watcher = new FileSystemWatcher(_states.Directory, "*.json") { NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName };
-        _watcher.Changed += HandleFileChanged;
-        _watcher.Created += HandleFileChanged;
-        _watcher.Deleted += HandleFileChanged;
-        _watcher.EnableRaisingEvents = true;
     }
 
-    public string ScriptPath { get; } = ClaudeHooksInstaller.DefaultExecutable();
+    public string ScriptPath { get; } = McpExecutable.DefaultPath();
 
     public string StateDirectory => _states.Directory;
 
@@ -54,17 +50,24 @@ public sealed class AgentStateFeed : IDisposable
         return new { script = ScriptPath, stateDirectory = StateDirectory, settingsFile = status.SettingsFile, hooksInstalled = status.Installed };
     }
 
-    public void Start() => _timer = new Timer(_ => Refresh(), null, PollInterval, PollInterval);
+    public void Start()
+    {
+        _timer = new Timer(_ => Refresh(), null, PollInterval, PollInterval);
+        _watcher = new DebouncedWatcher(
+            _states.Directory,
+            StateFiles,
+            NotifyFilters.LastWrite | NotifyFilters.FileName,
+            WatcherChangeTypes.Changed | WatcherChangeTypes.Created | WatcherChangeTypes.Deleted,
+            Refresh);
+    }
 
     public void Forget(string paneId) => _states.Delete(paneId);
-
-    private void HandleFileChanged(object sender, FileSystemEventArgs args) => ScheduleSoon();
 
     private void ScheduleSoon()
     {
         if (Interlocked.Exchange(ref _changePending, 1) == 0)
         {
-            _timer?.Change(ChangeDelay, PollInterval);
+            _timer?.Change(DebouncedWatcher.ChangeDelay, PollInterval);
         }
     }
 
@@ -104,7 +107,7 @@ public sealed class AgentStateFeed : IDisposable
 
     public void Dispose()
     {
-        _watcher.Dispose();
+        _watcher?.Dispose();
         _timer?.Dispose();
         lock (_refreshLock)
         {

@@ -11,4 +11,6 @@ public sealed class WorktreeException : Exception
     public string Step { get; }
 
     public string Output { get; }
+
+    public string? OutputOrNull => Output.Length > 0 ? Output : null;
 }

@@ -1,17 +1,18 @@
 using System.Text.Json;
 using Tily.Core.Agents;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Agents;
 
 public sealed class PreviewRequestRepositoryTests : IDisposable
 {
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "tily-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _directory = new();
     private readonly PreviewRequestRepository _repository;
 
     public PreviewRequestRepositoryTests()
     {
-        _repository = new PreviewRequestRepository(_directory);
+        _repository = new PreviewRequestRepository(_directory.Path);
         Directory.CreateDirectory(_repository.Directory);
     }
 
@@ -31,7 +32,7 @@ public sealed class PreviewRequestRepositoryTests : IDisposable
     public void TakeAll_WhenFileIsNotHtmlOrMissing_ThenIgnoresAndDeletesIt()
     {
         Request("texte.json", "pane-1", Page("notes.txt"));
-        Request("absent.json", "pane-1", Path.Combine(_directory, "absent.html"));
+        Request("absent.json", "pane-1", Path.Combine(_directory.Path, "absent.html"));
         Request("relatif.json", "pane-1", "plan.html");
         File.WriteAllText(Path.Combine(_repository.Directory, "illisible.json"), "{ oops");
 
@@ -64,7 +65,7 @@ public sealed class PreviewRequestRepositoryTests : IDisposable
 
     private string Page(string name)
     {
-        var path = Path.Combine(_directory, name);
+        var path = Path.Combine(_directory.Path, name);
         File.WriteAllText(path, "<h1>Plan</h1>");
         return path;
     }
@@ -72,11 +73,5 @@ public sealed class PreviewRequestRepositoryTests : IDisposable
     private void Request(string name, string paneId, string path) =>
         File.WriteAllText(Path.Combine(_repository.Directory, name), JsonSerializer.Serialize(new { pane = paneId, path }));
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_directory))
-        {
-            Directory.Delete(_directory, true);
-        }
-    }
+    public void Dispose() => _directory.Dispose();
 }

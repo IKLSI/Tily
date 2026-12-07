@@ -14,6 +14,25 @@ public static class ProcessTree
 
     private const int ListMargin = 64;
     private const int MaxAncestorDepth = 256;
+    private const long RecentSnapshotMilliseconds = 500;
+    private static readonly Lock RecentLock = new();
+    private static (long TakenAt, ProcessSnapshotIndex Index)? _recent;
+
+    public static ProcessSnapshotIndex RecentIndex()
+    {
+        lock (RecentLock)
+        {
+            var now = Environment.TickCount64;
+            if (_recent is { } recent && now - recent.TakenAt < RecentSnapshotMilliseconds)
+            {
+                return recent.Index;
+            }
+
+            var index = new ProcessSnapshotIndex(Snapshot());
+            _recent = (now, index);
+            return index;
+        }
+    }
 
     public static IReadOnlyList<ProcessEntryModel> Snapshot()
     {
@@ -39,17 +58,11 @@ public static class ProcessTree
         return entries;
     }
 
-    public static uint? TerminalDeviceOf(IReadOnlyList<ProcessEntryModel> snapshot, int rootId) =>
-        TerminalDeviceOf(snapshot.FirstOrDefault(entry => entry.Id == rootId));
-
     public static uint? TerminalDeviceOf(ProcessSnapshotIndex index, int rootId) =>
         TerminalDeviceOf(index.Find(rootId));
 
     public static uint? TerminalDeviceOf(ProcessEntryModel? root) =>
         root is { TerminalDevice: not (0 or NoTerminal) } ? root.TerminalDevice : null;
-
-    public static IReadOnlyList<ProcessEntryModel> Members(IReadOnlyList<ProcessEntryModel> snapshot, int rootId, uint? knownTerminalDevice = null) =>
-        Members(new ProcessSnapshotIndex(snapshot), rootId, knownTerminalDevice);
 
     public static IReadOnlyList<ProcessEntryModel> Members(ProcessSnapshotIndex index, int rootId, uint? knownTerminalDevice = null)
     {
@@ -78,9 +91,9 @@ public static class ProcessTree
         return members.Values.OrderBy(entry => entry.Id).ToList();
     }
 
-    public static IReadOnlyList<ProcessEntryModel> Foreground(IReadOnlyList<ProcessEntryModel> snapshot, int rootId, IReadOnlyList<ProcessEntryModel> members)
+    public static IReadOnlyList<ProcessEntryModel> Foreground(ProcessSnapshotIndex index, int rootId, IReadOnlyList<ProcessEntryModel> members)
     {
-        var root = snapshot.FirstOrDefault(entry => entry.Id == rootId);
+        var root = index.Find(rootId);
         if (root is null)
         {
             return members;
@@ -99,9 +112,6 @@ public static class ProcessTree
         && current.Id == known.Id
         && current.StartTime == known.StartTime
         && (current.TerminalDevice == known.TerminalDevice || current.ParentId == known.ParentId || current.ProcessGroup == known.ProcessGroup);
-
-    public static bool Contains(IReadOnlyList<ProcessEntryModel> snapshot, int rootId, int processId, uint? knownTerminalDevice = null) =>
-        processId == rootId || Members(snapshot, rootId, knownTerminalDevice).Any(entry => entry.Id == processId);
 
     public static bool ContainsLive(int rootId, int processId, uint? terminalDevice)
     {

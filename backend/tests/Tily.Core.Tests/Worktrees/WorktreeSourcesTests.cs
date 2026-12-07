@@ -1,6 +1,7 @@
 using Tily.Core.Tests.Git;
 using Tily.Core.Worktrees;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Worktrees;
 
@@ -20,7 +21,7 @@ public sealed class WorktreeSourcesTests : IDisposable
         _repository = Repository(Path.Combine(_project, "app-starter-kit"));
     }
 
-    [Fact]
+    [MacFact]
     public void Resolve_WhenProjectHasNestedRepository_ThenSelectsIt()
     {
         var sources = Resolve(_project, true);
@@ -28,7 +29,7 @@ public sealed class WorktreeSourcesTests : IDisposable
         Assert.Equal(_repository, sources.Selected);
     }
 
-    [Fact]
+    [MacFact]
     public void Resolve_WhenRepositoryRemembered_ThenSelectsItBeforeDetectedOne()
     {
         var other = Repository(Path.Combine(_project, "autre"));
@@ -38,7 +39,7 @@ public sealed class WorktreeSourcesTests : IDisposable
         Assert.Equal((other, other), (sources.Selected, sources.DefaultRepository));
     }
 
-    [Fact]
+    [MacFact]
     public void Resolve_WhenRememberedRepositoryMissing_ThenFallsBackToDetectedOne()
     {
         var sources = Resolve(_project, true, Path.Combine(_project, "disparu"));
@@ -46,7 +47,7 @@ public sealed class WorktreeSourcesTests : IDisposable
         Assert.Equal(_repository, sources.DefaultRepository);
     }
 
-    [Fact]
+    [MacFact]
     public void Resolve_WhenStartedFromWorktree_ThenSelectsMainRepositoryOfItsProject()
     {
         var worktree = Path.Combine(_worktrees, "app-starter-kit-vue");
@@ -57,7 +58,7 @@ public sealed class WorktreeSourcesTests : IDisposable
         Assert.Equal((WorktreeLister.NormalizePath(_project), _repository), (sources.Project, sources.Selected));
     }
 
-    [Fact]
+    [MacFact]
     public void Resolve_WhenStartedFromRepositoryOutsideRemembered_ThenKeepsRepositoryOfPath()
     {
         var other = Repository(Path.Combine(_project, "autre"));
@@ -67,7 +68,7 @@ public sealed class WorktreeSourcesTests : IDisposable
         Assert.Equal(_repository, sources.Selected);
     }
 
-    [Fact]
+    [MacFact]
     public void ProjectOf_WhenFolderDeepInProjectsRoot_ThenReturnsFirstLevelFolder()
     {
         var project = WorktreeSources.ProjectOf(Path.Combine(_project, "app-starter-kit", "src"), _projectsRoot, _worktrees);
@@ -75,7 +76,7 @@ public sealed class WorktreeSourcesTests : IDisposable
         Assert.Equal(WorktreeLister.NormalizePath(_project), project);
     }
 
-    [Fact]
+    [MacFact]
     public void ProjectOf_WhenFolderOutsideProjectsRoot_ThenReturnsFolderItself()
     {
         var outside = Path.Combine(_sandbox.Root, "ailleurs");

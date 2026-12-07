@@ -82,6 +82,7 @@ export interface MergeRequestCreated {
   reference: string
   url: string
   warnings: string[]
+  kind: ForgeKind
 }
 
 interface BranchPublication {
@@ -115,6 +116,7 @@ export interface MergeRequestUpdated {
   reference: string
   closed: boolean
   warnings: string[]
+  kind: ForgeKind
 }
 
 export interface MergeRequestFormData {

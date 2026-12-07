@@ -1,5 +1,6 @@
 using Tily.Core.Git;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Git;
 
@@ -16,7 +17,7 @@ public sealed class GitHistoryCommandsTests : IDisposable
         _sandbox.Commit("Main", ("conflit.txt", "main\n"));
     }
 
-    [Fact]
+    [MacFact]
     public void Merge_WhenConflict_ThenReportsPendingOperationAndConflicts()
     {
         CreateConflict();
@@ -29,7 +30,7 @@ public sealed class GitHistoryCommandsTests : IDisposable
         Assert.Equal([new GitConflictModel("conflit.txt", GitConflictKind.BothModified)], _sandbox.Repository.Status().Conflicts);
     }
 
-    [Fact]
+    [MacFact]
     public void Abort_WhenMergeInProgress_ThenRestoresBranch()
     {
         CreateConflict();
@@ -43,7 +44,7 @@ public sealed class GitHistoryCommandsTests : IDisposable
         Assert.Equal(head, _sandbox.Head());
     }
 
-    [Fact]
+    [MacFact]
     public void Resolve_WhenMarkersRemain_ThenRefusesWithCode()
     {
         CreateConflict();
@@ -54,7 +55,7 @@ public sealed class GitHistoryCommandsTests : IDisposable
         Assert.Equal(GitFailureCode.ConflictMarkers, exception.Code);
     }
 
-    [Fact]
+    [MacFact]
     public void ContinueThenUndo_WhenConflictResolved_ThenMergeCommitThenBack()
     {
         CreateConflict();
@@ -73,7 +74,7 @@ public sealed class GitHistoryCommandsTests : IDisposable
         Assert.Equal("main\n", _sandbox.Read("conflit.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void UndoHardReset_WhenLocalChangesExisted_ThenRestoresCommitAndChanges()
     {
         var first = _sandbox.Commit("Un", ("a.txt", "1\n"));
@@ -89,7 +90,7 @@ public sealed class GitHistoryCommandsTests : IDisposable
         Assert.Equal("local\n", _sandbox.Read("a.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void UndoMixedReset_WhenFilesWereStaged_ThenRestoresIndex()
     {
         var first = _sandbox.Commit("Un", ("a.txt", "1\n"));
@@ -103,7 +104,7 @@ public sealed class GitHistoryCommandsTests : IDisposable
         Assert.Equal(["b.txt"], _sandbox.Repository.Status().Staged.Select(change => change.Path));
     }
 
-    [Fact]
+    [MacFact]
     public void Reset_WhenHardNotConfirmed_ThenRefuses()
     {
         var first = _sandbox.Commit("Un", ("a.txt", "1\n"));
@@ -114,7 +115,7 @@ public sealed class GitHistoryCommandsTests : IDisposable
         Assert.Equal(second, _sandbox.Head());
     }
 
-    [Fact]
+    [MacFact]
     public void CherryPick_WhenCommitFromOtherBranch_ThenAppliesItAndUndoRemovesIt()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -132,7 +133,7 @@ public sealed class GitHistoryCommandsTests : IDisposable
         Assert.False(_sandbox.Exists("f.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void CherryPick_WhenMergeCommit_ThenAppliesChangesFromFirstParent()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -149,7 +150,7 @@ public sealed class GitHistoryCommandsTests : IDisposable
         Assert.Equal((true, false), (_sandbox.Exists("f.txt"), _sandbox.Exists("i.txt")));
     }
 
-    [Fact]
+    [MacFact]
     public void Revert_WhenPastCommit_ThenUndoesItsChangesAndUndoRestoresHead()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -166,7 +167,7 @@ public sealed class GitHistoryCommandsTests : IDisposable
         Assert.True(_sandbox.Exists("f.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void Revert_WhenChangesAlreadyUndone_ThenExplainsNothingToDo()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -180,7 +181,7 @@ public sealed class GitHistoryCommandsTests : IDisposable
         Assert.Equal(head, _sandbox.Head());
     }
 
-    [Fact]
+    [MacFact]
     public void Rebase_WhenBranchBehind_ThenReplaysCommitsAndUndoRestoresTip()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -199,7 +200,7 @@ public sealed class GitHistoryCommandsTests : IDisposable
         Assert.Equal("feature", _sandbox.Branch());
     }
 
-    [Fact]
+    [MacFact]
     public void Rebase_WhenConflict_ThenStopsAndContinueFinishes()
     {
         CreateConflict();
@@ -217,7 +218,7 @@ public sealed class GitHistoryCommandsTests : IDisposable
         Assert.Equal("feature", _sandbox.Branch());
     }
 
-    [Fact]
+    [MacFact]
     public void SwitchToCommit_WhenDetached_ThenUndoReturnsToBranch()
     {
         var first = _sandbox.Commit("Un", ("a.txt", "1\n"));
@@ -231,7 +232,7 @@ public sealed class GitHistoryCommandsTests : IDisposable
         Assert.Equal("main", _sandbox.Branch());
     }
 
-    [Fact]
+    [MacFact]
     public void Undo_WhenRepositoryChangedSince_ThenRefuses()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));

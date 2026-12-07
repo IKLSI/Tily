@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react'
 import type { Pane } from '../../../model/session'
 import { handleTerminalKey } from '../../keyboard/shortcuts'
+import { modalOpen } from '../../../app/modalState'
 import { useUiStore } from '../../../stores/uiStore'
 import { copyPaneSelection, focusPane, hasPaneAgent, hasPaneSelection, insertAgentLineBreak, isMouseTrackedByProgram, isPaneOnAlternateScreen, pasteIntoPane, pasteTextIntoPane } from '../terminalActions'
 import { terminalRegistry } from '../terminalRegistry'
@@ -64,9 +65,9 @@ export function TerminalPane({ pane, active, onFocus, onContextMenu }: TerminalP
   }, [pane.id])
 
   useEffect(() => {
-    const { renamingWorkspaceId, renamingTabId, paletteOpen, projectPickerOpen, settingsOpen, closeConfirmation } = useUiStore.getState()
+    const { renamingWorkspaceId, renamingTabId } = useUiStore.getState()
     const focusAlreadyInPane = Boolean(hostRef.current?.closest(PANE_SELECTOR)?.contains(document.activeElement))
-    if (active && !focusAlreadyInPane && !renamingWorkspaceId && !renamingTabId && !paletteOpen && !projectPickerOpen && !settingsOpen && !closeConfirmation) {
+    if (active && !focusAlreadyInPane && !renamingWorkspaceId && !renamingTabId && !modalOpen()) {
       focusPane(pane.id)
     }
   }, [active, pane.id])

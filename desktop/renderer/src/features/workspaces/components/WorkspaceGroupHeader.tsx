@@ -9,7 +9,8 @@ import { CommandNoticeIcon } from '../../terminal/components/CommandNoticeIcon'
 import { useCommandStore } from '../../terminal/commandStore'
 import { workspacesCommandNotice } from '../../terminal/commandNotices'
 import { beginGroupDrag } from './workspaceDrag'
-import { COLLAPSE_KEY, EXPAND_KEY, isMenuKey, MOVE_KEYS, PANEL_DROP_LINE, PANEL_HOVER_BUTTON, panelFiltered, type GroupMenuRequest, type WorkspacePanelActions } from './workspacePanel'
+import { COLLAPSE_KEY, EXPAND_KEY, MOVE_KEYS, PANEL_DROP_LINE, PANEL_HOVER_BUTTON, panelFiltered, type GroupMenuRequest, type WorkspacePanelActions } from './workspacePanel'
+import { isMenuKey } from '../../../components/menuKeys'
 
 const NO_MEMBERS: Workspace[] = []
 

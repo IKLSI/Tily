@@ -1,7 +1,5 @@
 using System.Diagnostics;
-using System.Text.Json;
 using Tily.Core.Git;
-using Tily.Core.Session;
 using Tily.Core.StatusLog;
 
 namespace Tily.Host.Bridge;
@@ -20,10 +18,10 @@ public sealed class GitFeed : IDisposable
     private readonly object _sync = new();
     private string _path = string.Empty;
     private GitLocationModel? _location;
-    private GitWatcher? _watcher;
+    private GitWatchSubscription? _watcher;
     private GitHistoryScope _scope = GitHistoryScope.All;
     private int _historyCount = GitHistoryReader.PageSize;
-    private string? _lastState;
+    private SerializedJson? _lastState;
     private string? _lastSignature;
     private string? _displayRoot;
     private GitStateModel? _lastModel;
@@ -31,6 +29,7 @@ public sealed class GitFeed : IDisposable
     private long _statusReadAt;
     private long _repositoryReadAt;
     private int _pendingRefresh;
+    private long _pendingNotBefore;
 
     public GitFeed(Action<object> post, Func<bool> autoFetch, Action<Exception> onError)
     {
@@ -58,7 +57,7 @@ public sealed class GitFeed : IDisposable
                 _reads.Enqueue(() => Refresh(true, true));
                 break;
             case "git.init":
-                var folder = command.Path ?? throw new InvalidOperationException("Chemin manquant.");
+                var folder = command.RequirePath();
                 _reads.Enqueue(() => Initialize(folder));
                 break;
             case "git.history":
@@ -74,7 +73,7 @@ public sealed class GitFeed : IDisposable
                 Read(command, "git.details", repository => GitDiffReader.ReadCommit(repository, command.Commit));
                 break;
             default:
-                throw new InvalidOperationException($"Commande inconnue : {command.Type}");
+                throw command.Unknown();
         }
     }
 
@@ -115,7 +114,7 @@ public sealed class GitFeed : IDisposable
             if (followed)
             {
                 _watcher?.Dispose();
-                _watcher = location is null ? null : new GitWatcher(location, Changed);
+                _watcher = location is null ? null : GitWatchers.Subscribe(location, Changed);
                 _location = location;
                 _historyCount = GitHistoryReader.PageSize;
                 _lastState = null;
@@ -191,34 +190,47 @@ public sealed class GitFeed : IDisposable
             }
         }
 
-        ScheduleRefresh(change.Scope);
+        ScheduleRefresh(change.Scope, change.LastEvent);
     }
 
-    private void ScheduleRefresh(GitChangeScope scope)
+    private void ScheduleRefresh(GitChangeScope scope) => ScheduleRefresh(scope, Stopwatch.GetTimestamp());
+
+    private void ScheduleRefresh(GitChangeScope scope, long notBefore)
     {
+        lock (_sync)
+        {
+            _pendingNotBefore = Math.Max(_pendingNotBefore, notBefore);
+        }
+
         if (Interlocked.Or(ref _pendingRefresh, (int)scope) == 0)
         {
             _reads.Enqueue(() =>
             {
                 var pending = (GitChangeScope)Interlocked.Exchange(ref _pendingRefresh, 0);
-                Refresh(false, false, true, pending == GitChangeScope.WorkingTree);
+                long pendingNotBefore;
+                lock (_sync)
+                {
+                    (pendingNotBefore, _pendingNotBefore) = (_pendingNotBefore, 0);
+                }
+
+                Refresh(false, false, true, pending == GitChangeScope.WorkingTree, pendingNotBefore);
             });
         }
     }
 
-    private void MarkRead(GitChangeScope scope)
+    private void MarkRead(GitChangeScope scope, long readAt)
     {
-        var now = Stopwatch.GetTimestamp();
         lock (_sync)
         {
-            _statusReadAt = now;
-            _repositoryReadAt = scope == GitChangeScope.Repository ? now : _repositoryReadAt;
+            _statusReadAt = readAt;
+            _repositoryReadAt = scope == GitChangeScope.Repository ? readAt : _repositoryReadAt;
         }
     }
 
-    private void Refresh(bool forceState, bool forceHistory, bool announceUnchanged = false, bool workingTreeOnly = false)
+    private void Refresh(bool forceState, bool forceHistory, bool announceUnchanged = false, bool workingTreeOnly = false, long notBefore = long.MaxValue)
     {
         GitLocationModel? location;
+        GitWatchSubscription? watcher;
         string path;
         GitHistoryScope scope;
         int count;
@@ -227,10 +239,10 @@ public sealed class GitFeed : IDisposable
         GitUndoRecordModel? previousUndo;
         lock (_sync)
         {
-            (location, path, scope, count, displayRoot, previous, previousUndo) = (_location, _path, _scope, _historyCount, _displayRoot, _lastModel, _lastUndo);
+            (location, watcher, path, scope, count, displayRoot, previous, previousUndo) = (_location, _watcher, _path, _scope, _historyCount, _displayRoot, _lastModel, _lastUndo);
         }
 
-        if (location is null || path.Length == 0)
+        if (location is null || watcher is null || path.Length == 0)
         {
             return;
         }
@@ -238,17 +250,20 @@ public sealed class GitFeed : IDisposable
         var repository = new GitRepository(_runner, location);
         var undo = _operations.Journal.Get(location.Root);
         bool ForceAllowed(string branch) => _operations.IsForceAllowed(location.Root, branch);
+        var readAt = Stopwatch.GetTimestamp();
+        GitStatusModel ReadStatus()
+        {
+            var read = watcher.Status.Read(repository, notBefore);
+            readAt = read.StartedAt;
+            return GitStatusParser.Limit(read.Status, GitStatusParser.MaxFilesPerGroup);
+        }
+
         GitStateModel state;
         try
         {
-            MarkRead(GitChangeScope.WorkingTree);
-            var workingTree = workingTreeOnly && previous is not null ? GitStateReader.ReadWorkingTree(repository, previous, previousUndo, undo, ForceAllowed) : null;
-            if (workingTree is null)
-            {
-                MarkRead(GitChangeScope.Repository);
-            }
-
-            state = workingTree ?? GitStateReader.Read(repository, undo, ForceAllowed);
+            var workingTree = workingTreeOnly && previous is not null ? GitStateReader.ReadWorkingTree(repository, previous, previousUndo, undo, ForceAllowed, ReadStatus) : null;
+            state = workingTree ?? GitStateReader.Read(repository, undo, ForceAllowed, ReadStatus);
+            MarkRead(workingTree is null ? GitChangeScope.Repository : GitChangeScope.WorkingTree, readAt);
         }
         catch (GitCommandException exception)
         {
@@ -256,8 +271,8 @@ public sealed class GitFeed : IDisposable
             return;
         }
 
-        var json = JsonSerializer.Serialize(state, SessionRepository.JsonOptions);
-        var signature = $"{GitStateReader.Signature(state)}\n{scope}\n{count}";
+        var json = SerializedJson.Of(state);
+        var signature = HistorySignature(state, scope, count);
         bool postState;
         bool postHistory;
         lock (_sync)
@@ -267,14 +282,14 @@ public sealed class GitFeed : IDisposable
                 return;
             }
 
-            postState = forceState || json != _lastState;
+            postState = forceState || !json.SameAs(_lastState);
             postHistory = forceState || forceHistory || signature != _lastSignature;
             (_lastState, _lastSignature, _lastModel, _lastUndo) = (json, signature, state, undo);
         }
 
         if (postState)
         {
-            _post(new { type = "git.state", path, state, displayRoot = displayRoot ?? location.Root });
+            _post(new { type = "git.state", path, state = json, displayRoot = displayRoot ?? location.Root });
         }
         else if (announceUnchanged)
         {
@@ -321,7 +336,7 @@ public sealed class GitFeed : IDisposable
             (location, state, scope, count) = (_location, _lastModel, _scope, _historyCount);
             if (location is not null && state is not null)
             {
-                _lastSignature = $"{GitStateReader.Signature(state)}\n{scope}\n{count}";
+                _lastSignature = HistorySignature(state, scope, count);
             }
         }
 
@@ -334,18 +349,15 @@ public sealed class GitFeed : IDisposable
         PostHistory(new GitRepository(_runner, location), state, scope, count);
     }
 
+    private static string HistorySignature(GitStateModel state, GitHistoryScope scope, int count) =>
+        $"{GitStateReader.Signature(state)}\n{scope}\n{count}";
+
     private void Read(BridgeCommandModel command, string type, Func<GitRepository, object> read) =>
-        _lookups.Enqueue(() =>
-        {
-            try
-            {
-                _post(new { type, request = command.Request, result = read(Open(command.Path)) });
-            }
-            catch (Exception exception) when (exception is GitCommandException or IOException or UnauthorizedAccessException)
-            {
-                _post(new { type, request = command.Request, error = UserErrorMessage.Of(exception) });
-            }
-        });
+        _lookups.Enqueue(() => BridgeReply.Post(
+            _post,
+            () => new { type, request = command.Request, result = read(Open(command.Path)) },
+            error => new { type, request = command.Request, error },
+            exception => exception is GitCommandException or IOException or UnauthorizedAccessException));
 
     private GitRepository Open(string? path)
     {

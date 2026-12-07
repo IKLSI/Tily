@@ -1,3 +1,4 @@
+import { listTarget } from '../../../components/listNavigation'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { EntryKind, type FileEntry } from '../../../bridge/messages'
 import { entryRows, relativeEntryPath, RowKind, type TreeRow } from '../fileTree'
@@ -29,7 +30,7 @@ import { leafIndent, type FileMenuRequest, type FileTreeHandlers } from './fileT
 import { Icon } from '../../../components/Icon'
 import { IconName } from '../../../components/iconName'
 import { InlineNameEditor } from '../../../components/InlineNameEditor'
-import { isMenuKey } from '../../workspaces/components/workspacePanel'
+import { isMenuKey } from '../../../components/menuKeys'
 
 interface FileTreeProps {
   root: string
@@ -156,18 +157,13 @@ export function FileTree({ root, rows, expanded, selectedPath, renamingPath, dra
     const current = entries[selectedIndex]
     const entry = current?.entry
     const typed = typeAheadText(typedRef.current, event)
+    const target = listTarget(event.key, entries, selectedIndex)
     if (isCommandShortcut(event.nativeEvent, Command.ToggleExplorer)) {
       togglePanelView(RightPanelView.Files, true)
     } else if (isCommandShortcut(event.nativeEvent, Command.ToggleGit)) {
       togglePanelView(RightPanelView.Git, true)
-    } else if (event.key === 'ArrowDown') {
-      selectAndFocus(entries[selectedIndex < 0 ? 0 : Math.min(selectedIndex + 1, entries.length - 1)])
-    } else if (event.key === 'ArrowUp') {
-      selectAndFocus(entries[Math.max(selectedIndex - 1, 0)])
-    } else if (event.key === 'Home') {
-      selectAndFocus(entries[0])
-    } else if (event.key === 'End') {
-      selectAndFocus(entries.at(-1))
+    } else if (target !== null) {
+      selectAndFocus(target)
     } else if (event.key === 'Escape' && usePreviewStore.getState().path !== null) {
       closePreview()
     } else if (event.key === 'Escape') {

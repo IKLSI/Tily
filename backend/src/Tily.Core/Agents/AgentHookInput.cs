@@ -5,12 +5,9 @@ using Tily.Core.Session;
 
 namespace Tily.Core.Agents;
 
-public sealed record ContextUsage(int Tokens, string? Model);
-
 public static class AgentHookInput
 {
     public const int TranscriptTailLines = 200;
-    public const int ContextTailLines = 40;
 
     private const string AssistantMarker = "\"type\":\"assistant\"";
     private const int ChunkSize = 64 * 1024;
@@ -53,20 +50,6 @@ public static class AgentHookInput
     {
         var transcript = Text(hook["transcript_path"]);
         return string.IsNullOrWhiteSpace(transcript) || !File.Exists(transcript) ? [] : TryTail(transcript, TranscriptTailLines);
-    }
-
-    public static ContextUsage? ContextUsageOf(IReadOnlyList<string> lines)
-    {
-        for (var index = lines.Count - 1; index >= Math.Max(0, lines.Count - ContextTailLines); index--)
-        {
-            var usage = UsageOf(TryAssistantEntry(lines[index]));
-            if (usage is not null)
-            {
-                return usage;
-            }
-        }
-
-        return null;
     }
 
     public static string? LastAssistantText(JsonObject hook, Func<IReadOnlyList<string>> lines)
@@ -123,19 +106,6 @@ public static class AgentHookInput
             ? null
             : entry;
     }
-
-    private static ContextUsage? UsageOf(JsonObject? entry)
-    {
-        if (entry?["message"]?["usage"] is not JsonObject usage)
-        {
-            return null;
-        }
-
-        var total = Count(usage["input_tokens"]) + Count(usage["cache_read_input_tokens"]) + Count(usage["cache_creation_input_tokens"]);
-        return total > 0 ? new ContextUsage(total, Text(entry["message"]?["model"])) : null;
-    }
-
-    private static int Count(JsonNode? node) => node is JsonValue value && value.TryGetValue<int>(out var count) ? count : 0;
 
     private static List<string> AssistantTexts(JsonObject? entry) =>
         entry?["message"]?["content"] is JsonArray content

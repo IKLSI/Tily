@@ -4,16 +4,28 @@ namespace Tily.Core.Worktrees;
 
 public static class WorktreeLister
 {
-    private const string BranchPrefix = "refs/heads/";
+    private static readonly string[] ListArguments = ["worktree", "list", "--porcelain", "-z"];
 
     public static IReadOnlyList<WorktreeModel> List(GitRepository repository) =>
-        Parse(repository.Read("worktree", "list", "--porcelain", "-z"));
+        Parse(repository.Read(ListArguments));
 
     public static IReadOnlyList<WorktreeModel> TryList(GitRepository repository)
     {
         try
         {
             return List(repository);
+        }
+        catch (GitCommandException)
+        {
+            return [];
+        }
+    }
+
+    public static async Task<IReadOnlyList<WorktreeModel>> TryListAsync(GitRepository repository)
+    {
+        try
+        {
+            return Parse(await repository.ReadAsync(new GitRunOptionsModel(), ListArguments).ConfigureAwait(false));
         }
         catch (GitCommandException)
         {
@@ -56,7 +68,7 @@ public static class WorktreeLister
                     head = value;
                     break;
                 case "branch":
-                    branch = value.StartsWith(BranchPrefix, StringComparison.Ordinal) ? value[BranchPrefix.Length..] : value;
+                    branch = value.StartsWith(GitRefNames.Heads, StringComparison.Ordinal) ? value[GitRefNames.Heads.Length..] : value;
                     break;
                 case "detached":
                     detached = true;

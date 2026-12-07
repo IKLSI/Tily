@@ -21,6 +21,8 @@ public class GitCommandException : Exception
 
     public string Output { get; }
 
+    public string? OutputOrNull => Output.Length > 0 ? Output : null;
+
     public GitFailureCode Code { get; }
 }
 

@@ -2,83 +2,81 @@ namespace Tily.Core.Git;
 
 public static class GitRefsReader
 {
-    private const char Separator = '\u001f';
-    private const string HeadsPrefix = "refs/heads/";
-    private const string RemotesPrefix = "refs/remotes/";
-    private const string TagsPrefix = "refs/tags/";
     private const string RefFormat = "--format=%(refname)%1f%(objectname)%1f%(*objectname)%1f%(upstream:short)%1f%(upstream:track,nobracket)%1f%(symref)%1f%(HEAD)";
     private const string CurrentMarker = "*";
-    private const string StashFormat = "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%gs";
-    private const int StashFields = 6;
+    private static readonly string StashFormat = GitCommitFields.Format("%gs");
 
-    public static GitRefsModel Read(GitRepository repository)
+    public static async Task<GitRefsModel> ReadAsync(GitRepository repository)
     {
-        var remotesRead = Task.Run(repository.Remotes);
-        var mergedRead = Task.Run(() => repository.Run("for-each-ref", "--merged=HEAD", "--format=%(refname)", "refs/heads"));
-        var refs = Lines(repository.Read(new GitRunOptionsModel(NeutralLocale: true), "for-each-ref", RefFormat, "refs/heads", "refs/remotes", "refs/tags"));
-        var remotes = remotesRead.GetAwaiter().GetResult();
-        var mergedOutput = mergedRead.GetAwaiter().GetResult();
-        var merged = mergedOutput.Succeeded ? Lines(mergedOutput.Output).ToHashSet(StringComparer.Ordinal) : [];
+        var remotesRead = repository.RemotesAsync();
+        var mergedRead = repository.RunAsync("for-each-ref", "--merged=HEAD", "--format=%(refname)", "refs/heads");
+        var refsRead = repository.ReadAsync(new GitRunOptionsModel(NeutralLocale: true), "for-each-ref", RefFormat, "refs/heads", "refs/remotes", "refs/tags");
+        await Task.WhenAll(remotesRead, mergedRead, refsRead).ConfigureAwait(false);
+        var refs = GitText.Lines(await refsRead.ConfigureAwait(false));
+        var remotes = await remotesRead.ConfigureAwait(false);
+        var mergedOutput = await mergedRead.ConfigureAwait(false);
+        var merged = mergedOutput.Succeeded ? GitText.Lines(mergedOutput.Output).ToHashSet(StringComparer.Ordinal) : [];
         var branches = new List<GitBranchModel>();
         var remoteBranches = new List<GitRemoteBranchModel>();
         var tags = new List<GitTagModel>();
         foreach (var line in refs)
         {
-            var fields = line.Split(Separator);
+            var fields = line.Split(GitText.FieldSeparator);
             if (fields.Length < 7)
             {
                 continue;
             }
 
             var (refName, sha, peeled, upstream, track, symref) = (fields[0], fields[1], fields[2], fields[3], fields[4], fields[5]);
-            if (refName.StartsWith(HeadsPrefix, StringComparison.Ordinal))
+            if (refName.StartsWith(GitRefNames.Heads, StringComparison.Ordinal))
             {
-                var name = refName[HeadsPrefix.Length..];
+                var name = refName[GitRefNames.Heads.Length..];
                 var (ahead, behind, gone) = ParseTrack(track);
                 branches.Add(new GitBranchModel(name, sha, upstream.Length > 0 ? upstream : null, ahead, behind, gone, fields[6] == CurrentMarker, merged.Contains(refName)));
             }
-            else if (refName.StartsWith(RemotesPrefix, StringComparison.Ordinal) && symref.Length == 0)
+            else if (refName.StartsWith(GitRefNames.Remotes, StringComparison.Ordinal) && symref.Length == 0)
             {
-                var shortName = refName[RemotesPrefix.Length..];
-                var remote = RemoteOf(remotes, shortName);
+                var shortName = refName[GitRefNames.Remotes.Length..];
+                var remote = GitRefNames.RemoteOf(remotes, shortName);
                 if (remote is not null)
                 {
                     remoteBranches.Add(new GitRemoteBranchModel(shortName, remote, shortName[(remote.Length + 1)..], sha));
                 }
             }
-            else if (refName.StartsWith(TagsPrefix, StringComparison.Ordinal))
+            else if (refName.StartsWith(GitRefNames.Tags, StringComparison.Ordinal))
             {
-                tags.Add(new GitTagModel(refName[TagsPrefix.Length..], peeled.Length > 0 ? peeled : sha));
+                tags.Add(new GitTagModel(refName[GitRefNames.Tags.Length..], peeled.Length > 0 ? peeled : sha));
             }
         }
 
         return new GitRefsModel(branches, remoteBranches, tags, remotes);
     }
 
-    public static IReadOnlyList<GitStashModel> ReadStashes(GitRepository repository)
+    public static IReadOnlyList<GitStashModel> ReadStashes(GitRepository repository) => ParseStashes(repository.Run("stash", "list", StashFormat));
+
+    public static async Task<IReadOnlyList<GitStashModel>> ReadStashesAsync(GitRepository repository) =>
+        ParseStashes(await repository.RunAsync("stash", "list", StashFormat).ConfigureAwait(false));
+
+    private static IReadOnlyList<GitStashModel> ParseStashes(GitOutputModel output)
     {
-        var output = repository.Run("stash", "list", StashFormat);
         if (!output.Succeeded)
         {
             return [];
         }
 
-        return Lines(output.Output)
-            .Select((line, index) => (Index: index, Fields: line.Split(Separator, StashFields)))
-            .Where(entry => entry.Fields.Length == StashFields)
+        return GitText.Lines(output.Output)
+            .Select((line, index) => (Index: index, Commit: GitCommitFields.Parse(line)))
+            .Where(entry => entry.Commit is not null)
             .Select(entry => new GitStashModel(
                 entry.Index,
-                entry.Fields[0],
-                entry.Fields[5],
-                GitHistoryReader.Parents(entry.Fields[1]).FirstOrDefault() ?? string.Empty,
-                entry.Fields[2],
-                entry.Fields[3],
-                long.TryParse(entry.Fields[4], out var date) ? date : 0))
+                entry.Commit!.Sha,
+                entry.Commit.Message,
+                entry.Commit.Parents.FirstOrDefault() ?? string.Empty,
+                entry.Commit.Author,
+                entry.Commit.Email,
+                entry.Commit.Date))
             .ToList();
     }
-
-    public static string? RemoteOf(IEnumerable<string> remotes, string remoteBranch) =>
-        remotes.Where(remote => remoteBranch.StartsWith($"{remote}/", StringComparison.Ordinal)).OrderByDescending(remote => remote.Length).FirstOrDefault();
 
     private static (int Ahead, int Behind, bool Gone) ParseTrack(string track)
     {
@@ -100,6 +98,4 @@ public static class GitRefsReader
 
         return (ahead, behind, false);
     }
-
-    private static IEnumerable<string> Lines(string output) => output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }

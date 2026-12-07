@@ -1,42 +1,42 @@
 import { bridge } from '../../bridge/bridge'
 import type { PaneActivity } from '../../bridge/messages'
-import { allPanes, paneLocation, panesOf, type Session } from '../../model/session'
+import { paneLocation, type Session, findHolderOfPane } from '../../model/session'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore, type PaneActivityView } from '../../stores/uiStore'
+import { queryActivityOrTimeout } from './paneActivity'
 import { closeApplication } from './textPersistence'
-
-interface PendingClose {
-  title: string
-  paneIds: Set<string>
-  proceed: () => void
-  confirmLabel?: string
-  cancelled?: () => void
-}
 
 const APPLICATION_TITLE = 'Quitter Tily ?'
 
-let pending: PendingClose | null = null
 let confirmed: (() => void) | null = null
 let onCancel: (() => void) | null = null
 
 const describePane = (session: Session | null, paneId: string): string => {
-  for (const workspace of session?.workspaces ?? []) {
-    for (const tab of workspace.tabs) {
-      const pane = panesOf(tab.tree).find((candidate) => candidate.id === paneId)
-      if (pane) {
-        return paneLocation(workspace.name, tab.name, pane.path)
-      }
-    }
-  }
-  return paneId
+  const holder = session ? findHolderOfPane(session, paneId) : undefined
+  return holder ? paneLocation(holder.workspace.name, holder.tab.name, holder.pane.path) : paneId
 }
 
 const toView = (activity: PaneActivity): PaneActivityView => ({ ...activity, label: describePane(useSessionStore.getState().session, activity.paneId) })
 
+const unknownActivity = (paneId: string): PaneActivity => ({ paneId, processes: [] })
+
 const showCloseConfirmation = (title: string, activity: PaneActivity[], proceed: () => void, confirmLabel?: string, cancelled?: () => void): void => {
+  const replaced = onCancel
   confirmed = proceed
   onCancel = cancelled ?? null
   useUiStore.getState().showCloseConfirmation({ title, panes: activity.map(toView), confirmLabel })
+  replaced?.()
+}
+
+const confirmIfActive = async (title: string, paneIds: string[], proceed: () => void, confirmLabel?: string, cancelled?: () => void): Promise<void> => {
+  const requested = new Set(paneIds)
+  const answer = await queryActivityOrTimeout(paneIds)
+  const relevant = answer === null ? paneIds.map(unknownActivity) : answer.filter((activity) => requested.has(activity.paneId))
+  if (relevant.length === 0) {
+    proceed()
+    return
+  }
+  showCloseConfirmation(title, relevant, proceed, confirmLabel, cancelled)
 }
 
 export const requestClose = (title: string, paneIds: string[], proceed: () => void, confirmLabel?: string, cancelled?: () => void): void => {
@@ -44,27 +44,7 @@ export const requestClose = (title: string, paneIds: string[], proceed: () => vo
     proceed()
     return
   }
-  pending = { title, paneIds: new Set(paneIds), proceed, confirmLabel, cancelled }
-  bridge.send({ type: 'terminal.activity', panes: paneIds })
-}
-
-export const receiveActivity = (panes: PaneActivity[]): void => {
-  const current = pending
-  if (!current) {
-    return
-  }
-  pending = null
-  const relevant = panes.filter((activity) => current.paneIds.has(activity.paneId))
-  if (relevant.length === 0) {
-    current.proceed()
-    return
-  }
-  showCloseConfirmation(current.title, relevant, current.proceed, current.confirmLabel, current.cancelled)
-}
-
-export const requestApplicationClose = (): void => {
-  const { session } = useSessionStore.getState()
-  requestClose(APPLICATION_TITLE, session ? allPanes(session).map((pane) => pane.id) : [], closeApplication)
+  void confirmIfActive(title, paneIds, proceed, confirmLabel, cancelled)
 }
 
 export const receiveApplicationClosing = (activity: PaneActivity[]): void => {

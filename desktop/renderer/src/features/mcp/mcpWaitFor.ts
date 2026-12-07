@@ -47,7 +47,16 @@ interface Scanner {
   dispose: () => void
 }
 
+const PATTERN_MAX_CHARS = 200
+const NESTED_QUANTIFIER = /\((?:[^()\\]|\\.)*[+*}](?:[^()\\]|\\.)*\)\s*[+*{]/
+
 const matcherOf = (pattern: string, regex: boolean): RegExp => {
+  if (pattern.length > PATTERN_MAX_CHARS) {
+    throw new Error(`Motif trop long : ${PATTERN_MAX_CHARS} caractères au plus.`)
+  }
+  if (regex && NESTED_QUANTIFIER.test(pattern)) {
+    throw new Error('Expression régulière refusée : un groupe répété qui contient lui-même une répétition, comme (a+)+, peut figer Tily. Simplifiez le motif.')
+  }
   try {
     return new RegExp(regex ? pattern : pattern.replace(REGEX_SPECIALS, '\\$&'), 'i')
   } catch (error) {

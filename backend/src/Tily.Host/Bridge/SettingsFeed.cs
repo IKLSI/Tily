@@ -33,8 +33,6 @@ public sealed class SettingsFeed
 
     public ShellPathsModel ShellPaths { get; private set; } = ShellPathsModel.Empty;
 
-    public PersistenceSettingsModel Persistence { get; private set; } = PersistenceSettingsModel.Default;
-
     public void Handle(BridgeCommandModel command)
     {
         switch (command.Type)
@@ -49,13 +47,13 @@ public sealed class SettingsFeed
                 SaveFontSize(command);
                 break;
             case "settings.export":
-                Export(RequirePath(command));
+                Export(command.RequirePath());
                 break;
             case "settings.import":
-                Import(RequirePath(command));
+                Import(command.RequirePath());
                 break;
             default:
-                throw new InvalidOperationException($"Commande inconnue : {command.Type}");
+                throw command.Unknown();
         }
     }
 
@@ -72,7 +70,7 @@ public sealed class SettingsFeed
             files = snapshot.Files,
             warnings = snapshot.Warnings,
             shells = ShellCatalog.Profiles(ShellPaths),
-            persistence = Persistence,
+            persistence = Current.Persistence,
             agents = _describeAgents(),
             mcp = _describeMcp(),
             shortcutDefaults = ShortcutSettingsModel.Default,
@@ -89,7 +87,7 @@ public sealed class SettingsFeed
             }
             catch (Exception exception)
             {
-                _postNow(new { type = "error", message = UserErrorMessage.Of(exception) });
+                _postNow(BridgeError.Of(UserErrorMessage.Of(exception)));
             }
         });
 
@@ -97,7 +95,6 @@ public sealed class SettingsFeed
     {
         Current = settings;
         ShellPaths = SettingsService.ShellPaths(settings);
-        Persistence = settings.Persistence;
         _applied(settings);
     }
 
@@ -132,7 +129,7 @@ public sealed class SettingsFeed
         }
         catch (Exception exception)
         {
-            _postNow(new { type = "error", message = $"Export des préférences impossible : {exception.Message}" });
+            _postNow(BridgeError.Of($"Export des préférences impossible : {UserErrorMessage.Of(exception)}"));
         }
     }
 
@@ -143,7 +140,7 @@ public sealed class SettingsFeed
             var result = _service.Import(path);
             if (result.Settings is null)
             {
-                _postNow(new { type = "error", message = result.Error });
+                _postNow(BridgeError.Of(result.Error));
                 return;
             }
 
@@ -151,10 +148,8 @@ public sealed class SettingsFeed
         }
         catch (Exception exception)
         {
-            _postNow(new { type = "error", message = $"Import des préférences impossible : {exception.Message}" });
+            _postNow(BridgeError.Of($"Import des préférences impossible : {UserErrorMessage.Of(exception)}"));
         }
     }
 
-    private static string RequirePath(BridgeCommandModel command) =>
-        command.Path ?? throw new InvalidOperationException("Chemin manquant.");
 }

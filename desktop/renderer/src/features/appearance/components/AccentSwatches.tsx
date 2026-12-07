@@ -11,7 +11,7 @@ interface AccentSwatchesProps {
 
 const SWATCH = 'h-6 w-6 shrink-0 cursor-pointer rounded-full border border-tily-line'
 const SELECTED = 'outline-2 outline-offset-2 outline-tily-ink'
-const FALLBACK = 'flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-tily-line px-2 text-tily-xs text-tily-ink-soft hover:bg-tily-green-hover'
+const NO_COLOR_SLASH = 'linear-gradient(to top right, transparent calc(50% - 1px), var(--color-tily-muted) calc(50% - 1px), var(--color-tily-muted) calc(50% + 1px), transparent calc(50% + 1px))'
 const PICKER_START = '#808080'
 
 export function AccentSwatches({ presets, value, fallback, fallbackLabel, onChange }: AccentSwatchesProps) {
@@ -20,13 +20,15 @@ export function AccentSwatches({ presets, value, fallback, fallbackLabel, onChan
 
   return (
     <div role="group" aria-label="Couleur" className="flex flex-wrap items-center gap-2 py-1">
-      {fallback ? (
-        <button type="button" aria-label={fallbackLabel} aria-pressed={value === undefined} data-tip={fallbackLabel} className={value === undefined ? `${SWATCH} ${SELECTED}` : SWATCH} style={{ backgroundColor: fallback }} onClick={handleFallback} />
-      ) : (
-        <button type="button" aria-pressed={value === undefined} className={value === undefined ? `${FALLBACK} ${SELECTED}` : FALLBACK} onClick={handleFallback}>
-          {fallbackLabel}
-        </button>
-      )}
+      <button
+        type="button"
+        aria-label={fallbackLabel}
+        aria-pressed={value === undefined}
+        data-tip={fallbackLabel}
+        className={value === undefined ? `${SWATCH} ${SELECTED}` : SWATCH}
+        style={fallback ? { backgroundColor: fallback } : { backgroundImage: NO_COLOR_SLASH }}
+        onClick={handleFallback}
+      />
       {presets.map((preset) => {
         const selected = preset.color === value
         const handleClick = () => onChange(preset.color)

@@ -87,14 +87,14 @@ const saveTextGradually = async (): Promise<void> => {
   }
   gradualSaveRunning = true
   try {
-    for (const paneId of terminalRegistry.dirtyPaneIds()) {
+    const paneIds = terminalRegistry.dirtyPaneIds()
+    for (const paneId of paneIds) {
       do {
         await nextIdleSlice()
       } while (terminalRegistry.cacheStableText(paneId))
       collectSnapshot(paneId)
-      sendTextSave()
     }
-    if (resendClosedText) {
+    if (paneIds.length > 0 || resendClosedText) {
       sendTextSave()
     }
   } finally {

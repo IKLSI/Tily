@@ -1,7 +1,7 @@
 import { PaneStateKind, usePaneStore } from '../terminal/paneStore'
 import { formatCommandDuration } from '../terminal/commandNotices'
 import { ALTERNATE_BUFFER, ENTER, commandTracking } from '../terminal/commandOutput'
-import { textArgument, type McpArguments } from './mcpArguments'
+import { commandArgument, textArgument, type McpArguments } from './mcpArguments'
 import { describeCommand, type McpCommand } from './mcpCommands'
 import { paneLabel, requireConsent } from './mcpConsent'
 import { locationOf, requireStartedPane, type McpPaneTarget } from './mcpPanes'
@@ -72,7 +72,7 @@ const requireReady = (target: McpPaneTarget): McpPaneTarget => {
 
 export const runCommand = async (values: McpArguments, caller: string | undefined): Promise<McpRunResult> => {
   const paneId = textArgument(values, 'pane')
-  const command = textArgument(values, 'command')
+  const command = commandArgument(values)
   if (!command) {
     throw new Error('Indiquez la commande à lancer.')
   }

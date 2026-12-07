@@ -1,7 +1,7 @@
 import { bridge } from '../../bridge/bridge'
 import { GitChangeKind, GitDiffSource, type GitConflict, type GitFailureCode, type GitFileChange, type GitHistoryScope, type GitWebMessage } from '../../bridge/gitMessages'
 import { HISTORY_MAX, HISTORY_PAGE, useGitStore, type GitConfirmation, type GitFileTarget, type GitMenuRequest } from './gitStore'
-import { StatusLevel, useHostStore } from '../../stores/hostStore'
+import { useHostStore } from '../../stores/hostStore'
 import { busyRefsOf } from './gitBusy'
 import { absolutePath, currentName, fileName, OPERATION_LABELS, plural } from './gitLabels'
 
@@ -44,13 +44,6 @@ export const takeRetry = (operation: string): ((code: GitFailureCode) => void) |
   const retry = pendingRetry?.operation === operation ? pendingRetry.confirm : null
   pendingRetry = null
   return retry
-}
-
-export const copyToClipboard = (text: string, done: string): void => {
-  void navigator.clipboard
-    .writeText(text)
-    .then(() => useHostStore.getState().setStatus(done))
-    .catch(() => useHostStore.getState().setStatus('Copie dans le presse-papiers impossible.', StatusLevel.Error))
 }
 
 let initializing: string | null = null

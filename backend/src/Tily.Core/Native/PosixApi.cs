@@ -63,7 +63,7 @@ public static partial class PosixApi
     public static partial nint Read(SafeFileHandle fileDescriptor, byte[] buffer, nint count);
 
     [LibraryImport(LibC, EntryPoint = "write", SetLastError = true)]
-    public static partial nint Write(SafeFileHandle fileDescriptor, byte[] buffer, nint count);
+    public static partial nint Write(SafeFileHandle fileDescriptor, ReadOnlySpan<byte> buffer, nint count);
 
     [LibraryImport(LibC, EntryPoint = "ioctl", SetLastError = true)]
     public static partial int IoctlWithoutArgument(int fileDescriptor, ulong request);

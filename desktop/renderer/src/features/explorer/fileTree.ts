@@ -1,5 +1,6 @@
 import type { FileEntry } from '../../bridge/messages'
 import type { DirectoryListing, EntryDraft } from './explorerStore'
+import { isWithinFolder, sameFolder, withoutTrailingSeparators } from '../../model/paths'
 
 export enum RowKind {
   Entry = 'entry',
@@ -69,12 +70,10 @@ export const buildFileTree = (root: string, listings: Record<string, DirectoryLi
 export const entryRows = (rows: TreeRow[]): TreeRow[] => rows.filter((row) => row.kind === RowKind.Entry)
 
 const EXTENSION_SEPARATOR = '.'
-const TRAILING_SEPARATORS = /\/+$/
-const PATH_SEPARATOR = '/'
 
 export const relativeEntryPath = (root: string, path: string): string => {
-  const prefix = `${root.replace(TRAILING_SEPARATORS, '')}${PATH_SEPARATOR}`
-  return path.toLowerCase().startsWith(prefix.toLowerCase()) ? path.slice(prefix.length) : path
+  const base = withoutTrailingSeparators(root)
+  return isWithinFolder(path, base) && !sameFolder(path, base) ? path.slice(base.length + 1) : path
 }
 
 export const renameSelectionEnd = (entry: FileEntry): number => {

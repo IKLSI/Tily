@@ -113,6 +113,7 @@ interface GitViewState {
   confirmation: GitConfirmation | null
   prompt: GitPrompt | null
   message: string
+  messageHeight: number | null
   drafts: Record<string, string>
   committing: string | null
   amend: boolean
@@ -141,6 +142,7 @@ interface GitViewState {
   confirm: (confirmation: GitConfirmation | null) => void
   setPrompt: (prompt: GitPrompt | null) => void
   setMessage: (message: string) => void
+  setMessageHeight: (height: number | null) => void
   setAmend: (amend: boolean, message: string) => void
   startCommit: (root: string) => void
   finishCommit: () => void
@@ -184,6 +186,7 @@ export const useGitStore = create<GitViewState>()((set) => ({
   confirmation: null,
   prompt: null,
   message: '',
+  messageHeight: null,
   drafts: {},
   committing: null,
   amend: false,
@@ -236,6 +239,7 @@ export const useGitStore = create<GitViewState>()((set) => ({
   confirm: (confirmation) => set({ confirmation }),
   setPrompt: (prompt) => set({ prompt }),
   setMessage: (message) => set({ message }),
+  setMessageHeight: (messageHeight) => set({ messageHeight }),
   setAmend: (amend, message) => set({ amend, message }),
   startCommit: (committing) => set({ committing }),
   finishCommit: () =>

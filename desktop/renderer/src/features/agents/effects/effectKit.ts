@@ -1,20 +1,11 @@
-const FALLBACK_RGB: [number, number, number] = [255, 255, 255]
-
-export const hexToRgb = (hex: string): [number, number, number] => {
-  const digits = hex.trim().replace(/^#/, '')
-  const full = digits.length === 3 ? digits.split('').map((digit) => digit + digit).join('') : digits
-  if (!/^[0-9a-f]{6}$/i.test(full)) {
-    return FALLBACK_RGB
-  }
-  return [0, 2, 4].map((start) => parseInt(full.slice(start, start + 2), 16)) as [number, number, number]
-}
+import { hexToRgb } from '../../../model/colors'
 
 export const EFFECT_MS = 2000
 export const EASE_OUT = 'cubic-bezier(.16, 1, .3, 1)'
 
 const LAYER_ID = 'tily-attention-effects'
 const MAX_STEP = 4
-export const FRAME_MS = 16.67
+const FRAME_MS = 16.67
 const FADE_SHARE = 0.25
 
 type CanvasDraw = (progress: number, step: number, fade: number) => void
@@ -61,7 +52,7 @@ export const removeWhenDone = (element: HTMLElement, animation: Animation): void
 
 export const effectRunning = (): boolean => (document.getElementById(LAYER_ID)?.childElementCount ?? 0) > 0
 
-export interface CanvasLayer {
+interface CanvasLayer {
   context: CanvasRenderingContext2D
   width: number
   height: number
@@ -69,7 +60,7 @@ export interface CanvasLayer {
   close: () => void
 }
 
-export const openCanvasLayer = (): CanvasLayer | null => {
+const openCanvasLayer = (): CanvasLayer | null => {
   const canvas = spawnOverlay('canvas', { position: 'absolute', inset: '0', width: '100%', height: '100%' })
   const ratio = window.devicePixelRatio || 1
   const width = innerWidth

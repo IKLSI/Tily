@@ -1,5 +1,6 @@
 using Tily.Core.Mcp;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Mcp;
 
@@ -52,7 +53,7 @@ public sealed class McpEndpointTests
         Assert.Equal("95724b0bb3834147a87a2b03e9aefbd0", pane);
     }
 
-    [Fact]
+    [MacFact]
     public void DataDirectory_WhenNotOverridden_ThenTilyUnderApplicationSupport()
     {
         var directory = McpEndpoint.DataDirectory(" ", "/Users/Moi/Library/Application Support");
@@ -60,7 +61,7 @@ public sealed class McpEndpointTests
         Assert.Equal("/Users/Moi/Library/Application Support/Tily", directory);
     }
 
-    [Fact]
+    [MacFact]
     public void DataDirectory_WhenOverridden_ThenFullPathOfOverride()
     {
         var directory = McpEndpoint.DataDirectory("/Temp/../Temp/tily-dev", "/Users/Moi/Library/Application Support");

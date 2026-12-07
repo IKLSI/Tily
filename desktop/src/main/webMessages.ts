@@ -1,7 +1,7 @@
 import { ipcMain, type BrowserWindow } from 'electron'
 import type { ActivityWatchers } from './activityWatchers'
 import type { BackendLink } from './backendLink'
-import { isWebMessageAllowed } from './bridgeManifest'
+import { isDetachedMessageAllowed, isWebMessageAllowed } from './bridgeManifest'
 import { pickPath, pickPreferencesToExport, pickPreferencesToImport } from './dialogs'
 import type { HostMessages } from './hostMessages'
 import { isRecord, isWebMessage, readPickRequest, type WebMessage } from './messageGuards'
@@ -69,7 +69,7 @@ export class WebMessages {
       return
     }
 
-    if (!router.isDetachedMessageAllowed(message.type)) {
+    if (!isDetachedMessageAllowed(message.type)) {
       console.error(`Message refusé pour une fenêtre détachée : ${message.type}`)
       return
     }
@@ -108,13 +108,7 @@ export class WebMessages {
         }
         return true
       }
-      case 'window.adopted': {
-        const panes = readPanes(message.panes)
-        if (panes) {
-          router.flush(panes).forEach((line) => windows.send(sender, line))
-        }
-        return true
-      }
+      case 'window.adopted':
       case 'window.release': {
         const panes = readPanes(message.panes)
         if (panes) {

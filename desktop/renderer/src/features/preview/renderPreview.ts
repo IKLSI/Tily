@@ -5,7 +5,6 @@ import { gfmHeadingId } from 'marked-gfm-heading-id'
 import { markedHighlight } from 'marked-highlight'
 
 const HEADING_PREFIX = 'preview-'
-const MAX_HIGHLIGHTED_CHARS = 512 * 1024
 const FORBIDDEN_TAGS = ['style', 'form', 'base', 'link', 'meta', 'iframe', 'object', 'embed']
 const EXTERNAL_SOURCE = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i
 
@@ -36,13 +35,6 @@ export const renderMarkdown = (content: string, baseUrl: string): string => {
     imageBase = ''
   }
 }
-
-export const highlightText = (content: string, language: string | undefined): string | null =>
-  language && hljs.getLanguage(language) && content.length <= MAX_HIGHLIGHTED_CHARS ? hljs.highlight(content, { language }).value : null
-
-export const isHighlightable = (language: string): boolean => hljs.getLanguage(language) !== undefined
-
-export const highlightLine = (text: string, language: string): string => hljs.highlight(text, { language, ignoreIllegals: true }).value
 
 export const anchorTarget = (root: HTMLElement, anchor: string): HTMLElement | null => {
   const escaped = CSS.escape(anchor)

@@ -6,6 +6,9 @@ namespace Tily.Core.Agents;
 public sealed class AgentStateRepository
 {
     public const int MaxDetailLength = 240;
+    public const string LockExtension = ".lock";
+    private const string DirectoryName = "agents";
+    private const string StateExtension = ".json";
 
     private static readonly Dictionary<string, AgentState> States = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -18,12 +21,12 @@ public sealed class AgentStateRepository
 
     public AgentStateRepository(string dataDirectory)
     {
-        Directory = Path.Combine(dataDirectory, "agents");
+        Directory = Path.Combine(dataDirectory, DirectoryName);
     }
 
     public string Directory { get; }
 
-    public string FilePathFor(string paneId) => Path.Combine(Directory, paneId + ".json");
+    public string FilePathFor(string paneId) => Path.Combine(Directory, paneId + StateExtension);
 
     public AgentStateModel? Read(string paneId, DateTime notBeforeUtc)
     {
@@ -51,10 +54,7 @@ public sealed class AgentStateRepository
 
         return new AgentStateModel(file.Agent.Trim().ToLowerInvariant(), state, SingleLine(file.Message), SingleLine(file.Detail))
         {
-            UpdatedAtUtc = writtenAtUtc,
-            Tool = string.IsNullOrWhiteSpace(file.Tool) ? null : file.Tool.Trim(),
-            ContextTokens = file.ContextTokens is > 0 ? file.ContextTokens : null,
-            ContextWindow = file.ContextWindow is > 0 ? file.ContextWindow : null
+            UpdatedAtUtc = writtenAtUtc
         };
     }
 
@@ -71,13 +71,8 @@ public sealed class AgentStateRepository
 
     public void Delete(string paneId)
     {
-        try
-        {
-            File.Delete(FilePathFor(paneId));
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-        }
+        AtomicFile.DeleteQuietly(FilePathFor(paneId));
+        AtomicFile.DeleteQuietly(FilePathFor(paneId) + LockExtension);
     }
 
     public void Clear()
@@ -87,15 +82,9 @@ public sealed class AgentStateRepository
             return;
         }
 
-        foreach (var path in System.IO.Directory.EnumerateFiles(Directory, "*.json"))
+        foreach (var path in System.IO.Directory.EnumerateFiles(Directory, "*.json").Concat(System.IO.Directory.EnumerateFiles(Directory, "*.json" + LockExtension)))
         {
-            try
-            {
-                File.Delete(path);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-            }
+            AtomicFile.DeleteQuietly(path);
         }
     }
 }

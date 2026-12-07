@@ -1,17 +1,18 @@
 using Tily.Core.Agents;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Agents;
 
 public sealed class AgentMonitorTests : IDisposable
 {
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "tily-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly TemporaryDirectory _directory = new();
     private readonly AgentStateRepository _states;
     private readonly AgentMonitor _monitor;
 
     public AgentMonitorTests()
     {
-        _states = new AgentStateRepository(_directory);
+        _states = new AgentStateRepository(_directory.Path);
         Directory.CreateDirectory(_states.Directory);
         _monitor = new AgentMonitor(_states);
     }
@@ -109,7 +110,7 @@ public sealed class AgentMonitorTests : IDisposable
     [Fact]
     public void Resolve_WhenRegistryIdleAfterWorkingState_ThenAgentIsInterrupted()
     {
-        var claudeDirectory = Path.Combine(_directory, "claude");
+        var claudeDirectory = Path.Combine(_directory.Path, "claude");
         Directory.CreateDirectory(Path.Combine(claudeDirectory, "sessions"));
         var statePath = _states.FilePathFor("pane-a");
         File.WriteAllText(statePath, "{ \"agent\": \"claude\", \"state\": \"working\" }");
@@ -142,11 +143,5 @@ public sealed class AgentMonitorTests : IDisposable
         Assert.Contains("\"state\": \"waiting\"", json);
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_directory))
-        {
-            Directory.Delete(_directory, true);
-        }
-    }
+    public void Dispose() => _directory.Dispose();
 }

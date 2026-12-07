@@ -10,7 +10,6 @@ public sealed record ProcessRequestModel(
     string? WorkingDirectory = null,
     IReadOnlyDictionary<string, string?>? Environment = null,
     string? Input = null,
-    bool InheritsInput = false,
     Encoding? Encoding = null,
     Stream? OutputDestination = null,
     Func<TextReader, Task<string>>? ErrorReader = null);
@@ -22,26 +21,60 @@ public sealed record ProcessOutputModel(int ExitCode, string Output, string Erro
 
 public static class ProcessRunner
 {
+    private static readonly TimeSpan StreamDrainTimeout = TimeSpan.FromSeconds(2);
+
     public static ProcessOutputModel Run(ProcessRequestModel request)
     {
         using var process = new Process { StartInfo = StartInfo(request) };
         process.Start();
-        var output = request.OutputDestination is null ? process.StandardOutput.ReadToEndAsync() : CopyOutputAsync(process, request.OutputDestination);
-        var error = request.ErrorReader is { } readError ? readError(process.StandardError) : process.StandardError.ReadToEndAsync();
-        if (!request.InheritsInput)
-        {
-            WriteInput(process, request.Input);
-        }
-
+        var streams = StartStreams(process, request);
         if (!process.WaitForExit(request.Timeout))
         {
             process.Kill(true);
             return ProcessOutputModel.Expired;
         }
 
-        process.WaitForExit();
-        return new ProcessOutputModel(process.ExitCode, output.GetAwaiter().GetResult(), error.GetAwaiter().GetResult(), false);
+        var drained = Task.WhenAny(streams.All, Task.Delay(StreamDrainTimeout)).GetAwaiter().GetResult() == streams.All;
+        return Collected(process, streams, drained);
     }
+
+    public static async Task<ProcessOutputModel> RunAsync(ProcessRequestModel request)
+    {
+        using var process = new Process { StartInfo = StartInfo(request) };
+        process.Start();
+        var streams = StartStreams(process, request);
+        using (var timeout = new CancellationTokenSource(request.Timeout))
+        {
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                process.Kill(true);
+                return ProcessOutputModel.Expired;
+            }
+        }
+
+        var drained = await Task.WhenAny(streams.All, Task.Delay(StreamDrainTimeout)).ConfigureAwait(false) == streams.All;
+        return Collected(process, streams, drained);
+    }
+
+    private static ProcessStreamsModel StartStreams(Process process, ProcessRequestModel request)
+    {
+        var output = request.OutputDestination is null ? process.StandardOutput.ReadToEndAsync() : CopyOutputAsync(process, request.OutputDestination);
+        var error = request.ErrorReader is { } readError ? readError(process.StandardError) : process.StandardError.ReadToEndAsync();
+        var input = WriteInputAsync(process, request.Input);
+        return new ProcessStreamsModel(output, error, Task.WhenAll(output, error, input));
+    }
+
+    private static ProcessOutputModel Collected(Process process, ProcessStreamsModel streams, bool drained) =>
+        drained
+            ? new ProcessOutputModel(process.ExitCode, streams.Output.GetAwaiter().GetResult(), streams.Error.GetAwaiter().GetResult(), false)
+            : new ProcessOutputModel(process.ExitCode, CompletedText(streams.Output), CompletedText(streams.Error), false);
+
+    private static string CompletedText(Task<string> reading) =>
+        reading.IsCompletedSuccessfully ? reading.Result : string.Empty;
 
     private static ProcessStartInfo StartInfo(ProcessRequestModel request)
     {
@@ -49,7 +82,7 @@ public static class ProcessRunner
         {
             UseShellExecute = false,
             CreateNoWindow = true,
-            RedirectStandardInput = !request.InheritsInput,
+            RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
@@ -60,11 +93,7 @@ public static class ProcessRunner
 
         if (request.Encoding is not null)
         {
-            if (!request.InheritsInput)
-            {
-                info.StandardInputEncoding = request.Encoding;
-            }
-
+            info.StandardInputEncoding = request.Encoding;
             info.StandardOutputEncoding = request.Encoding;
             info.StandardErrorEncoding = request.Encoding;
         }
@@ -88,13 +117,21 @@ public static class ProcessRunner
         return string.Empty;
     }
 
-    private static void WriteInput(Process process, string? input)
+    private static async Task WriteInputAsync(Process process, string? input)
     {
-        if (input is not null)
+        try
         {
-            process.StandardInput.Write(input);
-        }
+            if (input is not null)
+            {
+                await process.StandardInput.WriteAsync(input).ConfigureAwait(false);
+            }
 
-        process.StandardInput.Close();
+            process.StandardInput.Close();
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException)
+        {
+        }
     }
+
+    private sealed record ProcessStreamsModel(Task<string> Output, Task<string> Error, Task All);
 }

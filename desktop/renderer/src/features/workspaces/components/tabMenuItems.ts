@@ -1,4 +1,4 @@
-import { distinctWorkspaceName, type Session } from '../../../model/session'
+import { distinctWorkspaceName, type Session, findTab, findWorkspaceOfTab } from '../../../model/session'
 import { useSessionStore } from '../../../stores/sessionStore'
 import { copyPanePath } from '../../terminal/contextActions'
 import { mergeTabIntoTab, tabMergeTargets } from '../../terminal/tabMerge'
@@ -7,7 +7,7 @@ import { isDetachedWindow } from '../../windows/windowRole'
 import type { ActionMenuItem } from '../../../components/ActionMenu'
 
 const copyTabPath = (session: Session | null, tabId: string): void => {
-  const paneId = session?.workspaces.flatMap((workspace) => workspace.tabs).find((tab) => tab.id === tabId)?.active
+  const paneId = (session ? findTab(session, tabId) : undefined)?.active
   if (paneId) {
     copyPanePath(paneId)
   }
@@ -15,7 +15,7 @@ const copyTabPath = (session: Session | null, tabId: string): void => {
 
 export const tabTransferItems = (session: Session | null, tabId: string): ActionMenuItem[] => {
   const workspaces = session?.workspaces ?? []
-  const source = workspaces.find((workspace) => workspace.tabs.some((tab) => tab.id === tabId))
+  const source = findWorkspaceOfTab({ workspaces }, tabId)
   return [
     ...workspaces
       .filter((workspace) => workspace !== source)

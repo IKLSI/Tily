@@ -19,7 +19,7 @@ public static class RecycleBin
 
         try
         {
-            var result = ProcessRunner.Run(new ProcessRequestModel(ScriptExecutable, Arguments(path), Timeout, InheritsInput: true));
+            var result = ProcessRunner.Run(new ProcessRequestModel(ScriptExecutable, Arguments(path), Timeout));
             if (result.TimedOut)
             {
                 throw new InvalidOperationException($"Le Finder n’a pas répondu : « {Path.GetFileName(path)} » n’a pas été placé dans la corbeille.");

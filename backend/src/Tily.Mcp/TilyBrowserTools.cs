@@ -10,6 +10,7 @@ namespace Tily.Mcp;
 
 internal static class TilyBrowserTools
 {
+    private const string ScreenshotProperty = "png";
     private const string Target =
         "Sans pane, l’outil vise votre dernier pane navigateur, sinon le seul pane navigateur de votre onglet ou de Tily ; "
         + "les panes navigateur portent kind: \"browser\" dans tily_layout.";
@@ -18,7 +19,7 @@ internal static class TilyBrowserTools
         "Ouvre dans Tily un pane navigateur, à côté de votre pane (right), en dessous (down) ou dans un nouvel onglet (tab), et y charge une adresse "
         + "(localhost:5173 s’ouvre en http). Son onglet est affiché pour que l’utilisateur voie la page ; le focus clavier ne change pas sans focus. "
         + "Le pane vous appartient. Rend le résultat du chargement (statut HTTP, titre, nombre d’erreurs). "
-        + "Si vous avez déjà un pane navigateur, préférez tily_browser_navigate. Les cookies et sessions de connexion sont gardés d’un lancement à l’autre.";
+        + "Si vous avez déjà un pane navigateur, préférez tily_browser_navigate. Le pane a sa propre session de navigation, vide au départ et oubliée à la fermeture de Tily : il ne voit ni les cookies ni les connexions des panes de l’utilisateur.";
 
     private const string NavigateDescription = "Charge une adresse dans un pane navigateur de Tily et attend la fin du chargement (30 s au plus) : statut HTTP, titre, erreurs. " + Target;
 
@@ -90,16 +91,8 @@ internal static class TilyBrowserTools
         McpServerTool.Create((Func<string, string?, CancellationToken, Task<CallToolResult>>)EvaluateAsync, Options("tily_browser_evaluate", "Exécuter du JavaScript", EvaluateDescription, false, false))
     ];
 
-    private static McpServerToolCreateOptions Options(string name, string title, string description, bool readOnly, bool idempotent) => new()
-    {
-        Name = name,
-        Title = title,
-        Description = description,
-        ReadOnly = readOnly,
-        Idempotent = idempotent,
-        Destructive = false,
-        OpenWorld = true
-    };
+    private static McpServerToolCreateOptions Options(string name, string title, string description, bool readOnly, bool idempotent) =>
+        TilyToolOptions.Of(name, title, description, readOnly, idempotent, openWorld: true);
 
     private static Task<CallToolResult> OpenAsync(
         [Description("Adresse à charger ; absente : page vide.")] string? url = null,
@@ -212,13 +205,17 @@ internal static class TilyBrowserTools
         }
 
         var response = await TilyConnection.SendAsync(McpBrowser.Screenshot, arguments, token);
-        if (response.Error is not null || response.Result is not { } result || JsonNode.Parse(result.GetRawText()) is not JsonObject details || details["png"]?.GetValue<string>() is not { } png)
+        if (response.Error is not null
+            || response.Result is not { ValueKind: JsonValueKind.Object } result
+            || !result.TryGetProperty(ScreenshotProperty, out var png)
+            || png.ValueKind != JsonValueKind.String
+            || !png.TryGetBytesFromBase64(out var bytes)
+            || JsonObject.Create(result) is not { } details)
         {
             return TilyConnection.Failure(response.Error ?? McpPipe.UnreadableAnswer);
         }
 
-        var bytes = Convert.FromBase64String(png);
-        details.Remove("png");
+        details.Remove(ScreenshotProperty);
         if (file is not null)
         {
             try

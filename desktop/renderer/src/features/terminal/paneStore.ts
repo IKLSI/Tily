@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { onlyLive } from '../../model/paneRecords'
 
 export enum PaneStateKind {
   Failed = 'failed',
@@ -23,6 +24,7 @@ interface PaneStoreState {
   clear: (paneId: string) => void
   showDevServer: (paneId: string, url: string) => void
   clearDevServer: (paneId: string) => void
+  forgetPanes: (livePaneIds: ReadonlySet<string>) => void
 }
 
 const without = <T,>(states: Record<string, T>, paneId: string): Record<string, T> => {
@@ -58,4 +60,16 @@ export const usePaneStore = create<PaneStoreState>()((set) => ({
   showDevServer: (paneId, url) =>
     set((state) => (state.devServers[paneId]?.includes(url) ? state : { devServers: { ...state.devServers, [paneId]: [...(state.devServers[paneId] ?? []), url] } })),
   clearDevServer: (paneId) => set((state) => (state.devServers[paneId] ? { devServers: without(state.devServers, paneId) } : state)),
+  forgetPanes: (livePaneIds) => {
+    for (const paneId of [...ignoredPaths.keys()]) {
+      if (!livePaneIds.has(paneId)) {
+        ignoredPaths.delete(paneId)
+      }
+    }
+    set((state) => {
+      const states = onlyLive(state.states, livePaneIds)
+      const devServers = onlyLive(state.devServers, livePaneIds)
+      return states === state.states && devServers === state.devServers ? state : { states, devServers }
+    })
+  },
 }))

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Tily.Core.Session;
 
 namespace Tily.Core.Updates;
@@ -12,33 +11,13 @@ public sealed class UpdateSettingsRepository
 {
     public const string FileName = "updates.json";
 
-    private readonly string _filePath;
+    private readonly JsonSettingsFile<UpdateSettingsModel> _file;
 
-    public UpdateSettingsRepository(string directory)
-    {
-        Directory.CreateDirectory(directory);
-        _filePath = Path.Combine(directory, FileName);
-    }
+    public UpdateSettingsRepository(string directory) => _file = new JsonSettingsFile<UpdateSettingsModel>(directory, FileName, UpdateSettingsModel.Default);
 
-    public string FilePath => _filePath;
+    public string FilePath => _file.FilePath;
 
-    public UpdateSettingsModel Load()
-    {
-        if (!File.Exists(_filePath))
-        {
-            Save(UpdateSettingsModel.Default);
-            return UpdateSettingsModel.Default;
-        }
+    public UpdateSettingsModel Load() => _file.Load();
 
-        try
-        {
-            return JsonSerializer.Deserialize<UpdateSettingsModel>(File.ReadAllText(_filePath), SessionRepository.JsonOptions) ?? UpdateSettingsModel.Default;
-        }
-        catch (JsonException)
-        {
-            return UpdateSettingsModel.Default;
-        }
-    }
-
-    public void Save(UpdateSettingsModel settings) => AtomicFile.Write(_filePath, JsonSerializer.Serialize(settings, SessionRepository.JsonOptions));
+    public void Save(UpdateSettingsModel settings) => _file.Save(settings);
 }

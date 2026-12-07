@@ -1,8 +1,9 @@
-import { activePane, activeTab, createOwnedPane, createOwnedTab, createOwnedWorkspace, DEFAULT_SHELL, folderName, panesOf, splitLeaf, SplitAxis, type Pane, type Tab, type Workspace } from '../../model/session'
+import { activePane, activeTab, createOwnedPane, createOwnedTab, createOwnedWorkspace, DEFAULT_SHELL, folderName, panesOf, SplitAxis, type Pane, type Tab, type Workspace } from '../../model/session'
+import { splitLeaf } from '../../model/splitTree'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { terminalRegistry } from '../terminal/terminalRegistry'
-import { flagArgument, textArgument, type McpArguments } from './mcpArguments'
+import { commandArgument, flagArgument, textArgument, type McpArguments } from './mcpArguments'
 import { locationOf, placeOf, requirePlace, requireSession, requireTab, requireWorkspace } from './mcpPanes'
 
 enum SplitDirection {
@@ -88,7 +89,7 @@ export const openWorkspace = (values: McpArguments, caller: string | undefined):
   if (!path) {
     throw new Error('Indiquez le dossier du workspace.')
   }
-  const command = textArgument(values, 'command')
+  const command = commandArgument(values)
   const show = command !== undefined || flagArgument(values, 'focus')
   const workspace = createOwnedWorkspace(textArgument(values, 'name') ?? (folderName(path) || path), path, requireShell(textArgument(values, 'shell'), DEFAULT_SHELL), owner)
   const tab = activeTab(workspace)
@@ -109,7 +110,7 @@ export const newTab = (values: McpArguments, caller: string | undefined): McpCre
   const callerPlace = placeOf(session, caller)
   const workspace = requireWorkspace(textArgument(values, 'workspace') ?? callerPlace?.workspace.id ?? session.active)
   const reference = callerPlace?.workspace.id === workspace.id ? callerPlace.pane : activePane(activeTab(workspace))
-  const command = textArgument(values, 'command')
+  const command = commandArgument(values)
   const show = command !== undefined || flagArgument(values, 'focus')
   const name = textArgument(values, 'name')
   const fresh = createOwnedTab(textArgument(values, 'path') ?? reference.path, requireShell(textArgument(values, 'shell'), DEFAULT_SHELL), owner)
@@ -141,7 +142,7 @@ export const splitPane = (values: McpArguments, caller: string | undefined): Mcp
   const owner = requireCaller(caller)
   const place = requirePlace(textArgument(values, 'pane') ?? caller)
   const axis = AXES[directionOf(textArgument(values, 'direction'))]
-  const command = textArgument(values, 'command')
+  const command = commandArgument(values)
   const focus = flagArgument(values, 'focus')
   const pane = createOwnedPane(textArgument(values, 'path') ?? place.pane.path, requireShell(textArgument(values, 'shell'), place.pane.shell), owner)
   prepareStart(pane, command)

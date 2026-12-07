@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Tily.Core.Mcp;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Mcp;
 
@@ -12,7 +13,7 @@ public sealed class McpPipeTests : IDisposable
     private readonly string _pipeName = "tily-mcp-test-" + Guid.NewGuid().ToString("N")[..12];
     private readonly List<McpPipeServer> _servers = [];
 
-    [Fact]
+    [MacFact]
     public async Task SendAsync_WhenServerAnswers_ThenClientReceivesResultAndPane()
     {
         Serve((request, _) => Task.FromResult(McpPipeResponseModel.Success(JsonSerializer.SerializeToElement(new { tool = request.Tool, pane = request.Pane }))));
@@ -23,7 +24,7 @@ public sealed class McpPipeTests : IDisposable
         Assert.Equal("pane-1", response.Result!.Value.GetProperty("pane").GetString());
     }
 
-    [Fact]
+    [MacFact]
     public async Task SendAsync_WhenRequestsOverlap_ThenEachGetsItsOwnAnswer()
     {
         Serve(async (request, token) =>
@@ -37,7 +38,7 @@ public sealed class McpPipeTests : IDisposable
         Assert.Equal(["lent", "rapide"], answers.Select(answer => answer.Result!.Value.GetString()).ToList());
     }
 
-    [Fact]
+    [MacFact]
     public async Task SendAsync_WhenManyRequestsArriveTogether_ThenEveryOneIsAnswered()
     {
         Serve((request, _) => Task.FromResult(McpPipeResponseModel.Success(JsonSerializer.SerializeToElement(request.Pane))));
@@ -48,7 +49,7 @@ public sealed class McpPipeTests : IDisposable
         Assert.Equal(panes, answers.Select(answer => answer.Result?.GetString() ?? answer.Error ?? string.Empty).ToList());
     }
 
-    [Fact]
+    [MacFact]
     public async Task SendAsync_WhenHandlerThrows_ThenErrorInFrench()
     {
         Serve((_, _) => throw new InvalidOperationException("Pane inconnu."));
@@ -58,7 +59,7 @@ public sealed class McpPipeTests : IDisposable
         Assert.Equal("Pane inconnu.", response.Error);
     }
 
-    [Fact]
+    [MacFact]
     public async Task SendAsync_WhenNoServer_ThenTilyNotRunning()
     {
         var response = await SendAsync("pane-1", ShortConnect);
@@ -66,7 +67,7 @@ public sealed class McpPipeTests : IDisposable
         Assert.Equal(McpPipe.NotRunning, response.Error);
     }
 
-    [Fact]
+    [MacFact]
     public async Task SendAsync_WhenServerDisposed_ThenTilyNotRunning()
     {
         var server = Serve((_, _) => Task.FromResult(McpPipeResponseModel.Failure("jamais")));
@@ -77,7 +78,7 @@ public sealed class McpPipeTests : IDisposable
         Assert.Equal(McpPipe.NotRunning, response.Error);
     }
 
-    [Fact]
+    [MacFact]
     public void Start_WhenAnotherServerOwnsTheName_ThenFailsInFrench()
     {
         Serve((_, _) => Task.FromResult(McpPipeResponseModel.Failure("premier")));

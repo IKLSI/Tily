@@ -13,10 +13,10 @@ import { commandNoticeTip, tabCommandNotice } from '../../terminal/commandNotice
 import { Icon } from '../../../components/Icon'
 import { IconName } from '../../../components/iconName'
 import { InlineNameEditor } from '../../../components/InlineNameEditor'
-import { TabLayoutGlyph } from './TabLayoutGlyph'
 import { beginTabDrag } from './tabDrag'
 import { TruncatedName } from '../../../components/TruncatedName'
-import { COLLAPSE_KEY, focusOwnWorkspaceRow, isMenuKey, menuRequestFor, MOVE_KEYS, PANEL_CLOSE_BUTTON, PANEL_DROP_LINE, PANEL_HOVER_BUTTON, panelFiltered, type PanelMenuRequest, type WorkspacePanelActions } from './workspacePanel'
+import { COLLAPSE_KEY, focusOwnWorkspaceRow, menuRequestFor, MOVE_KEYS, PANEL_CLOSE_BUTTON, PANEL_DROP_LINE, PANEL_HOVER_BUTTON, panelFiltered, type PanelMenuRequest, type WorkspacePanelActions } from './workspacePanel'
+import { isMenuKey } from '../../../components/menuKeys'
 
 interface WorkspaceTabRowProps {
   workspaceId: string
@@ -49,7 +49,7 @@ export function WorkspaceTabRow({ workspaceId, tab, siblings, active, renaming, 
   const customShell = shell === DEFAULT_SHELL ? null : shell
   const tip = [tab.name, pane.path, customShell && (SHELL_NAMES[customShell] ?? customShell), paneCountLabel(panesOf(tab.tree).length), summary?.tip ?? (commandNotice && commandNoticeTip(commandNotice))].filter(Boolean).join(' · ')
   const rowState = active ? 'bg-tily-green-soft text-tily-green-deep' : 'text-tily-ink-soft hover:bg-tily-raised hover:text-tily-ink'
-  const lead = summary ? <AgentStateIcon state={summary.state} tip={summary.tip} /> : commandNotice ? <CommandNoticeIcon notice={commandNotice} /> : <TabLayoutGlyph tree={tab.tree} />
+  const lead = summary ? <AgentStateIcon state={summary.state} tip={summary.tip} /> : commandNotice ? <CommandNoticeIcon notice={commandNotice} /> : <span aria-hidden="true" className="size-[6px] rounded-full bg-current opacity-40" />
 
   const joinTargetOf = (event: MouseEvent): string | undefined =>
     summary && event.target instanceof Element && event.target.closest(JOIN_TARGET) ? nextPaneInState([tab], useAgentStore.getState().agents, summary.state, currentPaneId) : undefined

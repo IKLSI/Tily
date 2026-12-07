@@ -55,11 +55,19 @@ public sealed class AccentThemeTests
     }
 
     [Fact]
-    public void Build_ThenTerminalUsesTintedTokens()
+    public void Build_WhenSagePreset_ThenTerminalUsesTintedTokens()
     {
         var theme = AccentTheme.Build(AccentPresets.Sage);
 
         Assert.Equal(new TerminalThemeModel(theme.Tokens["terminal"], theme.Tokens["terminal-ink"], theme.Tokens["terminal-ink"], "#7a9f8b40"), theme.Terminal);
+    }
+
+    [Fact]
+    public void Build_WhenLightScheme_ThenTerminalCarriesSixteenAnsiColors()
+    {
+        var theme = AccentTheme.Build(AccentPresets.Sage);
+
+        Assert.Equal((false, 16, "#1d1d1f"), (theme.Terminal.Ansi is not null, theme.Light.Terminal.Ansi?.Count ?? 0, theme.Light.Terminal.Ansi?["black"]));
     }
 
     private static int Distance(string first, string second)

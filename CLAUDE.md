@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Nature du dépôt
 
-Tily est un terminal **macOS** organisé en **workspaces → onglets → panes** (splits imbriqués). Le dépôt contient les spécifications (`docs/specification.md`) et l'application, en version 3.0.0 :
+Tily est un terminal **macOS** organisé en **workspaces → onglets → panes** (splits imbriqués). Le dépôt contient les spécifications (`docs/specification.md`) et l'application, en version 4.0.1 :
 - `backend/` : solution `Tily.slnx` et `Directory.Build.props` ; `backend/src/` : hôte C# .NET 10 sans interface (processus console piloté par Electron), bibliothèque `Tily.Core`, serveur MCP `tily-mcp`, lanceur de terminal `tily-pty` ;
 - `backend/tests/` : tests xUnit ;
 - `desktop/` : application Electron, selon la convention `main` / `preload` / `renderer` : `src/main/` (processus principal : fenêtre, menus, dialogues, notifications, protocoles, panes navigateur, lancement de l'hôte et relais de ses messages), `src/preload/` (pont `window.tily`), `renderer/` (interface React + TypeScript + Vite + Tailwind + Zustand, projet pnpm autonome), `resources/` (icône, entitlements).
@@ -28,7 +28,7 @@ cd desktop && pnpm build && pnpm start # compile le processus principal Electron
 
 `pnpm start` utilise l'hôte de `backend/src/Tily.Host/bin/Debug/net10.0/Tily` et l'interface de `desktop/renderer/dist` ; `TILY_BACKEND=<chemin>` remplace l'exécutable de l'hôte, `TILY_RENDERER_DEV_URL=http://localhost:5173` charge le serveur Vite.
 
-Toujours lancer `pnpm lint` et `pnpm build` (qui exécute `tsc -b`) dans `desktop/renderer/`, `pnpm build` dans `desktop/` et `dotnet test` (sur un Mac ou en CI) avant de committer.
+Toujours lancer `pnpm lint`, `pnpm test`, `pnpm knip` et `pnpm build` (qui exécute `tsc -b`) dans `desktop/renderer/`, `pnpm build` dans `desktop/` et `dotnet test` (sur un Mac ou en CI) avant de committer.
 
 `TILY_DATA_DIR` remplace le dossier de données `~/Library/Application Support/Tily` (session, préférences, états d'agents, intégration des shells) : l'utiliser pour lancer une instance isolée sans toucher à la session de l'utilisateur.
 

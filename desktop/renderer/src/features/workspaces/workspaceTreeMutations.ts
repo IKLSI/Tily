@@ -1,5 +1,5 @@
 import type { Session } from '../../model/session'
-import { setAllGroupsCollapsedIn } from './workspaceGroupMutations'
+import { setAllGroupsCollapsedIn } from '../../stores/workspaceGroupMutations'
 import { sortedTabs, sortedWorkspaces } from '../../model/workspaceTree'
 
 const sameOrder = <T>(left: T[], right: T[]): boolean => left.every((item, index) => item === right[index])

@@ -1,7 +1,7 @@
 import type { ActivityWatchers } from './activityWatchers'
 import type { BackendLink } from './backendLink'
 import type { BrowserPanes } from './browserPanes'
-import { isBrowserCall, isFiniteNumber, isNotifyRequest, isRecord, readPreviewUrl, readResourceResult } from './messageGuards'
+import { isBrowserCall, isFiniteNumber, isNotifyRequest, isRecord, readResourceResult } from './messageGuards'
 import type { NavigationGuard } from './navigationGuard'
 import { bounceDock, type Notifier } from './notifications'
 import type { PreviewResources } from './protocols'
@@ -9,7 +9,6 @@ import type { WindowManager } from './windowManager'
 import type { WindowRouter } from './windowRouter'
 
 const SHELL_PREFIX = '{"type":"host.'
-const PREVIEW_LOADED_PREFIX = '{"type":"preview.loaded"'
 const ACTIVITY_PREFIX = '{"type":"activity.'
 const HELLO_PREFIX = '{"type":"app.hello"'
 
@@ -54,7 +53,7 @@ export class HostMessages {
   }
 
   handleLine(line: string): void {
-    const { router, windows, activityWatchers, guard } = this.dependencies
+    const { router, windows, activityWatchers } = this.dependencies
     if (line.startsWith(SHELL_PREFIX)) {
       const message = parseHostLine(line)
       if (isRecord(message) && typeof message.type === 'string') {
@@ -63,14 +62,6 @@ export class HostMessages {
         console.error('Message de l’hôte sans type ignoré.')
       }
       return
-    }
-
-    if (line.startsWith(PREVIEW_LOADED_PREFIX)) {
-      const message = parseHostLine(line)
-      if (!message) {
-        return
-      }
-      guard.rememberPreview(readPreviewUrl(message))
     }
 
     if (line.startsWith(HELLO_PREFIX)) {
@@ -90,7 +81,7 @@ export class HostMessages {
   }
 
   private handleShellMessage(message: ShellMessage): void {
-    const { notifier, resources, browsers, quit } = this.dependencies
+    const { notifier, resources, browsers, quit, guard } = this.dependencies
     switch (message.type) {
       case 'host.quit':
         browsers.closeAll()
@@ -102,6 +93,9 @@ export class HostMessages {
         } else {
           console.error('Notification de l’hôte invalide ignorée.')
         }
+        break
+      case 'host.previewDocument':
+        guard.rememberPreview(typeof message.url === 'string' ? message.url : null)
         break
       case 'host.bounce':
         bounceDock()

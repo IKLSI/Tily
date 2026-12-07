@@ -1,5 +1,6 @@
 using Tily.Core.Git;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Git;
 
@@ -9,7 +10,7 @@ public sealed class GitLineCommandsTests : IDisposable
 
     private readonly GitSandbox _sandbox = new();
 
-    [Fact]
+    [MacFact]
     public void StageLines_WhenWholeFirstHunk_ThenStagesOnlyThatHunk()
     {
         _sandbox.Commit("Base", ("a.txt", Twenty));
@@ -20,7 +21,7 @@ public sealed class GitLineCommandsTests : IDisposable
         Assert.Equal(Twenty.Replace("ligne 2\n", "ligne deux\n"), _sandbox.Git("show", ":a.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void StageLines_WhenOneAddedLineOfHunk_ThenIndexGetsOnlyThatLine()
     {
         _sandbox.Commit("Base", ("a.txt", "un\ndeux\n"));
@@ -31,7 +32,7 @@ public sealed class GitLineCommandsTests : IDisposable
         Assert.Equal("un\nautre\ndeux\n", _sandbox.Git("show", ":a.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void StageLines_WhenFileUsesCrlf_ThenKeepsLineEndings()
     {
         _sandbox.Commit("Base", ("a.txt", "un\r\ndeux\r\n"));
@@ -42,7 +43,7 @@ public sealed class GitLineCommandsTests : IDisposable
         Assert.Equal("un\r\nB\r\ndeux\r\n", _sandbox.Git("show", ":a.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void StageLines_WhenUntrackedFilePartially_ThenIndexGetsSelectedLinesOnly()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -53,7 +54,7 @@ public sealed class GitLineCommandsTests : IDisposable
         Assert.Equal("x\r\nz", _sandbox.Git("show", ":dossier/nouveau fichier.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void StageLines_WhenPartOfDeletedFile_ThenIndexKeepsUnselectedLines()
     {
         _sandbox.Commit("Base", ("a.txt", "x\ny\nz\n"));
@@ -64,7 +65,7 @@ public sealed class GitLineCommandsTests : IDisposable
         Assert.Equal("x\nz\n", _sandbox.Git("show", ":a.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void UnstageLines_WhenOneOfTwoStagedLines_ThenOtherStaysStaged()
     {
         _sandbox.Commit("Base", ("a.txt", "un\ndeux\n"));
@@ -76,7 +77,7 @@ public sealed class GitLineCommandsTests : IDisposable
         Assert.Equal(("un\nB\ndeux\n", "un\nA\nB\ndeux\n"), (_sandbox.Git("show", ":a.txt"), _sandbox.Read("a.txt")));
     }
 
-    [Fact]
+    [MacFact]
     public void UnstageLines_WhenPartOfNewFile_ThenFileStaysStagedWithRemainingLines()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -88,8 +89,8 @@ public sealed class GitLineCommandsTests : IDisposable
         Assert.Equal("x\n", _sandbox.Git("show", ":n.txt"));
     }
 
-    [Fact]
-    public void DiscardLines_ThenUndo_WhenPartOfHunk_ThenRestoresFile()
+    [MacFact]
+    public void DiscardLines_WhenPartOfHunkThenUndone_ThenRestoresFile()
     {
         _sandbox.Commit("Base", ("a.txt", "un\ndeux\n"));
         _sandbox.Write("a.txt", "un\nA\nB\ndeux\n");
@@ -101,7 +102,7 @@ public sealed class GitLineCommandsTests : IDisposable
         Assert.Equal(("un\nB\ndeux\n", "un\nA\nB\ndeux\n"), (discarded, _sandbox.Read("a.txt")));
     }
 
-    [Fact]
+    [MacFact]
     public void DiscardLines_WhenUntrackedFilePartially_ThenRemovesLinesFromFile()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -112,7 +113,7 @@ public sealed class GitLineCommandsTests : IDisposable
         Assert.Equal("x\nz\n", _sandbox.Read("n.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void DiscardLines_WhenNotConfirmed_ThenRefuses()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));
@@ -124,7 +125,7 @@ public sealed class GitLineCommandsTests : IDisposable
         Assert.Equal("b\n", _sandbox.Read("a.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void StageLines_WhenFileChangedSinceDiff_ThenRefusesInFrench()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));

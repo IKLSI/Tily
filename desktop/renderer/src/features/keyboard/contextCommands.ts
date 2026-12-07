@@ -1,3 +1,4 @@
+import { currentWorkspace } from '../../stores/sessionSelectors'
 import { bridge } from '../../bridge/bridge'
 import { OpenTarget } from '../../bridge/messages'
 import { openColorDialog } from '../appearance/appearanceActions'
@@ -9,7 +10,7 @@ import { canSearchCommits, openCommitPicker } from '../git/commitSearch'
 import { refreshRepository } from '../git/gitRequests'
 import { sortWorkspaceTree, toggleWorkspaceTreeFolding } from '../workspaces/workspaceTreeActions'
 import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from '../../model/appearance'
-import { activePane, activeTab, activeWorkspace, RightPanelView, type Tab, type Workspace } from '../../model/session'
+import { activePane, activeTab, RightPanelView, type Tab, type Workspace } from '../../model/session'
 import { openPanelView } from '../right-panel/rightPanel'
 import { useExplorerStore } from '../explorer/explorerStore'
 import { StatusLevel, useHostStore } from '../../stores/hostStore'
@@ -28,11 +29,6 @@ const NO_WORKSPACE = 'Aucun workspace actif.'
 const NO_TAB = 'Aucun onglet actif.'
 
 const warn = (text: string): void => useHostStore.getState().setStatus(text, StatusLevel.Warning)
-
-const currentWorkspace = (): Workspace | undefined => {
-  const { session } = useSessionStore.getState()
-  return session ? activeWorkspace(session) : undefined
-}
 
 const withWorkspace = (run: (workspace: Workspace) => void): void => {
   const workspace = currentWorkspace()

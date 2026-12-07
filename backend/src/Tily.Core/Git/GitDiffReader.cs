@@ -20,9 +20,8 @@ public static class GitDiffReader
     public const int MaxCommitFiles = 5000;
 
     private const int BinaryProbeBytes = 8000;
-    private const char Separator = '\u001f';
     private const char UndecodedCharacter = '\uFFFD';
-    private static readonly string[] DiffOptions = ["--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", "-U3", "-M"];
+    private static readonly string[] DiffOptions = ["--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", "-U3", "-M"];
 
     public static GitDiffModel Read(GitRepository repository, GitDiffRequestModel request)
     {
@@ -87,20 +86,16 @@ public static class GitDiffReader
     {
         var revision = CommitRevision(commit);
         var filesRead = Task.Run(() => repository.Read("diff-tree", "-r", "-M", "--root", "--diff-merges=first-parent", "--no-commit-id", "--name-status", "-z", revision));
-        var show = repository.Run("show", "-s", "--no-show-signature", "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%B", revision);
+        var show = repository.Run("show", "-s", "--no-show-signature", GitCommitFields.Format("%B"), revision);
         if (!show.Succeeded)
         {
             throw new GitCommandException($"Commit introuvable : {commit}.", string.Empty);
         }
 
-        var fields = show.Output.Split(Separator, 6);
-        if (fields.Length < 6)
-        {
-            throw new GitCommandException($"Commit illisible : {commit}.", string.Empty);
-        }
+        var fields = GitCommitFields.Parse(show.Output) ?? throw new GitCommandException($"Commit illisible : {commit}.", string.Empty);
 
         var files = ParseNameStatus(filesRead.GetAwaiter().GetResult());
-        return new GitCommitDetailsModel(fields[0].Trim(), GitHistoryReader.Parents(fields[1]), fields[2], fields[3], long.TryParse(fields[4], out var date) ? date : 0, fields[5].TrimEnd(), files);
+        return new GitCommitDetailsModel(fields.Sha.Trim(), fields.Parents, fields.Author, fields.Email, fields.Date, fields.Message.TrimEnd(), files);
     }
 
     public static IReadOnlyList<GitFileChangeModel> ParseNameStatus(string output)

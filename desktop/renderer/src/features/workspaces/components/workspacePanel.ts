@@ -156,8 +156,6 @@ export const menuPlaceOf = (session: Session, { workspaceId, tabId }: PanelMenuR
     : { position: session.workspaces.findIndex((workspace) => workspace.id === workspaceId), count: session.workspaces.length }
 }
 
-export const isMenuKey = (event: KeyboardEvent): boolean => (event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu'
-
 export const menuRequestFor = (event: KeyboardEvent<HTMLElement>, workspaceId: string, tabId?: string): PanelMenuRequest => {
   const { left, bottom } = event.currentTarget.getBoundingClientRect()
   return { workspaceId, tabId, x: left, y: bottom, returnFocus: event.currentTarget }

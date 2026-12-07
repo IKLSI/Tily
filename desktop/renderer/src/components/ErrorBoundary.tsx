@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { BUTTON_SECONDARY } from './buttonStyles'
+import { BUTTON_SECONDARY } from './controlStyles'
 
 interface ErrorBoundaryProps {
   children: ReactNode

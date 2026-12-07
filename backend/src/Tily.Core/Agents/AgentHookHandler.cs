@@ -15,19 +15,20 @@ public sealed class AgentHookHandler
     private static readonly JsonSerializerOptions OutputOptions = new() { Encoder = SessionRepository.JsonOptions.Encoder };
 
     private readonly string _paneId;
-    private readonly string _dataDirectory;
     private readonly string _home;
+    private readonly PreviewRequestRepository _previews;
 
     public AgentHookHandler(string paneId, string dataDirectory, string home)
     {
         _paneId = paneId;
-        _dataDirectory = dataDirectory;
         _home = home;
+        _previews = new PreviewRequestRepository(dataDirectory);
+        StateFile = new AgentStateRepository(dataDirectory).FilePathFor(paneId);
     }
 
-    public string StateFile => Path.Combine(_dataDirectory, "agents", _paneId + ".json");
+    public string StateFile { get; }
 
-    public string PreviewDirectory => Path.Combine(_dataDirectory, "previews");
+    public string PreviewDirectory => _previews.Directory;
 
     public string? Handle(string input)
     {
@@ -49,7 +50,7 @@ public sealed class AgentHookHandler
         var eventName = AgentHookInput.Text(hook["hook_event_name"]);
         if (eventName == "SessionEnd")
         {
-            TryDelete(StateFile);
+            AtomicFile.DeleteQuietly(StateFile);
             return null;
         }
 
@@ -61,6 +62,11 @@ public sealed class AgentHookHandler
 
         Directory.CreateDirectory(Path.GetDirectoryName(StateFile)!);
         using var stateLock = AcquireLock();
+        if (stateLock is null)
+        {
+            return null;
+        }
+
         var current = ReadCurrent();
         var transcriptLines = new Lazy<IReadOnlyList<string>>(() => AgentHookInput.TranscriptLines(hook));
         var state = StateOf(eventName, toolName, hook, current, transcriptLines);
@@ -70,19 +76,18 @@ public sealed class AgentHookHandler
         }
 
         var json = new JsonObject { ["agent"] = Agent, ["state"] = state.Value.State, ["message"] = state.Value.Message, ["detail"] = state.Value.Detail };
-        AddCompanionFields(json, current, eventName, toolName, transcriptLines);
         AtomicFile.Write(StateFile, json.ToJsonString(OutputOptions));
         return null;
     }
 
     private FileStream? AcquireLock()
     {
-        var path = StateFile + ".lock";
+        var path = StateFile + AgentStateRepository.LockExtension;
         for (var attempt = 0; attempt < LockAttempts; attempt++)
         {
             try
             {
-                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1);
             }
             catch (IOException)
             {
@@ -91,34 +96,6 @@ public sealed class AgentHookHandler
         }
 
         return null;
-    }
-
-    private void AddCompanionFields(JsonObject json, JsonObject? current, string? eventName, string? toolName, Lazy<IReadOnlyList<string>> transcriptLines)
-    {
-        var resetsTurn = eventName is "SessionStart" or "UserPromptSubmit";
-        var tool = eventName == "PostToolUse" ? toolName : resetsTurn || eventName == "Stop" ? null : AgentHookInput.Text(current?["tool"]);
-        json["tool"] = tool;
-        var readsUsage = eventName is "SessionStart" or "UserPromptSubmit" or "PostToolUse" or "Stop";
-        var usage = readsUsage ? AgentHookInput.ContextUsageOf(transcriptLines.Value) : null;
-        var kept = eventName != "SessionStart" && current?["contextTokens"] is JsonValue previous && previous.TryGetValue<int>(out var previousTokens) ? previousTokens : (int?)null;
-        json["contextTokens"] = usage?.Tokens ?? kept;
-        json["contextWindow"] = usage is not null ? ContextWindowOf(usage.Model) : eventName == "SessionStart" ? null : current?["contextWindow"]?.DeepClone();
-    }
-
-    private int ContextWindowOf(string? transcriptModel) =>
-        AgentContextWindow.ForModel(transcriptModel) == AgentContextWindow.Extended ? AgentContextWindow.Extended : AgentContextWindow.ForModel(ConfiguredModel());
-
-    private string? ConfiguredModel()
-    {
-        try
-        {
-            var settings = Path.Combine(_home, ".claude", "settings.json");
-            return File.Exists(settings) ? AgentHookInput.Text((JsonNode.Parse(File.ReadAllText(settings), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject)?["model"]) : null;
-        }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
     }
 
     private JsonObject? ReadCurrent()
@@ -202,28 +179,12 @@ public sealed class AgentHookHandler
     {
         try
         {
-            Directory.CreateDirectory(PreviewDirectory);
-            var name = $"{_paneId}-{Guid.NewGuid():N}";
-            var temporary = Path.Combine(PreviewDirectory, name + ".tmp");
-            var json = new JsonObject { ["pane"] = _paneId, ["path"] = path };
-            File.WriteAllText(temporary, json.ToJsonString(OutputOptions));
-            File.Move(temporary, Path.Combine(PreviewDirectory, name + ".json"), true);
+            _previews.Submit(_paneId, path);
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return false;
-        }
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
         }
     }
 }

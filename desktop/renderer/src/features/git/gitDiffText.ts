@@ -1,6 +1,6 @@
 import { GitDiffLineKind, type GitDiff } from '../../bridge/gitMessages'
 import { fileName, plural } from './gitLabels'
-import { copyToClipboard } from './gitRequests'
+import { copyToClipboard } from '../../stores/clipboard'
 
 type CopyableDiff = GitDiff & { patch: string }
 

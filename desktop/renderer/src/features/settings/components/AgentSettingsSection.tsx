@@ -1,25 +1,18 @@
-import type { ChangeEvent } from 'react'
-import type { NotificationSettings, SettingsSnapshot } from '../../../bridge/messages'
+import type { SettingsSnapshot } from '../../../bridge/messages'
 import { McpSettingsField } from './McpSettingsField'
 import { SettingsField } from './SettingsField'
 import { SettingsPanel } from './SettingsPanel'
-import { SETTINGS_CHECKBOX, SETTINGS_ACTION, SETTINGS_PRIMARY, SETTINGS_ROW, SETTINGS_SECONDARY, SETTINGS_STATUS } from './settingsStyles'
+import { SETTINGS_ACTION, SETTINGS_PRIMARY, SETTINGS_SECONDARY, SETTINGS_STATUS } from './settingsStyles'
 
 interface AgentSettingsSectionProps {
   title: string
   agents: SettingsSnapshot['agents']
   mcp: SettingsSnapshot['mcp']
-  notifications: NotificationSettings
-  onNotificationsChange: (patch: Partial<NotificationSettings>) => void
   onInstallHooks: () => void
   onRemoveHooks: () => void
 }
 
-const CHECKBOX_ROW = `${SETTINGS_ROW} min-h-[30px]`
-
-export function AgentSettingsSection({ title, agents, mcp, notifications, onNotificationsChange, onInstallHooks, onRemoveHooks }: AgentSettingsSectionProps) {
-  const handleCompanionsChange = (event: ChangeEvent<HTMLInputElement>) => onNotificationsChange({ companions: event.target.checked })
-
+export function AgentSettingsSection({ title, agents, mcp, onInstallHooks, onRemoveHooks }: AgentSettingsSectionProps) {
   return (
     <SettingsPanel title={title}>
       <SettingsField
@@ -38,16 +31,6 @@ export function AgentSettingsSection({ title, agents, mcp, notifications, onNoti
             </button>
           )}
         </span>
-      </SettingsField>
-      <SettingsField label="Compagnons d’agents" tip="Une mascotte pixel par agent Claude Code, posée dans le coin de son pane : expression selon l’état, accessoire selon l’outil, taille selon le contexte. Le contexte demande les hooks à jour ; réinstallez-les si besoin.">
-        <div className="flex flex-col">
-          <span className={CHECKBOX_ROW}>
-            <label className={SETTINGS_CHECKBOX}>
-              <input type="checkbox" checked={notifications.companions} onChange={handleCompanionsChange} />
-              Afficher les compagnons
-            </label>
-          </span>
-        </div>
       </SettingsField>
       <McpSettingsField mcp={mcp} />
     </SettingsPanel>

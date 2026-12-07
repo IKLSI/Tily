@@ -21,3 +21,45 @@ export const dispatchReply = (type: string, request: number | undefined, message
   listener?.(type, message)
   return listener !== undefined
 }
+
+interface ReplyWait {
+  type?: string
+  timeoutMs: number
+  timeoutError: string
+}
+
+const failureOf = (message: unknown): string | undefined => {
+  const failure = (message as { error?: unknown } | undefined)?.error
+  return typeof failure === 'string' && failure.length > 0 ? failure : undefined
+}
+
+export const awaitReply = <T>(send: (request: number) => void, { type, timeoutMs, timeoutError }: ReplyWait): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const request = newAgentRequest()
+    const timer = setTimeout(() => {
+      listeners.delete(request)
+      reject(new Error(timeoutError))
+    }, timeoutMs)
+    const finish = (): void => {
+      clearTimeout(timer)
+      listeners.delete(request)
+    }
+    listenReplies(request, (replyType, message) => {
+      if (type !== undefined && replyType !== type) {
+        return
+      }
+      finish()
+      const failure = failureOf(message)
+      if (failure) {
+        reject(new Error(failure))
+      } else {
+        resolve(message as T)
+      }
+    })
+    try {
+      send(request)
+    } catch (error) {
+      finish()
+      reject(error instanceof Error ? error : new Error(String(error)))
+    }
+  })

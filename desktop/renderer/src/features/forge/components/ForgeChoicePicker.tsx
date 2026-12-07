@@ -46,6 +46,9 @@ const popupPlacement = (anchor: PopupAnchor): PopupPlacement => {
   }
 }
 
+const samePlacement = (current: PopupPlacement | null, next: PopupPlacement): boolean =>
+  current !== null && current.listHeight === next.listHeight && current.style.left === next.style.left && current.style.top === next.style.top && current.style.bottom === next.style.bottom
+
 const colorDot = (color: string | undefined) => color && <span className="size-[8px] shrink-0 rounded-full" style={{ backgroundColor: color }} />
 
 export function ForgeChoicePicker({ label, options, selected, multiple, emptyMessage, disabled = false, onToggle }: ForgeChoicePickerProps) {
@@ -88,15 +91,21 @@ export function ForgeChoicePicker({ label, options, selected, multiple, emptyMes
     const place = () => {
       const current = rootRef.current?.getBoundingClientRect()
       if (current) {
-        setPlacement(popupPlacement({ left: current.left, top: current.top + topOffset, bottom: current.top + bottomOffset }))
+        const next = popupPlacement({ left: current.left, top: current.top + topOffset, bottom: current.top + bottomOffset })
+        setPlacement((known) => (samePlacement(known, next) ? known : next))
+      }
+    }
+    const handleScroll = (event: Event) => {
+      if (!(event.target instanceof Node && popupRef.current?.contains(event.target))) {
+        place()
       }
     }
     place()
     window.addEventListener('resize', place)
-    window.addEventListener('scroll', place, true)
+    window.addEventListener('scroll', handleScroll, true)
     return () => {
       window.removeEventListener('resize', place)
-      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('scroll', handleScroll, true)
     }
   }, [open])
 

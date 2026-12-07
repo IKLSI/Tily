@@ -6,8 +6,6 @@ public static class WorktreeCreator
 {
     public const string InstallCommand = "pnpm install";
 
-    private const string HeadsPrefix = "refs/heads/";
-    private const string RemotesPrefix = "refs/remotes/";
     private const string RemoteHeadSuffix = "/HEAD";
     private const string PreferredRemote = "origin";
     private static readonly string[] FallbackBases = ["main", "master"];
@@ -99,12 +97,12 @@ public static class WorktreeCreator
         var repository = new GitRepository(runner, location);
         var worktrees = WorktreeLister.List(repository);
         var mainRoot = WorktreeTarget.MainRoot(repository, worktrees);
-        var main = GitRepository.Locate(runner, mainRoot) is { } mainLocation ? new GitRepository(runner, mainLocation) : repository;
-        var references = main.Read("for-each-ref", "--format=%(refname)", HeadsPrefix, RemotesPrefix)
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var local = NamesUnder(references, HeadsPrefix).ToList();
-        var remote = NamesUnder(references, RemotesPrefix).Where(name => !name.EndsWith(RemoteHeadSuffix, StringComparison.Ordinal)).ToList();
-        var info = new WorktreeRepositoryModel(mainRoot, WorktreeTarget.Project(mainRoot), local, remote, main.Remotes());
+        var main = WorktreeTarget.Main(runner, repository, mainRoot);
+        var remotesRead = Task.Run(main.Remotes);
+        var references = GitText.Lines(main.Read("for-each-ref", "--format=%(refname)", GitRefNames.Heads, GitRefNames.Remotes));
+        var local = NamesUnder(references, GitRefNames.Heads).ToList();
+        var remote = NamesUnder(references, GitRefNames.Remotes).Where(name => !name.EndsWith(RemoteHeadSuffix, StringComparison.Ordinal)).ToList();
+        var info = new WorktreeRepositoryModel(mainRoot, WorktreeTarget.Project(mainRoot), local, remote, remotesRead.GetAwaiter().GetResult());
         return new ContextModel(main, info, worktrees);
     }
 
@@ -183,11 +181,7 @@ public static class WorktreeCreator
             : local;
     }
 
-    private static string? RemoteOf(string reference, WorktreeRepositoryModel info) =>
-        info.Remotes
-            .Where(remote => reference.StartsWith(remote + "/", StringComparison.Ordinal) && reference.Length > remote.Length + 1)
-            .OrderByDescending(remote => remote.Length)
-            .FirstOrDefault();
+    private static string? RemoteOf(string reference, WorktreeRepositoryModel info) => GitRefNames.RemoteOf(info.Remotes, reference);
 
     private static string ResolveBase(string requested, WorktreeRepositoryModel info)
     {

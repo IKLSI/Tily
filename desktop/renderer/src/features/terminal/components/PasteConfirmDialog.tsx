@@ -1,9 +1,8 @@
-import { useEffect, useRef, type PointerEvent } from 'react'
+import { useRef } from 'react'
+import { AlertDialog } from '../../../components/AlertDialog'
 import { usePasteStore, type PasteRequest } from '../pasteStore'
 import { cancelPaste, confirmPaste } from '../terminalActions'
-import { keepTabInside } from '../../../components/focusTrap'
-import { BUTTON_PRIMARY, BUTTON_SECONDARY } from '../../../components/buttonStyles'
-import { useEscapeKey } from '../../../components/useEscapeKey'
+import { BUTTON_PRIMARY, BUTTON_SECONDARY } from '../../../components/controlStyles'
 
 const PREVIEW_LINES = 8
 
@@ -14,41 +13,29 @@ function PasteConfirmContent({ request }: { request: PasteRequest }) {
   const title = `Coller ${request.lines.length} lignes ?`
   const hidden = request.lines.length - PREVIEW_LINES
 
-  useEscapeKey(cancelPaste)
-
-  useEffect(() => {
-    confirmRef.current?.focus()
-  }, [])
-
-  const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.target === event.currentTarget) {
-      cancelPaste()
-    }
-  }
-
   return (
-    <div className="absolute inset-0 z-40 flex items-start justify-center bg-black/30 backdrop-blur-[3px] pt-[12vh]" onPointerDown={handleBackdropPointerDown}>
-      <div role="alertdialog" aria-label={title} className="flex max-h-[76vh] w-[560px] max-w-[94vw] flex-col rounded-tily-lg border border-tily-line bg-tily-raised shadow-tily-dialog" onKeyDown={keepTabInside}>
-        <div className="flex items-baseline justify-between border-b border-tily-line px-4 py-3">
-          <h2 className="text-tily-lg font-semibold text-tily-ink">{title}</h2>
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
-          <p className="text-tily-sm text-tily-warning">Ce shell n’attend pas Entrée : chaque ligne collée s’exécute dès qu’elle arrive.</p>
-          <pre className="overflow-x-auto rounded-tily-sm border border-tily-line bg-tily-terminal px-3 py-2 font-mono text-tily-sm text-tily-terminal-ink">
-            {request.lines.slice(0, PREVIEW_LINES).join('\n')}
-          </pre>
-          {hidden > 0 && <p className="text-tily-xs text-tily-muted">{hiddenLinesLabel(hidden)}</p>}
-        </div>
-        <div className="flex items-center justify-end gap-2 border-t border-tily-line px-4 py-3">
+    <AlertDialog
+      title={title}
+      width="w-[560px]"
+      initialFocus={confirmRef}
+      onCancel={cancelPaste}
+      footer={
+        <>
           <button type="button" className={BUTTON_SECONDARY} data-tip="Échap" onClick={cancelPaste}>
             Annuler
           </button>
           <button ref={confirmRef} type="button" className={BUTTON_PRIMARY} data-tip="Entrée" onClick={confirmPaste}>
             Coller et exécuter
           </button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <p className="text-tily-sm text-tily-warning">Ce shell n’attend pas Entrée : chaque ligne collée s’exécute dès qu’elle arrive.</p>
+      <pre className="overflow-x-auto rounded-tily-sm border border-tily-line bg-tily-terminal px-3 py-2 font-mono text-tily-sm text-tily-terminal-ink">
+        {request.lines.slice(0, PREVIEW_LINES).join('\n')}
+      </pre>
+      {hidden > 0 && <p className="text-tily-xs text-tily-muted">{hiddenLinesLabel(hidden)}</p>}
+    </AlertDialog>
   )
 }
 

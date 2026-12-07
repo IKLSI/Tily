@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { access, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readdir, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, before, test } from 'node:test'
@@ -11,6 +11,9 @@ const STARTUP_TIMEOUT_MS = 60_000
 const POLL_INTERVAL_MS = 200
 const POLL_TIMEOUT_MS = 20_000
 const PANE_SELECTOR = '[data-pane-id]'
+const OUTPUT_SETTLE_MS = 500
+const CLOSED_TAB_MARKER_PREFIX = 'TILY_'
+const CLOSED_TAB_MARKER_SUFFIX = 'ONGLET_FERME'
 
 let sandbox
 let application
@@ -76,4 +79,20 @@ test('Cmd + F ouvre la recherche du terminal et Échap la ferme', async () => {
   await searchBar.waitFor({ timeout: POLL_TIMEOUT_MS })
   await window.keyboard.press('Escape')
   await searchBar.waitFor({ state: 'detached', timeout: POLL_TIMEOUT_MS })
+})
+
+test('un onglet fermé garde sa sortie et se rouvre avec ses panes', async () => {
+  const textDirectory = join(sandbox, 'data', 'text')
+  await window.locator(`${PANE_SELECTOR} .xterm`).last().click()
+  await window.keyboard.type(`printf '${CLOSED_TAB_MARKER_PREFIX}%s\\n' ${CLOSED_TAB_MARKER_SUFFIX}`)
+  await window.keyboard.press('Enter')
+  await new Promise((resolve) => setTimeout(resolve, OUTPUT_SETTLE_MS))
+  await window.getByRole('button', { name: 'Fermer l’onglet' }).first().click()
+  await waitUntil('sortie gardée dans le texte des panes', async () => {
+    const files = await readdir(textDirectory).catch(() => [])
+    const contents = await Promise.all(files.map((file) => readFile(join(textDirectory, file), 'utf8')))
+    return contents.some((content) => content.includes(CLOSED_TAB_MARKER_PREFIX + CLOSED_TAB_MARKER_SUFFIX))
+  })
+  await window.keyboard.press('Control+Shift+z')
+  await waitUntil('onglet rouvert avec ses deux panes', async () => (await window.locator(PANE_SELECTOR).count()) === 2)
 })

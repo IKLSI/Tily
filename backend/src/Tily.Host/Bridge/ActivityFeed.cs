@@ -28,7 +28,7 @@ public sealed class ActivityFeed : IDisposable
     {
         if (command.Type != "activity.watch")
         {
-            throw new InvalidOperationException($"Commande inconnue : {command.Type}");
+            throw command.Unknown();
         }
 
         lock (_gate)

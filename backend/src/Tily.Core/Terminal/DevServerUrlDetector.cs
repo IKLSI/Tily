@@ -9,6 +9,7 @@ public sealed partial class DevServerUrlDetector
     private const int MaxLineBytes = 1024;
     private static readonly HashSet<string> AnyAddresses = ["0.0.0.0", "[::]"];
     private const string Localhost = "localhost";
+    private static ReadOnlySpan<byte> SchemeSeparator => "://"u8;
 
     private readonly byte[] _line = new byte[MaxLineBytes];
     private int _length;
@@ -17,18 +18,26 @@ public sealed partial class DevServerUrlDetector
 
     public void Feed(ReadOnlySpan<byte> data)
     {
-        foreach (var value in data)
+        while (!data.IsEmpty)
         {
-            if (value == LineFeed)
+            var end = data.IndexOf(LineFeed);
+            Append(end < 0 ? data : data[..end]);
+            if (end < 0)
             {
-                Inspect();
-                _length = 0;
+                return;
             }
-            else if (_length < MaxLineBytes)
-            {
-                _line[_length++] = value;
-            }
+
+            Inspect();
+            _length = 0;
+            data = data[(end + 1)..];
         }
+    }
+
+    private void Append(ReadOnlySpan<byte> segment)
+    {
+        var copied = Math.Min(MaxLineBytes - _length, segment.Length);
+        segment[..copied].CopyTo(_line.AsSpan(_length));
+        _length += copied;
     }
 
     public static string? UrlIn(string line)
@@ -52,7 +61,7 @@ public sealed partial class DevServerUrlDetector
 
     private void Inspect()
     {
-        if (_length == 0)
+        if (_length == 0 || _line.AsSpan(0, _length).IndexOf(SchemeSeparator) < 0)
         {
             return;
         }

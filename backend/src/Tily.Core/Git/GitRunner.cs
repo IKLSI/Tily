@@ -10,7 +10,7 @@ public sealed record GitOutputModel(int ExitCode, string Output, string Error)
 {
     public bool Succeeded => ExitCode == 0;
 
-    public string Details => GitRunner.Clean(string.Join('\n', new[] { Error, Output }.Where(text => text.Trim().Length > 0)));
+    public string Details => GitRunner.Clean(GitText.JoinFilled(Error, Output));
 }
 
 public sealed partial class GitRunner
@@ -19,7 +19,7 @@ public sealed partial class GitRunner
     private static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(10);
     private static readonly UTF8Encoding Utf8 = new(false);
     private static readonly Lazy<string?> InstalledGit = new(FindGit);
-    private static readonly string[] CommonArguments = ["-c", "core.quotepath=false", "-c", "color.ui=false", "--no-optional-locks"];
+    private static readonly string[] CommonArguments = ["-c", "core.quotepath=false", "-c", "color.ui=false", "-c", "core.fsmonitor=false", "--no-optional-locks"];
 
     private readonly IReadOnlyDictionary<string, string?> _environment;
 
@@ -29,14 +29,23 @@ public sealed partial class GitRunner
 
     public GitOutputModel Run(string directory, IEnumerable<string> arguments, GitRunOptionsModel? options = null)
     {
-        var result = Execute(Request(directory, arguments, options ?? new GitRunOptionsModel()));
+        var request = Request(directory, arguments, options ?? new GitRunOptionsModel());
+        var result = Checked(ProcessRunner.Run(request), request);
+        return new GitOutputModel(result.ExitCode, result.Output, result.Error);
+    }
+
+    public async Task<GitOutputModel> RunAsync(string directory, IEnumerable<string> arguments, GitRunOptionsModel? options = null)
+    {
+        var request = Request(directory, arguments, options ?? new GitRunOptionsModel());
+        var result = Checked(await ProcessRunner.RunAsync(request).ConfigureAwait(false), request);
         return new GitOutputModel(result.ExitCode, result.Output, result.Error);
     }
 
     public byte[] ReadBytes(string directory, params string[] arguments)
     {
         using var buffer = new MemoryStream();
-        var result = Execute(Request(directory, arguments, new GitRunOptionsModel()) with { OutputDestination = buffer });
+        var request = Request(directory, arguments, new GitRunOptionsModel()) with { OutputDestination = buffer };
+        var result = Checked(ProcessRunner.Run(request), request);
         if (result.ExitCode != 0)
         {
             throw new GitCommandException($"La commande « git {arguments.FirstOrDefault()} » a échoué.", Clean(result.Error));
@@ -81,12 +90,11 @@ public sealed partial class GitRunner
         return new ProcessRequestModel(executable, allArguments, options.Timeout ?? DefaultTimeout, directory, environment, options.Input, Encoding: Utf8, ErrorReader: options.Progress is { } progress ? reader => GitProgressReader.ReadAsync(reader, progress) : null);
     }
 
-    private static ProcessOutputModel Execute(ProcessRequestModel request)
+    private static ProcessOutputModel Checked(ProcessOutputModel result, ProcessRequestModel request)
     {
-        var result = ProcessRunner.Run(request);
         if (result.TimedOut)
         {
-            throw new GitCommandException($"Git ne répond plus après {request.Timeout.TotalMinutes:0} minutes : commande arrêtée.", string.Empty);
+            throw new GitCommandException($"Git ne répond plus après {GitText.Count((int)request.Timeout.TotalMinutes, "minute", "minutes")} : commande arrêtée.", string.Empty);
         }
 
         return result;

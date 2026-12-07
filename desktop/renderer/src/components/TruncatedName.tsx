@@ -1,4 +1,4 @@
-import { HIGHLIGHTED_NAME, highlightStyle } from '../features/workspaces/components/highlightStyle'
+import { HIGHLIGHTED_NAME, highlightStyle } from './highlightStyle'
 
 interface TruncatedNameProps {
   name: string

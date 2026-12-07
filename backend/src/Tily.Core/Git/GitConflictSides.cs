@@ -2,7 +2,6 @@ namespace Tily.Core.Git;
 
 public static class GitConflictSides
 {
-    private const string BranchPrefix = "refs/heads/";
     private static readonly string[] RebaseFolders = ["rebase-merge", "rebase-apply"];
 
     public static GitConflictSidesModel Read(GitRepository repository)
@@ -23,7 +22,7 @@ public static class GitConflictSides
         var folder = RebaseFolders.Select(name => Path.Combine(repository.Location.GitDirectory, name)).FirstOrDefault(Directory.Exists);
         var onto = folder is null ? null : FileValue(Path.Combine(folder, "onto"));
         var headName = folder is null ? null : FileValue(Path.Combine(folder, "head-name"));
-        var rebased = headName is not null && headName.StartsWith(BranchPrefix, StringComparison.Ordinal) ? headName[BranchPrefix.Length..] : null;
+        var rebased = headName is not null && headName.StartsWith(GitRefNames.Heads, StringComparison.Ordinal) ? headName[GitRefNames.Heads.Length..] : null;
         return new GitConflictSidesModel(BranchOrCommit(repository, onto, rebased) ?? current, rebased ?? Commit(repository, "REBASE_HEAD"));
     }
 
@@ -34,8 +33,7 @@ public static class GitConflictSides
             return null;
         }
 
-        var names = repository.Run("for-each-ref", "--points-at", sha, "--format=%(refname:short)", "refs/heads", "refs/remotes").Output
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var names = GitText.Lines(repository.Run("for-each-ref", "--points-at", sha, "--format=%(refname:short)", "refs/heads", "refs/remotes").Output);
         return names.FirstOrDefault(name => name != excluded && !name.EndsWith("/HEAD", StringComparison.Ordinal)) ?? GitRepository.Short(sha);
     }
 

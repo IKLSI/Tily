@@ -1,3 +1,4 @@
+import { folderKey, isWithinFolder, sameFolder } from '../../model/paths'
 import { allPanes, findWorkspace, folderName, paneLocation, panesOf, type Pane, type Session } from '../../model/session'
 import { AgentState, type GitContext, type PaneAgent } from '../../bridge/messages'
 import type { WorktreeRemovalPane } from './worktreeStore'
@@ -8,18 +9,7 @@ export interface WorktreeTarget {
   branch?: string
 }
 
-const SEPARATOR = '/'
 const ACTIVE_AGENT_STATES = new Set([AgentState.Working, AgentState.Waiting, AgentState.Unknown])
-
-const normalize = (path: string): string => path.replace(/\/+$/, '').toLowerCase()
-
-export const isWithinFolder = (path: string, folder: string): boolean => {
-  const candidate = normalize(path)
-  const root = normalize(folder)
-  return candidate === root || candidate.startsWith(`${root}${SEPARATOR}`)
-}
-
-export const sameFolder = (first: string, second: string): boolean => normalize(first) === normalize(second)
 
 export const repositoryLabel = (repository: string, project: string): string => {
   if (sameFolder(repository, project)) {
@@ -55,8 +45,8 @@ const worktreesOfPanes = (panes: Pane[], contexts: Record<string, GitContext>): 
   for (const pane of panes) {
     const context = contexts[pane.id]
     const root = context?.worktreeRoot
-    if (root && !targets.has(normalize(root))) {
-      targets.set(normalize(root), { ...worktreeTarget(root), branch: context.branch ?? undefined })
+    if (root && !targets.has(folderKey(root))) {
+      targets.set(folderKey(root), { ...worktreeTarget(root), branch: context.branch ?? undefined })
     }
   }
   return [...targets.values()]

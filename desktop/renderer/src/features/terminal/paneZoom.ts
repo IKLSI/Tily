@@ -1,5 +1,6 @@
+import { currentTab } from '../../stores/sessionSelectors'
 import { useEffect } from 'react'
-import { activeTab, activeWorkspace, panesOf, type Tab } from '../../model/session'
+import { panesOf, type Tab } from '../../model/session'
 import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
@@ -13,12 +14,6 @@ const zoomedStatus = (): string => {
 }
 const UNZOOMED_STATUS = 'Tous les panes de l’onglet sont de nouveau affichés.'
 const MIN_PANES_TO_ZOOM = 2
-
-const currentTab = (): Tab | undefined => {
-  const { session } = useSessionStore.getState()
-  const workspace = session ? activeWorkspace(session) : undefined
-  return workspace ? activeTab(workspace) : undefined
-}
 
 export const zoomedPaneOf = (tab: Tab, zoomedPaneId: string | null) =>
   zoomedPaneId === tab.active && panesOf(tab.tree).length >= MIN_PANES_TO_ZOOM ? panesOf(tab.tree).find((pane) => pane.id === zoomedPaneId) : undefined

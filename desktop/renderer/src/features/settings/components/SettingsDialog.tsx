@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { DialogBackdrop } from '../../../components/DialogBackdrop'
+import { DialogPlacement } from '../../../components/dialogLayout'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { bridge } from '../../../bridge/bridge'
 import { PickTarget, type AttentionKind, type ImportedPreferences, type NotificationSettings, type PersistenceSettings, type PickedPath, type Settings, type SettingsSnapshot, type ShortcutSettings, type TerminalFont } from '../../../bridge/messages'
 import type { WorktreeProjectFolder, WorktreeSettings } from '../../../bridge/worktreeMessages'
@@ -15,7 +17,7 @@ import { NotificationSettingsSection } from './NotificationSettingsSection'
 import { NUMBER_FIELDS, numberFieldId, numberTextOf, valueWithin, type NumberField, type NumberTexts } from './persistenceFields'
 import { ProjectSettingsSection } from './ProjectSettingsSection'
 import { SettingsNav } from './SettingsNav'
-import { SETTINGS_SECTION_LABELS, SettingsSection, settingsTabId } from './settingsSections'
+import { SETTINGS_SECTION_LABELS, SettingsSection, settingsTabId } from '../../../model/settingsSections'
 import { SETTINGS_HINT, SETTINGS_ICON_BUTTON, SETTINGS_PRIMARY, SETTINGS_SECONDARY } from './settingsStyles'
 import { ShellSettingsSection } from './ShellSettingsSection'
 import { ShortcutSettingsSection } from './ShortcutSettingsSection'
@@ -105,15 +107,7 @@ export function SettingsDialog({ snapshot, pickedPath, imported, onClose, onSave
   if (closeHeld && !unsaved) {
     setCloseHeld(false)
   }
-  const handleBackdropMouseDown = (event: MouseEvent<HTMLDivElement>) => {
-    if (event.target === event.currentTarget && unsaved) {
-      event.preventDefault()
-    }
-  }
-  const handleBackdropPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.target !== event.currentTarget) {
-      return
-    }
+  const handleBackdropDismiss = () => {
     if (unsaved) {
       setCloseHeld(true)
     } else {
@@ -213,7 +207,7 @@ export function SettingsDialog({ snapshot, pickedPath, imported, onClose, onSave
       case SettingsSection.Notifications:
         return <NotificationSettingsSection title={title} notifications={settings.notifications} onChange={updateNotifications} onPickSound={handlePickSound} onPickDoneSound={handlePickDoneSound} onTest={handleTestNotification} />
       case SettingsSection.Agents:
-        return <AgentSettingsSection title={title} agents={current.agents} mcp={current.mcp} notifications={settings.notifications} onNotificationsChange={updateNotifications} onInstallHooks={onInstallHooks} onRemoveHooks={onRemoveHooks} />
+        return <AgentSettingsSection title={title} agents={current.agents} mcp={current.mcp} onInstallHooks={onInstallHooks} onRemoveHooks={onRemoveHooks} />
       case SettingsSection.Updates:
         return <UpdateSettingsSection title={title} autoCheck={settings.updates.autoCheck} onAutoCheckChange={handleAutoCheckChange} />
       case SettingsSection.ReleaseNotes:
@@ -243,7 +237,7 @@ export function SettingsDialog({ snapshot, pickedPath, imported, onClose, onSave
   )
 
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/30 backdrop-blur-[3px]" onPointerDown={handleBackdropPointerDown} onMouseDown={handleBackdropMouseDown}>
+    <DialogBackdrop placement={DialogPlacement.Center} onDismiss={handleBackdropDismiss} keepFocus={unsaved}>
       <div ref={dialogRef} role="dialog" aria-label="Paramètres" className="flex h-[min(86vh,540px)] w-[700px] max-w-[94vw] flex-col rounded-tily-lg border border-tily-line bg-tily-raised shadow-tily-dialog" onKeyDown={handleKeyDown}>
         <div className="flex items-baseline border-b border-tily-line px-4 py-3">
           <h2 className="text-tily-lg font-semibold text-tily-ink">
@@ -278,6 +272,6 @@ export function SettingsDialog({ snapshot, pickedPath, imported, onClose, onSave
           </button>
         </div>
       </div>
-    </div>
+    </DialogBackdrop>
   )
 }

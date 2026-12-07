@@ -1,5 +1,6 @@
 using Tily.Core.Git;
 using Xunit;
+using Tily.Core.Tests.TestSupport;
 
 namespace Tily.Core.Tests.Git;
 
@@ -7,7 +8,7 @@ public sealed class GitConflictCommandsTests : IDisposable
 {
     private readonly GitSandbox _sandbox = new();
 
-    [Fact]
+    [MacFact]
     public void Read_WhenMergeConflict_ThenGivesChunksAndBranchNames()
     {
         CreateConflict("a\nb\nc\nd\n", "A\nb\nc\nours\n", "a\nb\nc\ntheirs\n");
@@ -22,7 +23,7 @@ public sealed class GitConflictCommandsTests : IDisposable
         Assert.True(file.FinalNewline);
     }
 
-    [Fact]
+    [MacFact]
     public void Read_WhenRebaseConflict_ThenOursIsTheUpstreamAndTheirsTheRebasedBranch()
     {
         _sandbox.Commit("Base", ("f.txt", "a\n"));
@@ -38,7 +39,7 @@ public sealed class GitConflictCommandsTests : IDisposable
         Assert.Equal(new GitConflictSidesModel("main", "feature"), sides);
     }
 
-    [Fact]
+    [MacFact]
     public void Write_WhenResultSaved_ThenKeepsCrlfAndMarksResolved()
     {
         CreateConflict("a\r\nb\r\n", "a\r\nours\r\n", "a\r\ntheirs\r\n");
@@ -50,7 +51,7 @@ public sealed class GitConflictCommandsTests : IDisposable
         Assert.Empty(_sandbox.Repository.Status().Conflicts);
     }
 
-    [Fact]
+    [MacFact]
     public void Write_WhenFileChangedSinceOpening_ThenRefusesWithCode()
     {
         CreateConflict("a\n", "ours\n", "theirs\n");
@@ -63,7 +64,7 @@ public sealed class GitConflictCommandsTests : IDisposable
         Assert.Equal("édité ailleurs\n", _sandbox.Read("f.txt"));
     }
 
-    [Fact]
+    [MacFact]
     public void Write_WhenResultHasMarkers_ThenRefusesUnlessConfirmed()
     {
         CreateConflict("a\n", "ours\n", "theirs\n");
@@ -74,7 +75,7 @@ public sealed class GitConflictCommandsTests : IDisposable
         Assert.Equal(GitFailureCode.ConflictMarkers, exception.Code);
     }
 
-    [Theory]
+    [MacTheory]
     [InlineData("ours", "ours\n")]
     [InlineData("theirs", "theirs\n")]
     public void Take_WhenSideChosen_ThenWritesThatVersionAndMarksResolved(string mode, string expected)
@@ -87,7 +88,7 @@ public sealed class GitConflictCommandsTests : IDisposable
         Assert.Empty(_sandbox.Repository.Status().Conflicts);
     }
 
-    [Fact]
+    [MacFact]
     public void Take_WhenDeletedByThemAndDeletionChosen_ThenRemovesFile()
     {
         _sandbox.Commit("Base", ("f.txt", "a\n"));
@@ -106,7 +107,7 @@ public sealed class GitConflictCommandsTests : IDisposable
         Assert.Empty(_sandbox.Repository.Status().Conflicts);
     }
 
-    [Fact]
+    [MacFact]
     public void Take_WhenNotConfirmed_ThenRefuses()
     {
         CreateConflict("a\n", "ours\n", "theirs\n");
@@ -114,7 +115,7 @@ public sealed class GitConflictCommandsTests : IDisposable
         Assert.Throws<GitCommandException>(() => GitConflictCommands.Take(_sandbox.Repository, "f.txt", "ours", false));
     }
 
-    [Fact]
+    [MacFact]
     public void Read_WhenFileNoLongerConflicted_ThenRefusesInFrench()
     {
         _sandbox.Commit("Base", ("f.txt", "a\n"));

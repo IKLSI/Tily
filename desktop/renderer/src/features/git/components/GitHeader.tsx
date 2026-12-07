@@ -49,9 +49,9 @@ export function GitHeader({ state, busy }: GitHeaderProps) {
         </div>
       )}
       <div className="@container -mx-[4px] flex flex-wrap items-center gap-[2px]">
-        <GitToolButton icon={IconName.Fetch} label="Fetch" tip={noRemote ? 'Aucun dépôt distant configuré' : 'Fetch de toutes les branches distantes'} disabled={working || noRemote} onClick={fetchRemote} />
-        <GitToolButton icon={IconName.Pull} label={head.behind > 0 ? `Pull ${head.behind}` : 'Pull'} tip={head.upstream ? `Pull depuis ${head.upstream}` : 'Aucune branche distante suivie'} disabled={working || !head.upstream} onClick={pullBranch} />
-        <GitToolButton icon={IconName.Push} label={head.ahead > 0 ? `Push ${head.ahead}` : 'Push'} tip={pushTip} disabled={working || head.detached || head.unborn || noRemote} onClick={pushBranch} />
+        <GitToolButton icon={IconName.Fetch} tip={noRemote ? 'Aucun dépôt distant configuré' : 'Fetch de toutes les branches distantes'} disabled={working || noRemote} onClick={fetchRemote} />
+        <GitToolButton icon={IconName.Pull} count={head.behind} tip={head.upstream ? `Pull depuis ${head.upstream}` : 'Aucune branche distante suivie'} disabled={working || !head.upstream} onClick={pullBranch} />
+        <GitToolButton icon={IconName.Push} count={head.ahead} tip={pushTip} disabled={working || head.detached || head.unborn || noRemote} onClick={pushBranch} />
         <span className="flex-1" />
         <GitToolButton icon={IconName.Undo} label="Annuler" labelClassName="@max-[380px]:hidden" tip={undoTip(state)} disabled={working || !state.undo?.available} onClick={undoLastOperation} />
         <GitToolButton icon={IconName.Refresh} tip="Actualiser (F5)" onClick={refreshRepository} />
