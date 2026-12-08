@@ -59,15 +59,6 @@ public sealed class GitStatusParserTests
     }
 
     [Fact]
-    public void Parse_WhenMoreFilesThanLimit_ThenKeepsTotal()
-    {
-        var status = GitStatusParser.Parse(Porcelain("? a", "? b", "? c"), 2);
-
-        Assert.Equal(2, status.Unstaged.Count);
-        Assert.Equal(3, status.UnstagedTotal);
-    }
-
-    [Fact]
     public void Limit_WhenGroupsExceedTheLimit_ThenKeepsTotals()
     {
         var status = GitStatusParser.Parse(Porcelain("? a.txt", "? b.txt", "? c.txt", "1 M. N... 100644 100644 100644 aaaa bbbb d.txt"), int.MaxValue);

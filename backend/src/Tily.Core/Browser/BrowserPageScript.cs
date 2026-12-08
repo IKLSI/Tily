@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Tily.Core.Browser;
 
@@ -63,5 +63,5 @@ public static class BrowserPageScript
         """;
 
     public static string Keys(IEnumerable<string> chords) =>
-        Template.Replace(ChordsToken, JsonSerializer.Serialize(chords.Distinct().ToArray()), StringComparison.Ordinal);
+        Template.Replace(ChordsToken, new JsonArray([.. chords.Distinct().Select(chord => JsonValue.Create(chord))]).ToJsonString(), StringComparison.Ordinal);
 }

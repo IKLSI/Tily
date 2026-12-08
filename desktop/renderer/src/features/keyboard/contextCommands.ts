@@ -13,7 +13,7 @@ import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from '../../model/app
 import { activePane, activeTab, RightPanelView, type Tab, type Workspace } from '../../model/session'
 import { openPanelView } from '../right-panel/rightPanel'
 import { useExplorerStore } from '../explorer/explorerStore'
-import { StatusLevel, useHostStore } from '../../stores/hostStore'
+import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { RenameOrigin, useUiStore } from '../../stores/uiStore'
 import { WorktreePickerKind } from '../worktrees/worktreeStore'
@@ -25,17 +25,10 @@ import { openWorktreePicker, requestWorktreeRemoval } from '../worktrees/worktre
 import { worktreeTarget } from '../worktrees/worktreePaths'
 import { Command } from './commands'
 
-const NO_WORKSPACE = 'Aucun workspace actif.'
-const NO_TAB = 'Aucun onglet actif.'
-
-const warn = (text: string): void => useHostStore.getState().setStatus(text, StatusLevel.Warning)
-
 const withWorkspace = (run: (workspace: Workspace) => void): void => {
   const workspace = currentWorkspace()
   if (workspace) {
     run(workspace)
-  } else {
-    warn(NO_WORKSPACE)
   }
 }
 
@@ -43,15 +36,11 @@ const withTab = (run: (tab: Tab, workspace: Workspace) => void): void => {
   const workspace = currentWorkspace()
   if (workspace) {
     run(activeTab(workspace), workspace)
-  } else {
-    warn(NO_TAB)
   }
 }
 
-const requestFontSize = (fontSize: number, unchanged: string): void => {
-  if (fontSize === terminalRegistry.fontSize()) {
-    warn(unchanged)
-  } else {
+const requestFontSize = (fontSize: number): void => {
+  if (fontSize !== terminalRegistry.fontSize()) {
     bridge.send({ type: 'appearance.fontSize', fontSize })
   }
 }
@@ -59,7 +48,6 @@ const requestFontSize = (fontSize: number, unchanged: string): void => {
 const removePaneWorktree = (tab: Tab): void => {
   const context = useHostStore.getState().contexts[tab.active]
   if (!context?.worktreeRoot) {
-    warn('Le pane actif n’est pas dans un worktree.')
     return
   }
   requestWorktreeRemoval(worktreeTarget(context.worktreeRoot).path, context.branch ?? undefined)
@@ -68,32 +56,24 @@ const removePaneWorktree = (tab: Tab): void => {
 const closeOtherTabs = (tab: Tab, workspace: Workspace): void => {
   if (workspace.tabs.length > 1) {
     closeOtherTabsKeepingText(tab.id)
-  } else {
-    warn('Aucun autre onglet dans ce workspace.')
   }
 }
 
 const closeTabsToRight = (tab: Tab, workspace: Workspace): void => {
   if (workspace.tabs.at(-1)?.id !== tab.id) {
     closeTabsToRightKeepingText(tab.id)
-  } else {
-    warn('Aucun onglet à droite de l’onglet actif.')
   }
 }
 
 const autoNameTab = (tab: Tab): void => {
   if (tab.manual) {
     useSessionStore.getState().resetTabName(tab.id)
-  } else {
-    warn('L’onglet porte déjà le nom de son dossier.')
   }
 }
 
 const searchCommit = (): void => {
   if (canSearchCommits()) {
     openCommitPicker()
-  } else {
-    warn('Aucun graphe Git chargé : ouvrez la vue Git d’un dépôt.')
   }
 }
 
@@ -196,13 +176,13 @@ export const runContextCommand = (command: Command): void => {
       })
       break
     case Command.FontLarger:
-      requestFontSize(Math.min(terminalRegistry.fontSize() + 1, MAX_FONT_SIZE), `Le texte des terminaux est déjà à sa taille maximale (${MAX_FONT_SIZE} px).`)
+      requestFontSize(Math.min(terminalRegistry.fontSize() + 1, MAX_FONT_SIZE))
       break
     case Command.FontSmaller:
-      requestFontSize(Math.max(terminalRegistry.fontSize() - 1, MIN_FONT_SIZE), `Le texte des terminaux est déjà à sa taille minimale (${MIN_FONT_SIZE} px).`)
+      requestFontSize(Math.max(terminalRegistry.fontSize() - 1, MIN_FONT_SIZE))
       break
     case Command.FontDefault:
-      requestFontSize(DEFAULT_FONT_SIZE, `Le texte des terminaux est déjà à sa taille par défaut (${DEFAULT_FONT_SIZE} px).`)
+      requestFontSize(DEFAULT_FONT_SIZE)
       break
   }
 }

@@ -3,5 +3,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Tily.Core</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 </Project>

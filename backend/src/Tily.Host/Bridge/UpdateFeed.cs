@@ -16,19 +16,21 @@ public sealed class UpdateFeed : IDisposable
     private const string NotInstalled = "Cette copie de Tily ne peut pas se mettre à jour seule (version de développement, ou dossier de l’application protégé en écriture) : téléchargez la nouvelle version depuis GitHub.";
     private static readonly TimeSpan FirstCheckDelay = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan CheckPeriod = TimeSpan.FromHours(6);
-    private static readonly TimeSpan HistoryLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(200);
 
     private readonly object _gate = new();
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private readonly string _currentVersion;
     private readonly string _appDirectory = AppContext.BaseDirectory;
     private readonly string _downloadDirectory;
     private readonly bool _installable;
     private readonly HttpClient _http;
     private readonly UpdateClient _client;
+    private readonly ReleaseHistoryCache _history;
     private readonly Timer _timer;
     private bool? _autoCheck;
+    private bool _autoInstall;
+    private string? _declinedVersion;
     private string _status = Idle;
     private UpdateReleaseModel? _release;
     private IReadOnlyList<ReleaseHistoryModel> _releasesSinceCurrent = [];
@@ -42,10 +44,8 @@ public sealed class UpdateFeed : IDisposable
     private long _total;
     private long _lastProgress;
     private CancellationTokenSource? _download;
-    private IReadOnlyList<ReleaseHistoryModel>? _history;
-    private DateTimeOffset _historyFetchedAt;
 
-    public UpdateFeed(Action<object> post, string currentVersion, string dataDirectory)
+    public UpdateFeed(Action<IBridgeMessage> post, string currentVersion, string dataDirectory)
     {
         _post = post;
         _currentVersion = currentVersion;
@@ -53,6 +53,7 @@ public sealed class UpdateFeed : IDisposable
         _installable = UpdateInstaller.IsInstalled(_appDirectory);
         _http = UpdateClient.CreateHttpClient(currentVersion);
         _client = new UpdateClient(_http);
+        _history = new ReleaseHistoryCache(_client);
         _timer = new Timer(_ => _ = CheckAsync(false));
         _ = Task.Run(() =>
         {
@@ -61,16 +62,30 @@ public sealed class UpdateFeed : IDisposable
         });
     }
 
-    public void Configure(bool autoCheck)
+    public void Configure(UpdateSettingsModel settings)
     {
-        if (_autoCheck == autoCheck)
+        bool downloadNow;
+        bool autoCheckChanged;
+        lock (_gate)
         {
-            return;
+            _autoInstall = settings.AutoInstall;
+            downloadNow = ShouldDownloadAutomatically();
+            autoCheckChanged = _autoCheck != settings.AutoCheck;
+            _autoCheck = settings.AutoCheck;
         }
 
-        _autoCheck = autoCheck;
-        _timer.Change(autoCheck ? FirstCheckDelay : Timeout.InfiniteTimeSpan, autoCheck ? CheckPeriod : Timeout.InfiniteTimeSpan);
+        if (downloadNow)
+        {
+            _ = Task.Run(DownloadAsync);
+        }
+
+        if (autoCheckChanged)
+        {
+            _timer.Change(settings.AutoCheck ? FirstCheckDelay : Timeout.InfiniteTimeSpan, settings.AutoCheck ? CheckPeriod : Timeout.InfiniteTimeSpan);
+        }
     }
+
+    private bool ShouldDownloadAutomatically() => _autoInstall && _installable && _status == Available && _release is not null && _release.Version != _declinedVersion;
 
     public void Handle(BridgeCommandModel command)
     {
@@ -105,28 +120,23 @@ public sealed class UpdateFeed : IDisposable
     {
         lock (_gate)
         {
-            _post(new
-            {
-                type = "update.state",
-                current = _currentVersion,
-                status = _status,
-                release = _release is null ? null : new
-                {
-                    version = _release.Version,
-                    name = _release.Name,
-                    notes = _release.Notes,
-                    url = _release.PageUrl.Length > 0 ? _release.PageUrl : UpdateSource.ReleasesPage,
-                    publishedAt = _release.PublishedAt,
-                    size = _release.Installer.Size,
-                    releases = _releasesSinceCurrent
-                },
-                received = _received,
-                total = _total,
-                error = _error,
-                checkedAt = _checkedAt,
-                blocked = _installable ? null : NotInstalled,
-                releasesPage = UpdateSource.ReleasesPage
-            });
+            _post(new UpdateStateMessage(
+                Current: _currentVersion,
+                Status: _status,
+                Release: _release is null ? null : new UpdateReleaseSummaryModel(
+                    Version: _release.Version,
+                    Name: _release.Name,
+                    Notes: _release.Notes,
+                    Url: _release.PageUrl.Length > 0 ? _release.PageUrl : UpdateSource.ReleasesPage,
+                    PublishedAt: _release.PublishedAt,
+                    Size: _release.Installer.Size,
+                    Releases: _releasesSinceCurrent),
+                Received: _received,
+                Total: _total,
+                Error: _error,
+                CheckedAt: _checkedAt,
+                Blocked: _installable ? null : NotInstalled,
+                ReleasesPage: UpdateSource.ReleasesPage));
         }
     }
 
@@ -149,6 +159,7 @@ public sealed class UpdateFeed : IDisposable
         }
 
         PostState();
+        var downloadNow = false;
         try
         {
             var latest = await _client.LatestAsync(CancellationToken.None);
@@ -160,6 +171,7 @@ public sealed class UpdateFeed : IDisposable
                 _release = release;
                 _releasesSinceCurrent = releasesSinceCurrent;
                 _status = _release is null ? UpToDate : Available;
+                downloadNow = ShouldDownloadAutomatically();
             }
         }
         catch (Exception exception)
@@ -172,16 +184,20 @@ public sealed class UpdateFeed : IDisposable
         }
 
         PostState();
+        if (downloadNow)
+        {
+            await DownloadAsync();
+        }
     }
 
     private async Task<IReadOnlyList<ReleaseHistoryModel>> ReleasesSinceCurrentAsync(UpdateReleaseModel release)
     {
         try
         {
-            var history = await GetHistoryAsync(false);
+            var history = await _history.GetAsync(false);
             if (history.All(entry => entry.Version != release.Version))
             {
-                history = await GetHistoryAsync(true);
+                history = await _history.GetAsync(true);
             }
 
             return ReleaseHistory.Since(history, _currentVersion, release.Version);
@@ -190,26 +206,6 @@ public sealed class UpdateFeed : IDisposable
         {
             return [];
         }
-    }
-
-    private async Task<IReadOnlyList<ReleaseHistoryModel>> GetHistoryAsync(bool refresh)
-    {
-        lock (_gate)
-        {
-            if (!refresh && _history is not null && DateTimeOffset.UtcNow - _historyFetchedAt < HistoryLifetime)
-            {
-                return _history;
-            }
-        }
-
-        var history = await _client.HistoryAsync(CancellationToken.None);
-        lock (_gate)
-        {
-            _history = history;
-            _historyFetchedAt = DateTimeOffset.UtcNow;
-        }
-
-        return history;
     }
 
     private void Fail(string message)
@@ -227,11 +223,11 @@ public sealed class UpdateFeed : IDisposable
     {
         try
         {
-            _post(new { type = "update.history", releases = await GetHistoryAsync(false) });
+            _post(new UpdateHistoryMessage(await _history.GetAsync(false)));
         }
         catch (Exception exception) when (IsUnreachable(exception))
         {
-            _post(new { type = "update.history", error = ErrorMessage(exception) });
+            _post(new UpdateHistoryFailedMessage(ErrorMessage(exception)));
         }
     }
 
@@ -319,6 +315,7 @@ public sealed class UpdateFeed : IDisposable
     {
         lock (_gate)
         {
+            _declinedVersion = _release?.Version;
             _download?.Cancel();
         }
     }
@@ -344,17 +341,19 @@ public sealed class UpdateFeed : IDisposable
             _pendingSha256 = _installerSha256;
         }
 
-        _post(new { type = "update.restart" });
+        _post(new UpdateRestartMessage());
     }
 
-    public void LaunchPendingInstaller()
+    public void InstallOnExit()
     {
         string? installer;
         string? sha256;
+        bool relaunch;
         lock (_gate)
         {
-            installer = _pendingInstaller;
-            sha256 = _pendingSha256;
+            relaunch = _pendingInstaller is not null;
+            installer = relaunch ? _pendingInstaller : _autoInstall && _status == Ready ? _installerPath : null;
+            sha256 = relaunch ? _pendingSha256 : _installerSha256;
             _pendingInstaller = null;
             _pendingSha256 = null;
         }
@@ -366,7 +365,7 @@ public sealed class UpdateFeed : IDisposable
 
         try
         {
-            UpdateInstaller.Start(installer, sha256, _appDirectory, Environment.ProcessId);
+            UpdateInstaller.Start(installer, sha256, _appDirectory, Environment.ProcessId, relaunch);
         }
         catch (Exception exception) when (exception is UpdateException or System.ComponentModel.Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
         {

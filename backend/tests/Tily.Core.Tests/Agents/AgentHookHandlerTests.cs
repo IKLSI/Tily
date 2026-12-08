@@ -30,20 +30,14 @@ public sealed class AgentHookHandlerTests : IDisposable
         Assert.Equal("git push --force origin main", state["detail"]!.GetValue<string>());
     }
 
-    [Fact]
-    public void Handle_WhenQuestionAsked_ThenWritesFirstQuestionAsMessageWithAccents()
+    [Theory]
+    [InlineData("PreToolUse")]
+    [InlineData("PermissionRequest")]
+    public void Handle_WhenQuestionAsked_ThenWritesFirstQuestionAsMessageWithAccents(string eventName)
     {
-        var state = Run("{ \"hook_event_name\": \"PreToolUse\", \"tool_name\": \"AskUserQuestion\", \"tool_input\": { \"questions\": [ { \"question\": \"Quelle stratégie adopter à l’étape 2 ?\" } ] } }");
+        var state = Run($"{{ \"hook_event_name\": \"{eventName}\", \"tool_name\": \"AskUserQuestion\", \"tool_input\": {{ \"questions\": [ {{ \"question\": \"Quelle stratégie adopter à l’étape 2 ?\" }} ] }} }}");
 
         Assert.Equal("Quelle stratégie adopter à l’étape 2 ?", state["message"]!.GetValue<string>());
-    }
-
-    [Fact]
-    public void Handle_WhenPermissionRequestedForQuestion_ThenWritesQuestionAsMessage()
-    {
-        var state = Run("{ \"hook_event_name\": \"PermissionRequest\", \"tool_name\": \"AskUserQuestion\", \"tool_input\": { \"questions\": [ { \"question\": \"Quelle base utiliser ?\" } ] } }");
-
-        Assert.Equal("Quelle base utiliser ?", state["message"]!.GetValue<string>());
     }
 
     [Fact]
@@ -189,9 +183,11 @@ public sealed class AgentHookHandlerTests : IDisposable
     private static string Reason(string? output) =>
         JsonNode.Parse(output!)!["hookSpecificOutput"]!["permissionDecisionReason"]!.GetValue<string>();
 
+    private string PreviewDirectory => new PreviewRequestRepository(_directory.Path).Directory;
+
     private List<string> RequestedPaths() =>
-        Directory.Exists(_handler.PreviewDirectory)
-            ? Directory.EnumerateFiles(_handler.PreviewDirectory, "*.json").Select(file => JsonNode.Parse(File.ReadAllText(file, Encoding.UTF8))!["path"]!.GetValue<string>()).ToList()
+        Directory.Exists(PreviewDirectory)
+            ? Directory.EnumerateFiles(PreviewDirectory, "*.json").Select(file => JsonNode.Parse(File.ReadAllText(file, Encoding.UTF8))!["path"]!.GetValue<string>()).ToList()
             : [];
 
     [Fact]
@@ -225,6 +221,27 @@ public sealed class AgentHookHandlerTests : IDisposable
         File.WriteAllText(path, "un\r\ndeux\r\n");
 
         Assert.Equal(["un", "deux"], AgentHookInput.TailLines(path, 5));
+    }
+
+    [Fact]
+    public void Handle_WhenCodexStops_ThenWritesCodexStateWithLastMessage()
+    {
+        var handler = new AgentHookHandler(PaneId, _directory.Path, _home, CodexHooksInstaller.Agent);
+
+        handler.Handle("{ \"hook_event_name\": \"Stop\", \"last_assistant_message\": \"Tests corrigés.\" }");
+
+        var state = JsonNode.Parse(File.ReadAllText(handler.StateFile, Encoding.UTF8))!;
+        Assert.Equal(("codex", "done", "Tests corrigés."), (state["agent"]!.GetValue<string>(), state["state"]!.GetValue<string>(), state["detail"]!.GetValue<string>()));
+    }
+
+    [MacFact]
+    public void Handle_WhenInterrupted_ThenWritesDoneAsInterrupted()
+    {
+        Run("{ \"hook_event_name\": \"UserPromptSubmit\" }");
+
+        var state = Run("{ \"hook_event_name\": \"Interrupt\" }");
+
+        Assert.Equal(("done", ClaudeCodeAdapter.InterruptedMessage), (state["state"]!.GetValue<string>(), state["message"]!.GetValue<string>()));
     }
 
     private JsonNode Run(string payload)

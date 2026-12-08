@@ -124,7 +124,7 @@ const selectionMenu = (refs: GitSelectedRefs): ActionMenuItem[] => {
   const names = namesOf(refs)
   const items: (ActionMenuItem | false)[] = [
     count > 0 && { id: 'delete', label: `Supprimer ${plural(count, 'référence', 'références')}…`, run: () => confirmRefsDeletion(deletable) },
-    { id: 'copy', label: `Copier les ${names.length} noms`, run: () => copyToClipboard(names.join('\n'), `${names.length} noms copiés.`) },
+    { id: 'copy', label: `Copier les ${names.length} noms`, run: () => copyToClipboard(names.join('\n')) },
   ]
   return items.filter((item): item is ActionMenuItem => item !== false)
 }

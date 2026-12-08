@@ -14,14 +14,6 @@ public sealed class DroppedPathsTests
     }
 
     [Fact]
-    public void Format_WhenPathHasSpaces_ThenWrapsInSingleQuotes()
-    {
-        var text = DroppedPaths.Format(["/Files/Mes projets/notes.txt"]);
-
-        Assert.Equal("'/Files/Mes projets/notes.txt' ", text);
-    }
-
-    [Fact]
     public void Format_WhenPathHasApostrophe_ThenClosesAndEscapesIt()
     {
         var text = DroppedPaths.Format(["/Files/l'été.png"]);
@@ -29,15 +21,9 @@ public sealed class DroppedPathsTests
         Assert.Equal("'/Files/l'\\''été.png' ", text);
     }
 
-    [Fact]
-    public void Format_WhenPathHasOnlyNonBreakingSpace_ThenQuotesIt()
-    {
-        var text = DroppedPaths.Format(["/Files/A B.txt"]);
-
-        Assert.Equal("'/Files/A B.txt' ", text);
-    }
-
     [Theory]
+    [InlineData("/Files/Mes projets/notes.txt")]
+    [InlineData("/Files/A B.txt")]
     [InlineData("/tmp/$HOME")]
     [InlineData("/tmp/a*b")]
     [InlineData("/tmp/(copie)")]

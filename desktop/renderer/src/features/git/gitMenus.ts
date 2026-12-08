@@ -31,7 +31,7 @@ import {
 import { pushBranch, revealCommit, stageChanges } from './gitRequests'
 import { copyToClipboard } from '../../stores/clipboard'
 
-const copyName = (name: string): ActionMenuItem => ({ id: 'copy', label: 'Copier le nom', run: () => copyToClipboard(name, `Nom copié : ${name}`) })
+const copyName = (name: string): ActionMenuItem => ({ id: 'copy', label: 'Copier le nom', run: () => copyToClipboard(name) })
 
 const upToDate = (branch: GitBranch): boolean => Boolean(branch.upstream) && !branch.gone && branch.ahead === 0
 
@@ -73,7 +73,7 @@ const mergeRequestFrom = (branch: string, state: GitState): ActionMenuItem => ({
 export const worktreeMenu = (worktree: Worktree): ActionMenuItem[] => [
   { id: 'open', label: 'Ouvrir', run: () => openWorktree(worktree.path) },
   { id: 'reveal', label: 'Afficher dans le Finder', run: () => revealInExplorer(worktree.path) },
-  { id: 'copy', label: 'Copier le chemin', run: () => copyToClipboard(worktree.path, `Chemin copié : ${worktree.path}`) },
+  { id: 'copy', label: 'Copier le chemin', run: () => copyToClipboard(worktree.path) },
   { id: 'remove', label: 'Supprimer le worktree…', disabled: worktree.isMain, run: () => requestWorktreeRemoval(worktree.path, worktree.branch) },
 ]
 
@@ -144,8 +144,8 @@ export const commitMenu = (commit: GitCommit, state: GitState): ActionMenuItem[]
     { id: 'reset-soft', label: `Reset soft de « ${current} » ici`, disabled: isHead || blocked, run: () => resetCurrentTo(commit, GitResetMode.Soft) },
     { id: 'reset-mixed', label: `Reset mixed de « ${current} » ici`, disabled: isHead || blocked, run: () => resetCurrentTo(commit, GitResetMode.Mixed) },
     { id: 'reset-hard', label: `Reset hard de « ${current} » ici…`, disabled: isHead || blocked, run: () => resetCurrentTo(commit, GitResetMode.Hard) },
-    { id: 'copy-sha', label: 'Copier le SHA', run: () => copyToClipboard(commit.sha, `SHA copié : ${short}`) },
-    { id: 'copy-subject', label: 'Copier le message', run: () => copyToClipboard(commit.subject, 'Message copié.') },
+    { id: 'copy-sha', label: 'Copier le SHA', run: () => copyToClipboard(commit.sha) },
+    { id: 'copy-subject', label: 'Copier le message', run: () => copyToClipboard(commit.subject) },
   ]
 }
 

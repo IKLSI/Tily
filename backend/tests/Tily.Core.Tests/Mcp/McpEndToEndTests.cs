@@ -73,7 +73,7 @@ public sealed class McpEndToEndTests : IClassFixture<McpEndToEndTests.HostFixtur
 
         public ConcurrentQueue<JsonObject> Requests { get; } = new();
 
-        public async Task InitializeAsync()
+        public async ValueTask InitializeAsync()
         {
             Directory.CreateDirectory(DataDirectory);
             var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Tily"))
@@ -182,7 +182,7 @@ public sealed class McpEndToEndTests : IClassFixture<McpEndToEndTests.HostFixtur
             }
         }
 
-        public async Task DisposeAsync()
+        public async ValueTask DisposeAsync()
         {
             if (_process is not null)
             {

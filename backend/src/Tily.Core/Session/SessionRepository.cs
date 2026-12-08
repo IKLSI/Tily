@@ -1,5 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Tily.Core.Json;
 
 namespace Tily.Core.Session;
 
@@ -13,7 +14,8 @@ public sealed class SessionRepository
         PropertyNameCaseInsensitive = true,
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+        TypeInfoResolver = CoreJsonContext.Default
     };
 
     public const string PreviousFileName = "session.previous.json";
@@ -40,7 +42,7 @@ public sealed class SessionRepository
         string reason;
         try
         {
-            var session = JsonSerializer.Deserialize<SessionModel>(File.ReadAllText(_filePath), JsonOptions);
+            var session = JsonSerializer.Deserialize(File.ReadAllText(_filePath), JsonOptions.TypeInfo<SessionModel>());
             var result = SessionValidator.ValidateAndNormalize(session);
             if (result.IsValid)
             {
@@ -96,7 +98,7 @@ public sealed class SessionRepository
     {
         try
         {
-            var session = File.Exists(_previousPath) ? JsonSerializer.Deserialize<SessionModel>(File.ReadAllText(_previousPath), JsonOptions) : null;
+            var session = File.Exists(_previousPath) ? JsonSerializer.Deserialize(File.ReadAllText(_previousPath), JsonOptions.TypeInfo<SessionModel>()) : null;
             return session is not null && SessionValidator.ValidateAndNormalize(session).IsValid ? session : null;
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
@@ -114,7 +116,7 @@ public sealed class SessionRepository
         }
 
         KeepPrevious();
-        AtomicFile.Write(_filePath, JsonSerializer.Serialize(session, JsonOptions));
+        AtomicFile.Write(_filePath, JsonSerializer.Serialize(session, JsonOptions.TypeInfo<SessionModel>()));
         return result;
     }
 }

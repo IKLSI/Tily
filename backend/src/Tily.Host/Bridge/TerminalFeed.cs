@@ -18,14 +18,14 @@ public sealed class TerminalFeed : IDisposable
     private readonly TerminalManager _terminals;
     private readonly Action<string> _forgetAgent;
     private readonly BackgroundQueue _queries;
-    private readonly Action<object> _post;
-    private readonly Action<object> _postNow;
+    private readonly Action<IBridgeMessage> _post;
+    private readonly Action<IBridgeMessage> _postNow;
     private readonly TerminalOutputWriter _output;
     private readonly ConcurrentDictionary<string, PaneOutputBuffer> _buffers = new();
     private readonly MissingDirectoryReports _missingReports = new();
     private int _flushScheduled;
 
-    public TerminalFeed(HostLoop loop, TerminalManager terminals, Action<string> forgetAgent, BackgroundQueue queries, Action<object> post, Action<object> postNow, TerminalOutputWriter output)
+    public TerminalFeed(HostLoop loop, TerminalManager terminals, Action<string> forgetAgent, BackgroundQueue queries, Action<IBridgeMessage> post, Action<IBridgeMessage> postNow, TerminalOutputWriter output)
     {
         _loop = loop;
         _terminals = terminals;
@@ -36,11 +36,11 @@ public sealed class TerminalFeed : IDisposable
         _output = output;
         _terminals.OutputReceived += HandleOutput;
         _terminals.CurrentDirectoryChanged += HandleCurrentDirectoryChanged;
-        _terminals.DevServerDetected += (paneId, url) => _post(new { type = "terminal.devServer", pane = paneId, url });
+        _terminals.DevServerDetected += (paneId, url) => _post(new TerminalDevServerMessage(paneId, url));
         _terminals.Exited += (paneId, code) => _loop.TryEnqueue(() =>
         {
             Flush();
-            _postNow(new { type = "terminal.exit", pane = paneId, code });
+            _postNow(new TerminalExitMessage(paneId, code));
         });
     }
 
@@ -79,7 +79,7 @@ public sealed class TerminalFeed : IDisposable
             case "terminal.activity":
                 var request = command.Request;
                 var panes = command.Panes ?? [];
-                _queries.Enqueue(() => _post(new { type = "terminal.activityResult", request, panes = _terminals.Activity(panes) }));
+                _queries.Enqueue(() => _post(new TerminalActivityResultMessage(request, _terminals.Activity(panes))));
                 break;
             default:
                 throw command.Unknown();
@@ -95,7 +95,7 @@ public sealed class TerminalFeed : IDisposable
         _terminals.Start(paneId, command.Shell ?? ShellCatalog.DefaultShellId, cwd, command.Cols, command.Rows, command.Command);
         if (cwd.Length > 0 && !Directory.Exists(cwd))
         {
-            _post(new { type = "terminal.pathMissing", pane = paneId, path = cwd, fallback = PathFallback.NearestExisting(cwd) });
+            _post(new TerminalPathMissingMessage(paneId, cwd, PathFallback.NearestExisting(cwd)));
         }
     }
 
@@ -114,7 +114,7 @@ public sealed class TerminalFeed : IDisposable
     private void ReceiveDrop(BridgeCommandModel command)
     {
         var paths = (command.Paths ?? []).Where(path => Path.IsPathFullyQualified(path) && !path.Any(char.IsControl)).ToList();
-        _post(new { type = "terminal.dropped", pane = command.RequirePane(), text = DroppedPaths.Format(paths) });
+        _post(new TerminalDroppedMessage(command.RequirePane(), DroppedPaths.Format(paths)));
     }
 
     private void SaveDroppedFile(BridgeCommandModel command)
@@ -127,7 +127,7 @@ public sealed class TerminalFeed : IDisposable
             try
             {
                 var path = DroppedFiles.Default.Save(name, Convert.FromBase64String(data));
-                _post(new { type = "terminal.dropped", pane = paneId, text = DroppedPaths.Format([path]) });
+                _post(new TerminalDroppedMessage(paneId, DroppedPaths.Format([path])));
             }
             catch (FormatException)
             {
@@ -153,7 +153,7 @@ public sealed class TerminalFeed : IDisposable
         {
             if (File.Exists(path) || Directory.Exists(path))
             {
-                _post(new { type = "terminal.dropped", pane = paneId, text = DroppedPaths.Format([path]) });
+                _post(new TerminalDroppedMessage(paneId, DroppedPaths.Format([path])));
             }
             else
             {
@@ -164,10 +164,10 @@ public sealed class TerminalFeed : IDisposable
 
     private void HandleCurrentDirectoryChanged(string paneId, string path)
     {
-        _post(new { type = "terminal.cwd", pane = paneId, path });
+        _post(new TerminalCwdMessage(paneId, path));
         foreach (var missing in _missingReports.Fresh(_terminals.MissingDirectories()))
         {
-            _post(new { type = "terminal.pathMissing", pane = missing.PaneId, path = missing.Path, fallback = missing.Fallback });
+            _post(new TerminalPathMissingMessage(missing.PaneId, missing.Path, missing.Fallback));
         }
     }
 

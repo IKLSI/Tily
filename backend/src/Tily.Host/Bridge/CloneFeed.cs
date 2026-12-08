@@ -8,13 +8,13 @@ namespace Tily.Host.Bridge;
 
 public sealed class CloneFeed
 {
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private readonly Func<SettingsModel> _settings;
     private readonly GitRunner _runner = new();
     private readonly BackgroundQueue _plans;
     private readonly BackgroundQueue _operations;
 
-    public CloneFeed(Action<object> post, Func<SettingsModel> settings, Action<Exception> onError)
+    public CloneFeed(Action<IBridgeMessage> post, Func<SettingsModel> settings, Action<Exception> onError)
     {
         _post = post;
         _settings = settings;
@@ -27,7 +27,7 @@ public sealed class CloneFeed
         switch (command.Type)
         {
             case "clone.suggest":
-                _plans.Enqueue(() => _post(new { type = "clone.suggested", request = command.Request, address = CloneAddress.Suggestion(command.Url) }));
+                _plans.Enqueue(() => _post(new CloneSuggestedMessage(command.Request, CloneAddress.Suggestion(command.Url))));
                 break;
             case "clone.plan":
                 _plans.Enqueue(() => Plan(command));
@@ -45,8 +45,8 @@ public sealed class CloneFeed
         var roots = Roots();
         BridgeReply.Post(
             _post,
-            () => new { type = "clone.planned", request = command.Request, plan = ClonePlanner.Plan(RequestOf(command), roots[0]), roots },
-            error => new { type = "clone.planned", request = command.Request, plan = new ClonePlanModel(command.Name ?? string.Empty, command.Folder ?? string.Empty, null, null, error), roots },
+            () => new ClonePlannedMessage(command.Request, ClonePlanner.Plan(RequestOf(command), roots[0]), roots),
+            error => new ClonePlannedMessage(command.Request, new ClonePlanModel(command.Name ?? string.Empty, command.Folder ?? string.Empty, null, null, error), roots),
             exception => exception is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException);
     }
 
@@ -56,13 +56,13 @@ public sealed class CloneFeed
         try
         {
             var claude = ClaudeLaunchCommand.For(command.Claude, command.ClaudePrompt);
-            var result = RepositoryCloner.Clone(_runner, RequestOf(command), Roots()[0], message => _post(new { type = "clone.progress", request, message }));
+            var result = RepositoryCloner.Clone(_runner, RequestOf(command), Roots()[0], message => _post(new CloneProgressMessage(request, message)));
             var install = WorktreeCreator.InstallCommandFor(result.Path, command.Install);
-            _post(new { type = "clone.done", request, path = result.Path, name = result.Name, install, claude, message = $"Dépôt « {result.Name} » cloné dans {result.Path}." });
+            _post(new CloneDoneMessage(Request: request, Path: result.Path, Name: result.Name, Install: install, Claude: claude));
         }
         catch (Exception exception)
         {
-            _post(new { type = "clone.failed", request, message = UserErrorMessage.Of(exception), output = BridgeReply.OutputOf(exception) });
+            _post(new CloneFailedMessage(request, UserErrorMessage.Of(exception), BridgeReply.OutputOf(exception)));
         }
     }
 

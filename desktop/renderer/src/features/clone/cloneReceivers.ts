@@ -1,5 +1,4 @@
 import type { ClonePlan } from '../../bridge/cloneMessages'
-import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { changeCloneDraft, openClonedRepository } from './cloneActions'
 import { useCloneStore } from './cloneStore'
 
@@ -16,12 +15,7 @@ export const receiveCloneFolderPicked = (path: string): void => changeCloneDraft
 
 export const receiveCloneProgress = (message: string): void => useCloneStore.getState().setProgress(message)
 
-const startedStatus = (install: string | undefined, claude: string | undefined): string => {
-  const agent = claude ? ' Claude Code démarre dans son terminal.' : ''
-  return install ? `${agent} ${install} tourne ${claude ? 'dans le pane du dessous' : 'dans son terminal'}.` : agent
-}
-
-export const receiveCloneDone = (request: number, path: string, name: string, install: string | undefined, claude: string | undefined, message: string): void => {
+export const receiveCloneDone = (request: number, path: string, name: string, install: string | undefined, claude: string | undefined): void => {
   const store = useCloneStore.getState()
   const task = store.takeTask(request)
   store.setProgress(null)
@@ -29,7 +23,6 @@ export const receiveCloneDone = (request: number, path: string, name: string, in
     store.setDraft(null)
   }
   openClonedRepository(path, name, task?.inActiveWorkspace ?? false, install, claude)
-  useHostStore.getState().setStatus(`${message}${startedStatus(install, claude)}`)
 }
 
 export const receiveCloneFailed = (request: number, message: string, output: string | undefined): void => {
@@ -39,5 +32,4 @@ export const receiveCloneFailed = (request: number, message: string, output: str
   if (task?.fromDialog && store.draft) {
     store.setFailure({ message, output })
   }
-  useHostStore.getState().setStatus(message, StatusLevel.Error)
 }

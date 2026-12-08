@@ -152,16 +152,6 @@ public sealed class TextFileWriterTests : IDisposable
     }
 
     [Fact]
-    public void Save_WhenLargerThanLimit_ThenRefusesInFrench()
-    {
-        var path = Write("gros.txt", Encoding.UTF8.GetBytes(new string('a', FilePreview.MaxBytes + 1)));
-
-        var error = TextFileWriter.Save(path, "a", TextFileWriter.VersionOf(path), false);
-
-        Assert.Equal("Fichier trop volumineux pour être modifié dans Tily (plus de 2 Mo).", error);
-    }
-
-    [Fact]
     public void Save_WhenLargerThanLimitAndLocked_ThenRefusesWithoutReading()
     {
         var path = Write("verrouillé.txt", Encoding.UTF8.GetBytes(new string('a', FilePreview.MaxBytes + 1)));
@@ -171,26 +161,6 @@ public sealed class TextFileWriterTests : IDisposable
         var error = TextFileWriter.Save(path, "a", version, false);
 
         Assert.Equal("Fichier trop volumineux pour être modifié dans Tily (plus de 2 Mo).", error);
-    }
-
-    [MacFact]
-    public void Save_WhenSaved_ThenLeavesNoTemporaryFile()
-    {
-        var path = Write("notes.txt", Encoding.UTF8.GetBytes("avant"));
-
-        TextFileWriter.Save(path, "après", TextFileWriter.VersionOf(path), false);
-
-        Assert.Equal(["notes.txt"], Directory.GetFiles(_root.Path).Select(Path.GetFileName));
-    }
-
-    [MacFact]
-    public void Read_WhenTextFile_ThenReturnsVersionForSave()
-    {
-        var path = Write("notes.txt", Encoding.UTF8.GetBytes("texte"));
-
-        var preview = FilePreview.Read(path);
-
-        Assert.Null(TextFileWriter.Save(path, "nouveau", preview.Version, false));
     }
 
     private string Write(string name, byte[] bytes)

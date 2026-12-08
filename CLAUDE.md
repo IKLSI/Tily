@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Nature du dépôt
 
-Tily est un terminal **macOS** organisé en **workspaces → onglets → panes** (splits imbriqués). Le dépôt contient les spécifications (`docs/specification.md`) et l'application, en version 4.0.1 :
+Tily est un terminal **macOS** organisé en **workspaces → onglets → panes** (splits imbriqués). Le dépôt contient les spécifications (`docs/specification.md`) et l'application :
 - `backend/` : solution `Tily.slnx` et `Directory.Build.props` ; `backend/src/` : hôte C# .NET 10 sans interface (processus console piloté par Electron), bibliothèque `Tily.Core`, serveur MCP `tily-mcp`, lanceur de terminal `tily-pty` ;
 - `backend/tests/` : tests xUnit ;
 - `desktop/` : application Electron, selon la convention `main` / `preload` / `renderer` : `src/main/` (processus principal : fenêtre, menus, dialogues, notifications, protocoles, panes navigateur, lancement de l'hôte et relais de ses messages), `src/preload/` (pont `window.tily`), `renderer/` (interface React + TypeScript + Vite + Tailwind + Zustand, projet pnpm autonome), `resources/` (icône, entitlements).
@@ -20,22 +20,24 @@ Tout le contenu est rédigé en **français**.
 Application (racine du dépôt) :
 
 ```bash
-dotnet build backend/Tily.slnx         # construit Core, Host, Mcp, Pty et les tests
-dotnet test backend/Tily.slnx          # tests xUnit ; sur macOS seulement (PTY, libproc, vrais zsh/bash)
-cd desktop/renderer && pnpm dev | pnpm build | pnpm lint
-cd desktop && pnpm build && pnpm start # compile le processus principal Electron et lance Tily
+dotnet build backend/Tily.slnx                   # construit Core, Host, Mcp, Pty et les tests
+dotnet test --solution backend/Tily.slnx         # tests xUnit v3 ; sur macOS seulement (PTY, libproc, vrais zsh/bash)
+cd desktop/renderer && pnpm dev | pnpm build | pnpm lint | pnpm test | pnpm knip
+cd desktop && pnpm build && pnpm start          # compile le processus principal Electron et lance Tily
+cd desktop && pnpm e2e                           # parcours de bout en bout (voir docs/TESTING.md pour les prérequis)
+scripts/check-size.sh                            # 400 lignes au plus par fichier .cs de backend/ et .ts de desktop/src/
 ```
 
-`pnpm start` utilise l'hôte de `backend/src/Tily.Host/bin/Debug/net10.0/Tily` et l'interface de `desktop/renderer/dist` ; `TILY_BACKEND=<chemin>` remplace l'exécutable de l'hôte, `TILY_RENDERER_DEV_URL=http://localhost:5173` charge le serveur Vite.
+`pnpm start` utilise l'hôte de `backend/src/Tily.Host/bin/Debug/net10.0/Tily` et l'interface de `desktop/renderer/dist` ; `TILY_BACKEND=<chemin>` remplace l'exécutable de l'hôte (par exemple `backend/publish/Tily`, produit en Native AOT par `scripts/publish-backend.sh <arch>`), `TILY_RENDERER_DEV_URL=http://localhost:5173` charge le serveur Vite.
 
-Toujours lancer `pnpm lint`, `pnpm test`, `pnpm knip` et `pnpm build` (qui exécute `tsc -b`) dans `desktop/renderer/`, `pnpm build` dans `desktop/` et `dotnet test` (sur un Mac ou en CI) avant de committer.
+Toujours lancer `pnpm lint`, `pnpm test`, `pnpm knip` et `pnpm build` (qui exécute `tsc -b`) dans `desktop/renderer/`, `pnpm build` dans `desktop/`, `scripts/check-size.sh` et `dotnet test --solution backend/Tily.slnx` (sur un Mac ou en CI) avant de committer ; `pnpm e2e` quand le démarrage, le pont ou les terminaux changent.
 
 `TILY_DATA_DIR` remplace le dossier de données `~/Library/Application Support/Tily` (session, préférences, états d'agents, intégration des shells) : l'utiliser pour lancer une instance isolée sans toucher à la session de l'utilisateur.
 
 Distribution :
 
 ```bash
-scripts/build-mac.sh                   # web, puis par architecture publication autonome osx-arm64 / osx-x64 et desktop/release/Tily-x.y.z-{arm64,x64}.dmg (signature ad hoc)
+scripts/build-mac.sh                   # web, puis par architecture hôte Native AOT osx-arm64 / osx-x64 (scripts/publish-backend.sh) et desktop/release/Tily-x.y.z-{arm64,x64}.dmg (signature ad hoc)
 node scripts/generate-icon.js          # régénère desktop/resources/icon.png (1024 px)
 ```
 
@@ -47,9 +49,9 @@ La version vient de la propriété `Version` de `backend/src/Tily.Host/Tily.Host
 
 ## Application (`backend/`, `desktop/`, `desktop/renderer/`)
 
-- `backend/src/Tily.Core` : terminaux sur PTY Unix (`Terminal` : `UnixPty`, `ProcessTree`, `ProcessCommandName` ; `Native` : P/Invoke libc et libproc), shells zsh / bash et leur intégration OSC 7 / OSC 6973 (`Shell`), session et texte des panes (`Session`, `session.json`), préférences (`Settings`), sélecteur de projets (`Projects`), actions contextuelles, Finder et éditeur (`Context`), explorateur de fichiers et Corbeille (`Files`), vue Git avec annulation (`Git`), MR/PR GitHub et GitLab via `gh` et `glab` (`Forge`), worktrees natifs (`Worktrees`), états d'agents et hook Claude Code (`Agents`), serveur MCP de Tily : socket par instance et déclaration dans `~/.claude.json` (`Mcp`), journal console et réseau des panes navigateur (`Browser`), vérification des mises à jour (`Updates`). L'hôte valide toute session avant de l'écrire.
+- `backend/src/Tily.Core` : terminaux sur PTY Unix (`Terminal` : `UnixPty`, `ProcessTree`, `ProcessCommandName` ; `Native` : P/Invoke libc et libproc), shells zsh / bash et leur intégration OSC 7 / OSC 6973 (`Shell`), session et texte des panes (`Session`, `session.json`), préférences (`Settings`), sélecteur de projets (`Projects`), actions contextuelles, Finder et éditeur (`Context`), explorateur de fichiers et Corbeille (`Files`), vue Git avec annulation (`Git`), MR/PR GitHub et GitLab via `gh` et `glab` (`Forge`), worktrees natifs (`Worktrees`), états d'agents et hooks de Claude Code et Codex CLI (`Agents`), serveur MCP de Tily : socket par instance et déclaration dans `~/.claude.json` (`Mcp`), journal console et réseau des panes navigateur (`Browser`), vérification, téléchargement et installation des mises à jour, automatiques par défaut (`Updates`, relais `UpdateFeed` côté hôte), activité CPU et mémoire des processus des panes (`Activity`), messages d'erreur lisibles (`StatusLog`), apparence et raccourcis (`Appearance`, `Shortcuts`), clonage de dépôts (`Clone`), processus externes (`Processes`) et métadonnées JSON générées (`Json`). L'hôte valide toute session avant de l'écrire.
 - `backend/src/Tily.Host` : exécutable console `Tily`, sans interface ; lit et écrit des messages JSON, un par ligne, sur l'entrée et la sortie standard (`StdioChannel`), les traite sur une boucle unique (`HostLoop`), pont `HostBridge` et flux associés dans `Bridge/` (contrat dans `docs/architecture/backend.md`, types miroir dans `desktop/renderer/src/bridge/messages.ts`). Les messages `host.*` s'échangent avec le processus principal d'Electron et ne vont jamais au web.
-- `backend/src/Tily.Mcp` : `tily-mcp`, serveur MCP stdio lancé par Claude Code dans un pane, qui relaie ses outils à son instance de Tily ; `tily-mcp hook` est aussi le hook d'état de Claude Code. `backend/src/Tily.Pty` : `tily-pty`, lanceur qui attache le terminal de contrôle avant d'exécuter le shell. Tous deux sont publiés à côté de `Tily` ; `tily-pty` partage son runtime, `tily-mcp` est compilé en Native AOT par `scripts/build-mac.sh` (le JSON de son chemin passe par la génération de source `McpJsonContext` et des `JsonObject`, pas par la réflexion).
+- `backend/src/Tily.Mcp` : `tily-mcp`, serveur MCP stdio lancé par Claude Code dans un pane, qui relaie ses outils à son instance de Tily ; `tily-mcp hook` (`tily-mcp hook codex` pour Codex CLI) est aussi le hook d'état des agents. `backend/src/Tily.Pty` : `tily-pty`, lanceur qui attache le terminal de contrôle avant d'exécuter le shell. Tous deux sont publiés à côté de `Tily`. L'hôte, `tily-pty` et `tily-mcp` sont compilés en Native AOT par `scripts/publish-backend.sh` : tout le JSON passe par la génération de source (contextes `CoreJsonContext`, `*JsonContext` des fichiers `Bridge/*Messages.cs`, `McpJsonContext`) ou par `JsonObject`, jamais par la réflexion (désactivée dans les trois exécutables) ni par des objets anonymes ; `BridgeMessageJsonTests` vérifie que chaque message est enregistré. `backend/Directory.Build.targets` épingle le compilateur et le runtime Native AOT à 10.0.15 (correctif GHSA-p3jp-9v83-76w9, absent du SDK 10.0.103) : à retirer quand le SDK installé les embarque corrigés ; ne pas ajouter de `PackageReference` à `Microsoft.DotNet.ILCompiler`, qui casse la publication.
 - `desktop/src/main/` : processus principal Electron en TypeScript (`main.ts` et modules) ; `desktop/src/preload/` : preload qui expose `window.tily` ; configuration `desktop/electron-builder.yml`.
 - `desktop/renderer/` : organisé par fonctionnalité (`src/features/<nom>/` : logique et store à la racine, composants dans `components/` ; `src/app/` pour l'application et sa mise en page, `src/stores/` pour les stores globaux, `src/components/` pour l'interface commune), modèle pur dans `src/model`, stores Zustand, une instance xterm.js par pane conservée hors React (`terminalRegistry`), raccourcis interceptés dans xterm.js (Leader Cmd + K ou Ctrl + Espace, Ctrl + P), composants un par fichier, tokens Tailwind `tily-*`. Enums TypeScript autorisés (`erasableSyntaxOnly` désactivé).
 

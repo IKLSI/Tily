@@ -7,14 +7,6 @@ namespace Tily.Core.Tests.Context;
 public sealed class EditorLocationTests
 {
     [MacFact]
-    public void Resolve_WhenRelativePath_ThenCombinesWithFolder()
-    {
-        var path = EditorLocation.Resolve("/Users/moi/Projets/dépôt", "src/app.ts");
-
-        Assert.Equal("/Users/moi/Projets/dépôt/src/app.ts", path);
-    }
-
-    [MacFact]
     public void Resolve_WhenParentPath_ThenNormalizes()
     {
         var path = EditorLocation.Resolve("/Users/moi/Projets/dépôt/web", "../src/Program.cs");

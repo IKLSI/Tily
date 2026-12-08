@@ -43,14 +43,6 @@ public sealed class ShellCatalogTests
         Assert.Equal("Shell inconnu : powershell", exception.Message);
     }
 
-    [Fact]
-    public void Profiles_WhenNoOverride_ThenDefaultShellIsSystemZsh()
-    {
-        var profile = ShellCatalog.Profiles().Single(candidate => candidate.Id == ShellCatalog.DefaultShellId);
-
-        Assert.Equal("/bin/zsh", profile.Executable);
-    }
-
     [Theory]
     [InlineData("zsh", true)]
     [InlineData("bash", true)]

@@ -9,10 +9,11 @@ public sealed class WorktreeFeed
 {
     private const string CreateOperation = "create";
     private const string RemoveOperation = "remove";
+    private const string ListedType = "worktrees.listed";
     private const string MissingFolder = "Dossier manquant.";
     private const string MissingProject = "Projet manquant.";
 
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private readonly Func<SettingsModel> _settings;
     private readonly Action<string, string> _rememberFolder;
     private readonly Action _changed;
@@ -23,7 +24,7 @@ public sealed class WorktreeFeed
     private readonly BackgroundQueue _operations;
     private readonly BackgroundQueue _purges;
 
-    public WorktreeFeed(Action<object> post, Func<SettingsModel> settings, Action<string, string> rememberFolder, Action changed, Action<Exception> onError, string dataDirectory)
+    public WorktreeFeed(Action<IBridgeMessage> post, Func<SettingsModel> settings, Action<string, string> rememberFolder, Action changed, Action<Exception> onError, string dataDirectory)
     {
         _post = post;
         _projects = new WorktreeProjectsRepository(dataDirectory);
@@ -74,8 +75,8 @@ public sealed class WorktreeFeed
     private void FindSources(BridgeCommandModel command, string type, string? path, bool fromProject, string missing) =>
         BridgeReply.Post(
             _post,
-            () => new { type, request = command.Request, sources = ResolveSources(path ?? throw new InvalidOperationException(missing), fromProject) },
-            error => new { type, request = command.Request, error },
+            () => new WorktreeSourcesMessage(type, command.Request, ResolveSources(path ?? throw new InvalidOperationException(missing), fromProject)),
+            error => new RequestFailedMessage(type, command.Request, error),
             IsAnswerable);
 
     private WorktreeSourcesModel ResolveSources(string path, bool fromProject)
@@ -97,14 +98,13 @@ public sealed class WorktreeFeed
         }
 
         _projects.SaveRepository(project, repository);
-        _post(new { type = "projects.repositoryRemembered", project = WorktreeLister.NormalizePath(project), repository = WorktreeLister.NormalizePath(repository) });
     }
 
     private void Plan(BridgeCommandModel command) =>
         BridgeReply.Post(
             _post,
-            () => new { type = "worktrees.planned", request = command.Request, plan = PlanOf(command) },
-            error => new { type = "worktrees.planned", request = command.Request, plan = new WorktreePlanModel(command.Repository ?? string.Empty, command.Project ?? string.Empty, null, null, null, [], [], error) },
+            () => new WorktreesPlannedMessage(command.Request, PlanOf(command)),
+            error => new WorktreesPlannedMessage(command.Request, new WorktreePlanModel(command.Repository ?? string.Empty, command.Project ?? string.Empty, null, null, null, [], [], error)),
             IsAnswerable);
 
     private WorktreePlanModel PlanOf(BridgeCommandModel command)
@@ -120,16 +120,16 @@ public sealed class WorktreeFeed
         BridgeReply.Post(
             _post,
             () => Listed(command.Request, path),
-            error => new { type = "worktrees.listed", request = command.Request, error },
+            error => new RequestFailedMessage(ListedType, command.Request, error),
             exception => exception is GitCommandException or IOException or UnauthorizedAccessException);
     }
 
-    private object Listed(int request, string path)
+    private IBridgeMessage Listed(int request, string path)
     {
         var location = GitRepository.Locate(_runner, path);
         return location is null
-            ? new { type = "worktrees.listed", request, error = $"Aucun dépôt Git dans {path}." }
-            : new { type = "worktrees.listed", request, root = location.Root, worktrees = WorktreeLister.List(new GitRepository(_runner, location)) };
+            ? new RequestFailedMessage(ListedType, request, $"Aucun dépôt Git dans {path}.")
+            : new WorktreesListedMessage(request, location.Root, WorktreeLister.List(new GitRepository(_runner, location)));
     }
 
     private void Create(BridgeCommandModel command)
@@ -139,16 +139,21 @@ public sealed class WorktreeFeed
         Run(CreateOperation, request, () =>
         {
             var claude = ClaudeLaunchCommand.For(command.Claude, command.ClaudePrompt);
-            var creation = WorktreeCreator.Create(_runner, RequestOf(command, settings), settings.Worktrees, settings.ProjectsRoot, message => Progress(CreateOperation, request, message));
+            var creation = WorktreeCreator.Create(_runner, RequestOf(command, settings), settings.Worktrees, settings.ProjectsRoot);
             if (command.RememberFolder && command.Project is { } project)
             {
                 _rememberFolder(project, Path.GetDirectoryName(creation.Path) ?? creation.Path);
             }
 
-            Progress(CreateOperation, request, "Randomisation des ports…");
             var ports = Ports(creation.Path);
             var install = WorktreeCreator.InstallCommandFor(creation.Path, command.Install);
-            _post(new { type = "worktrees.created", request, path = creation.Path, name = creation.Name, branch = creation.Branch, install, claude });
+            _post(new WorktreesCreatedMessage(
+                Request: request,
+                Path: creation.Path,
+                Name: creation.Name,
+                Branch: creation.Branch,
+                Install: install,
+                Claude: claude));
             _changed();
             List<WorktreeStepModel> steps = [.. creation.Steps, ports];
             if (command.Remember)
@@ -158,7 +163,6 @@ public sealed class WorktreeFeed
 
             if (command.Database)
             {
-                Progress(CreateOperation, request, "Réplication de la base…");
                 steps.Add(_database.Replicate(creation.Path, creation.Branch, creation.Project));
             }
 
@@ -170,7 +174,7 @@ public sealed class WorktreeFeed
     private void Remove(BridgeCommandModel command) =>
         Run(RemoveOperation, command.Request, () =>
         {
-            var removal = new WorktreeRemover(_runner, _database).Remove(command.Path ?? string.Empty, command.KeepBranch, command.DropDatabase, command.Confirmed, message => Progress(RemoveOperation, command.Request, message));
+            var removal = new WorktreeRemover(_runner, _database).Remove(command.Path ?? string.Empty, command.KeepBranch, command.DropDatabase, command.Confirmed);
             _purges.Enqueue(() => Purge(removal.Trash));
             _changed();
             return ($"Worktree « {Path.GetFileName(removal.Path)} » supprimé.", removal.Steps);
@@ -178,11 +182,7 @@ public sealed class WorktreeFeed
 
     private void Purge(string trash)
     {
-        var purge = WorktreeTrash.Purge(trash, step => _post(new { type = "worktrees.purging", name = step.Name, files = step.Files, elapsedMs = (long)step.Elapsed.TotalMilliseconds }));
-        if (purge.Names.Count > 0)
-        {
-            _post(new { type = "worktrees.purged", names = purge.Names, files = purge.Files, elapsedMs = (long)purge.Elapsed.TotalMilliseconds, remaining = purge.Remaining });
-        }
+        WorktreeTrash.Purge(trash);
     }
 
     private void Run(string operation, int request, Func<(string Message, IReadOnlyList<WorktreeStepModel> Steps)> action)
@@ -191,11 +191,16 @@ public sealed class WorktreeFeed
         {
             var (message, steps) = action();
             var warnings = steps.Where(step => step.Status != WorktreeStepStatus.Ok).Select(step => step.Message).ToList();
-            _post(new { type = "worktrees.done", request, operation, message, warnings });
+            _post(new WorktreesDoneMessage(Request: request, Operation: operation, Message: message, Warnings: warnings));
         }
         catch (Exception exception)
         {
-            _post(new { type = "worktrees.failed", request, operation, step = (exception as WorktreeException)?.Step ?? WorktreeSteps.Verification, message = UserErrorMessage.Of(exception), output = BridgeReply.OutputOf(exception) });
+            _post(new WorktreesFailedMessage(
+                Request: request,
+                Operation: operation,
+                Step: (exception as WorktreeException)?.Step ?? WorktreeSteps.Verification,
+                Message: UserErrorMessage.Of(exception),
+                Output: BridgeReply.OutputOf(exception)));
         }
     }
 
@@ -228,7 +233,6 @@ public sealed class WorktreeFeed
         }
     }
 
-    private void Progress(string operation, int request, string message) => _post(new { type = "worktrees.progress", request, operation, message });
 
     private static WorktreeRequestModel RequestOf(BridgeCommandModel command, SettingsModel settings) =>
         new(command.Repository ?? string.Empty, command.Branch ?? string.Empty, ModeOf(command.Mode), command.Base, string.IsNullOrWhiteSpace(command.Folder) ? settings.WorktreeFolderOf(command.Project) : command.Folder);

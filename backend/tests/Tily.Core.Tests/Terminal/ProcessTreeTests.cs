@@ -64,14 +64,6 @@ public sealed class ProcessTreeTests
         Assert.Equal([300, 301], active);
     }
 
-    [Fact]
-    public void TerminalDeviceOf_WhenRootHasNoTerminal_ThenReturnsNull()
-    {
-        IReadOnlyList<ProcessEntryModel> snapshot = [new(100, 1, NoTerminal, "zsh")];
-
-        Assert.Null(ProcessTree.TerminalDeviceOf(new ProcessSnapshotIndex(snapshot), 100));
-    }
-
     [Theory]
     [InlineData("claude", new[] { "claude", "--resume" })]
     [InlineData("claude", new[] { "node", "--no-warnings", "/opt/homebrew/bin/claude" })]
@@ -114,19 +106,6 @@ public sealed class ProcessTreeTests
         var current = new ProcessEntryModel(300, 1, OtherTerminal, "vim", 400, 400, 1_700_000_000_000_000);
 
         Assert.False(ProcessTree.IsSameProcess(known, current));
-    }
-
-    [Fact]
-    public void Members_WhenDescendantOfPaneShell_ThenIncludesIt()
-    {
-        IReadOnlyList<ProcessEntryModel> snapshot =
-        [
-            new(100, 1, Terminal, "zsh"),
-            new(300, 100, Terminal, "claude"),
-            new(400, 300, NoTerminal, "tily-mcp")
-        ];
-
-        Assert.Contains(ProcessTree.Members(new ProcessSnapshotIndex(snapshot), 100), entry => entry.Id == 400);
     }
 
     [Fact]

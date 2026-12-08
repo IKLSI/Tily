@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Tily.Core.Json;
 using Tily.Core.Session;
 
 namespace Tily.Core.Worktrees;
@@ -44,7 +45,7 @@ public sealed class WorktreeProjectsRepository
             var projects = Load();
             var key = WorktreeLister.NormalizePath(project);
             projects[key] = (projects.GetValueOrDefault(key) ?? new WorktreeProjectModel(null)) with { Repository = WorktreeLister.NormalizePath(repository) };
-            AtomicFile.Write(_filePath, JsonSerializer.Serialize(new WorktreeProjectsModel(projects), SessionRepository.JsonOptions));
+            AtomicFile.Write(_filePath, JsonSerializer.Serialize(new WorktreeProjectsModel(projects), SessionRepository.JsonOptions.TypeInfo<WorktreeProjectsModel>()));
         }
     }
 
@@ -77,7 +78,7 @@ public sealed class WorktreeProjectsRepository
             }
 
             var kept = projects.Where(pair => pair.Value.Repository is not null || pair.Value.Folder is not null).ToDictionary(StringComparer.OrdinalIgnoreCase);
-            AtomicFile.Write(_filePath, JsonSerializer.Serialize(new WorktreeProjectsModel(kept), SessionRepository.JsonOptions));
+            AtomicFile.Write(_filePath, JsonSerializer.Serialize(new WorktreeProjectsModel(kept), SessionRepository.JsonOptions.TypeInfo<WorktreeProjectsModel>()));
         }
     }
 
@@ -104,7 +105,7 @@ public sealed class WorktreeProjectsRepository
 
         try
         {
-            return JsonSerializer.Deserialize<WorktreeProjectsModel>(File.ReadAllText(_filePath), SessionRepository.JsonOptions)?.Projects;
+            return JsonSerializer.Deserialize(File.ReadAllText(_filePath), SessionRepository.JsonOptions.TypeInfo<WorktreeProjectsModel>())?.Projects;
         }
         catch (JsonException)
         {

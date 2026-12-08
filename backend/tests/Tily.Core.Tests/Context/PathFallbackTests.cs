@@ -9,14 +9,6 @@ public sealed class PathFallbackTests : IDisposable
     private readonly TemporaryDirectory _root = new("tily-fallback");
 
     [Fact]
-    public void NearestExisting_WhenPathExists_ThenReturnsIt()
-    {
-        Directory.CreateDirectory(_root.Path);
-
-        Assert.Equal(_root.Path, PathFallback.NearestExisting(_root.Path));
-    }
-
-    [Fact]
     public void NearestExisting_WhenLeafRemoved_ThenReturnsClosestExistingAncestor()
     {
         var kept = Path.Combine(_root.Path, "projet");

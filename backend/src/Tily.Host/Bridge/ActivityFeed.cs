@@ -9,7 +9,7 @@ public sealed class ActivityFeed : IDisposable
     private static readonly TimeSpan SampleInterval = TimeSpan.FromSeconds(2);
 
     private readonly TerminalManager _terminals;
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private readonly ProcessUsageSampler _sampler = new(new MacProcessProbe());
     private readonly object _gate = new();
     private readonly Timer _timer;
@@ -17,7 +17,7 @@ public sealed class ActivityFeed : IDisposable
     private bool _sampling;
     private bool _disposed;
 
-    public ActivityFeed(TerminalManager terminals, Action<object> post)
+    public ActivityFeed(TerminalManager terminals, Action<IBridgeMessage> post)
     {
         _terminals = terminals;
         _post = post;
@@ -53,11 +53,11 @@ public sealed class ActivityFeed : IDisposable
             _sampling = true;
         }
 
-        object? state = null;
+        ActivityStateMessage? state = null;
         try
         {
             var activity = _sampler.Sample(_terminals.PaneProcessIds, Environment.ProcessId);
-            state = new { type = "activity.state", panes = activity.Panes, host = activity.Host };
+            state = new ActivityStateMessage(activity.Panes, activity.Host);
         }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or ObjectDisposedException)
         {

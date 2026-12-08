@@ -23,23 +23,6 @@
       {
         "max": 400
       }
-    ],
-    "eslint/max-lines-per-function": [
-      "warn",
-      {
-        "max": 60
-      }
     ]
-  },
-  "overrides": [
-    {
-      "files": [
-        "**/*.test.ts",
-        "**/*.test.tsx"
-      ],
-      "rules": {
-        "eslint/max-lines-per-function": "off"
-      }
-    }
-  ]
+  }
 }

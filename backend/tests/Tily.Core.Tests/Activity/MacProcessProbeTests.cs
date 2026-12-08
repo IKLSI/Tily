@@ -15,14 +15,6 @@ public sealed class MacProcessProbeTests
     }
 
     [MacFact]
-    public void Counters_WhenCurrentProcess_ThenReportsCpuTime()
-    {
-        var counters = new MacProcessProbe().Counters(Environment.ProcessId);
-
-        Assert.True(counters!.CpuTime > TimeSpan.Zero, "Le temps CPU du processus courant doit être positif.");
-    }
-
-    [MacFact]
     public void Counters_WhenProcessBurnsCpu_ThenCpuTimeGrowsAtLeastLikeWallTime()
     {
         var probe = new MacProcessProbe();

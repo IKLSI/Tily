@@ -7,7 +7,7 @@ namespace Tily.Host.Bridge;
 public sealed class GitOperationRunner
 {
     private readonly Func<string?, GitRepository> _open;
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private readonly Action<GitChangeScope> _completed;
     private readonly BackgroundQueue _queue;
     private readonly BackgroundQueue _autoFetchQueue;
@@ -18,7 +18,7 @@ public sealed class GitOperationRunner
     private readonly ConcurrentDictionary<string, object> _remoteRefLocks = new(StringComparer.Ordinal);
     private readonly GitAutoFetchSchedule _autoFetches = new();
 
-    public GitOperationRunner(Func<string?, GitRepository> open, Action<object> post, Action<GitChangeScope> completed, Action<Exception> onError)
+    public GitOperationRunner(Func<string?, GitRepository> open, Action<IBridgeMessage> post, Action<GitChangeScope> completed, Action<Exception> onError)
     {
         _open = open;
         _post = post;
@@ -91,17 +91,17 @@ public sealed class GitOperationRunner
             repository = opened;
             var outcome = TouchesRemoteRefs(command) ? WithRemoteRefLock(opened.Root, () => action(opened)) : action(opened);
             Journal.Apply(repository.Root, outcome);
-            _post(new { type = "git.done", operation = command.Type, message = outcome.Message, warning = outcome.Warning, output = outcome.Output });
+            _post(new GitDoneMessage(Operation: command.Type, Message: outcome.Message, Warning: outcome.Warning, Output: outcome.Output));
         }
         catch (GitPushRejectedException rejected)
         {
             _forceAllowed[ForceKey(repository!.Root, rejected.Branch)] = 0;
-            _post(new { type = "git.pushRejected", operation = command.Type, branch = rejected.Branch, message = rejected.Message, output = rejected.Output });
+            _post(new GitPushRejectedMessage(Operation: command.Type, Branch: rejected.Branch, Message: rejected.Message, Output: rejected.Output));
         }
         catch (Exception exception)
         {
             var code = exception is GitCommandException { Code: not GitFailureCode.None } failure ? failure.Code : (GitFailureCode?)null;
-            _post(new { type = "git.failed", operation = command.Type, message = UserErrorMessage.Of(exception), output = BridgeReply.OutputOf(exception), code });
+            _post(new GitFailedMessage(Operation: command.Type, Message: UserErrorMessage.Of(exception), Output: BridgeReply.OutputOf(exception), Code: code));
         }
         finally
         {
@@ -135,14 +135,14 @@ public sealed class GitOperationRunner
                 return;
             }
 
-            _post(new { type = "git.autoFetchStarted", path = repository.Root });
+            _post(new GitAutoFetchStartedMessage(repository.Root));
             try
             {
                 WithRemoteRefLock(repository.Root, () => GitSyncCommands.AutoFetch(repository));
             }
             finally
             {
-                _post(new { type = "git.autoFetchEnded", path = repository.Root });
+                _post(new GitAutoFetchEndedMessage(repository.Root));
                 _completed(GitChangeScope.Repository);
             }
         }

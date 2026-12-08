@@ -8,12 +8,12 @@ public sealed class WindowCloseFeed
 
     private readonly HostLoop _loop;
     private readonly TerminalManager _terminals;
-    private readonly Action<object> _postNow;
+    private readonly Action<IBridgeMessage> _postNow;
     private bool _webReady;
     private bool _closing;
     private IDisposable? _closeTimer;
 
-    public WindowCloseFeed(HostLoop loop, TerminalManager terminals, Action<object> postNow)
+    public WindowCloseFeed(HostLoop loop, TerminalManager terminals, Action<IBridgeMessage> postNow)
     {
         _loop = loop;
         _terminals = terminals;
@@ -54,7 +54,7 @@ public sealed class WindowCloseFeed
         }
 
         _closing = true;
-        _postNow(new { type = "app.closing", activity = _terminals.Activity() });
+        _postNow(new AppClosingMessage(_terminals.Activity()));
         _closeTimer = _loop.Schedule(CloseGrace, CloseWindow);
     }
 
@@ -69,7 +69,7 @@ public sealed class WindowCloseFeed
     {
         _closeTimer?.Dispose();
         _closeTimer = null;
-        _postNow(new { type = "host.quit" });
+        _postNow(new HostQuitMessage());
         _loop.Stop();
     }
 }

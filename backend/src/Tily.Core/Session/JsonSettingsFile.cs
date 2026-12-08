@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Tily.Core.Json;
 
 namespace Tily.Core.Session;
 
@@ -19,7 +20,7 @@ public sealed class JsonSettingsFile<T> where T : class
 
     public string FilePath { get; }
 
-    public void Save(T settings) => AtomicFile.Write(FilePath, JsonSerializer.Serialize(_saved(settings), SessionRepository.JsonOptions));
+    public void Save(T settings) => AtomicFile.Write(FilePath, JsonSerializer.Serialize(_saved(settings), SessionRepository.JsonOptions.TypeInfo<T>()));
 
     public T Load()
     {
@@ -31,7 +32,7 @@ public sealed class JsonSettingsFile<T> where T : class
                 return _default;
             }
 
-            return _loaded(JsonSerializer.Deserialize<T>(File.ReadAllText(FilePath), SessionRepository.JsonOptions) ?? _default);
+            return _loaded(JsonSerializer.Deserialize(File.ReadAllText(FilePath), SessionRepository.JsonOptions.TypeInfo<T>()) ?? _default);
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {

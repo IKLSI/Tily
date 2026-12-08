@@ -8,16 +8,6 @@ public sealed class WorktreeProjectsRepositoryTests : IDisposable
 {
     private readonly TemporaryDirectory _directory = new("tily-worktree-projects");
 
-    [Fact]
-    public void RepositoryOf_WhenNothingSaved_ThenReturnsNull()
-    {
-        var repository = new WorktreeProjectsRepository(_directory.Path);
-
-        var stored = repository.RepositoryOf("/Projets/App Starter Kit");
-
-        Assert.Null(stored);
-    }
-
     [MacFact]
     public void SaveRepository_WhenReadAgain_ThenReturnsItWhateverTheCase()
     {

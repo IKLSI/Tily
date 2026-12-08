@@ -5,14 +5,14 @@ namespace Tily.Host.Bridge;
 
 public sealed class ForgeFeed
 {
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private readonly ForgeService _service;
     private readonly Action _gitChanged;
     private readonly BackgroundQueue _lists;
     private readonly BackgroundQueue _branches;
     private readonly BackgroundQueue _forms;
 
-    public ForgeFeed(Action<object> post, Func<string> baseBranch, Action gitChanged, Action<Exception> onError)
+    public ForgeFeed(Action<IBridgeMessage> post, Func<string> baseBranch, Action gitChanged, Action<Exception> onError)
     {
         _post = post;
         _service = new ForgeService(baseBranch: baseBranch);
@@ -55,8 +55,8 @@ public sealed class ForgeFeed
         var request = command.Request;
         _lists.Enqueue(() => BridgeReply.Post(
             _post,
-            () => new { type = "forge.listed", request, path, list = _service.List(path) },
-            error => new { type = "forge.listed", request, path, error }));
+            () => new ForgeListedMessage(request, path, _service.List(path)),
+            error => new ForgeFailedMessage(Type: "forge.listed", Request: request, Path: path, Source: null, Error: error)));
     }
 
     private void Branch(BridgeCommandModel command)
@@ -76,7 +76,7 @@ public sealed class ForgeFeed
                 result = new BranchMergeRequestsModel(null, [], UserErrorMessage.Of(exception));
             }
 
-            _post(new { type = "forge.branchListed", path, branch, result });
+            _post(new ForgeBranchListedMessage(path, branch, result));
         });
     }
 
@@ -89,8 +89,8 @@ public sealed class ForgeFeed
         var number = NumberOf(command);
         _forms.Enqueue(() => BridgeReply.Post(
             _post,
-            () => new { type = "forge.formLoaded", request, path, form = _service.FormData(path, source, number, target) },
-            error => new { type = "forge.formLoaded", request, path, error }));
+            () => new ForgeFormLoadedMessage(request, path, _service.FormData(path, source, number, target)),
+            error => new ForgeFailedMessage(Type: "forge.formLoaded", Request: request, Path: path, Source: null, Error: error)));
     }
 
     private void Compare(BridgeCommandModel command)
@@ -102,8 +102,8 @@ public sealed class ForgeFeed
         var number = NumberOf(command);
         _forms.Enqueue(() => BridgeReply.Post(
             _post,
-            () => new { type = "forge.compared", request, path, branch = _service.BranchInfo(path, source, target, number) },
-            error => new { type = "forge.compared", request, path, error }));
+            () => new ForgeComparedMessage(request, path, _service.BranchInfo(path, source, target, number)),
+            error => new ForgeFailedMessage(Type: "forge.compared", Request: request, Path: path, Source: null, Error: error)));
     }
 
     private void Create(BridgeCommandModel command)
@@ -115,8 +115,8 @@ public sealed class ForgeFeed
         var source = input?.SourceBranch;
         EnqueueChange(push, () => BridgeReply.Post(
             _post,
-            () => new { type = "forge.created", request, path, source, created = _service.Create(path, input, push) },
-            error => new { type = "forge.created", request, path, source, error }));
+            () => new ForgeCreatedMessage(Request: request, Path: path, Source: source, Created: _service.Create(path, input, push)),
+            error => new ForgeFailedMessage(Type: "forge.created", Request: request, Path: path, Source: source, Error: error)));
     }
 
     private void Update(BridgeCommandModel command)
@@ -131,8 +131,8 @@ public sealed class ForgeFeed
         var source = input?.SourceBranch;
         EnqueueChange(push, () => BridgeReply.Post(
             _post,
-            () => new { type = "forge.updated", request, path, source, updated = _service.Update(path, number, original, input, push, close) },
-            error => new { type = "forge.updated", request, path, source, error }));
+            () => new ForgeUpdatedMessage(Request: request, Path: path, Source: source, Updated: _service.Update(path, number, original, input, push, close)),
+            error => new ForgeFailedMessage(Type: "forge.updated", Request: request, Path: path, Source: source, Error: error)));
     }
 
     private void EnqueueChange(bool push, Action change) =>

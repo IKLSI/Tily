@@ -1,7 +1,5 @@
 import { bridge } from '../../bridge/bridge'
 import type { HostMessageOf } from '../../bridge/messages'
-import { folderName } from '../../model/session'
-import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { editDirty, usePreviewStore } from './previewStore'
 
 export const guardEdits = (action: () => void): void => {
@@ -32,7 +30,6 @@ export const reloadPreviewFromDisk = (): void => usePreviewStore.getState().relo
 export const receivePreviewSaved = (message: HostMessageOf<'preview.saved'>): void => {
   const store = usePreviewStore.getState()
   store.receiveSave(message.preview, true)
-  useHostStore.getState().setStatus(`Fichier enregistré : ${folderName(message.preview.path)}`)
   const { edit, pendingAction } = usePreviewStore.getState()
   if (pendingAction && !editDirty(edit)) {
     usePreviewStore.getState().clearPending()
@@ -43,7 +40,6 @@ export const receivePreviewSaved = (message: HostMessageOf<'preview.saved'>): vo
 export const receivePreviewSaveFailed = (message: HostMessageOf<'preview.saveFailed'>): void => {
   usePreviewStore.getState().receiveSave(message.preview, false)
   usePreviewStore.getState().clearPending()
-  useHostStore.getState().setStatus(message.message, StatusLevel.Error)
 }
 
 export const saveBeforePendingAction = (): void => savePreview()

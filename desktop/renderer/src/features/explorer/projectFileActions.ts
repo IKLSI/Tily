@@ -1,10 +1,9 @@
 import { bridge } from '../../bridge/bridge'
 import type { HostMessageOf } from '../../bridge/messages'
-import { activePane, folderName, RightPanelView } from '../../model/session'
+import { activePane, RightPanelView } from '../../model/session'
 import { openPanelView, revealInFileTree } from '../right-panel/rightPanel'
 import { openPreview } from '../preview/previewActions'
 import { useFilePickerStore } from './filePickerStore'
-import { useHostStore } from '../../stores/hostStore'
 import { currentTab } from '../../stores/sessionSelectors'
 import { focusActivePane, insertPathInActivePane } from './fileExplorerActions'
 
@@ -32,7 +31,6 @@ export const openProjectFile = (root: string, relative: string): void => {
   useFilePickerStore.getState().remember(root, relative)
   useFilePickerStore.getState().close()
   bridge.send({ type: 'files.open', path })
-  useHostStore.getState().setStatus(`Ouverture dans l’éditeur : ${folderName(path)}`)
   focusActivePane()
 }
 

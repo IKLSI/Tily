@@ -51,23 +51,7 @@ public sealed class GitContextTests : IDisposable
     }
 
     [Fact]
-    public void Resolve_WhenWorktreeGitFile_ThenFollowsGitDir()
-    {
-        var main = Path.Combine(_root.Path, "principal");
-        var worktreeGitDir = Path.Combine(main, ".git", "worktrees", "wt");
-        Directory.CreateDirectory(worktreeGitDir);
-        File.WriteAllText(Path.Combine(worktreeGitDir, "HEAD"), "ref: refs/heads/wt-branch\n");
-        var worktree = Path.Combine(_root.Path, "worktrees", "wt");
-        Directory.CreateDirectory(worktree);
-        File.WriteAllText(Path.Combine(worktree, ".git"), $"gitdir: {worktreeGitDir}\n");
-
-        var context = GitContext.Resolve(worktree);
-
-        Assert.Equal("wt-branch", context.Branch);
-    }
-
-    [Fact]
-    public void Resolve_WhenInsideLinkedWorktree_ThenGivesWorktreeRoot()
+    public void Resolve_WhenInsideLinkedWorktree_ThenFollowsGitDirAndGivesWorktreeRoot()
     {
         var main = Path.Combine(_root.Path, "principal");
         var worktreeGitDir = Path.Combine(main, ".git", "worktrees", "wt");
@@ -79,7 +63,7 @@ public sealed class GitContextTests : IDisposable
 
         var context = GitContext.Resolve(Path.Combine(worktree, "src"));
 
-        Assert.Equal(worktree, context.WorktreeRoot);
+        Assert.Equal(("wt-branch", worktree), (context.Branch, context.WorktreeRoot));
     }
 
     [Fact]

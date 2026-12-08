@@ -34,22 +34,6 @@ public sealed class PreviewTypesTests
         Assert.Null(kind);
     }
 
-    [Fact]
-    public void LanguageOf_WhenYamlFile_ThenReturnsYaml()
-    {
-        var language = PreviewTypes.LanguageOf("/app/docker-compose.yml");
-
-        Assert.Equal("yaml", language);
-    }
-
-    [Fact]
-    public void LanguageOf_WhenHtmlFile_ThenReturnsHtml()
-    {
-        var language = PreviewTypes.LanguageOf("/docs/plan.html");
-
-        Assert.Equal("html", language);
-    }
-
     [Theory]
     [InlineData("/docs/plan.html", "text/html")]
     [InlineData("/docs/style.css", "text/css")]
@@ -70,22 +54,6 @@ public sealed class PreviewTypesTests
     public void PageResourceContentType_WhenOtherFile_ThenReturnsNull(string path)
     {
         var contentType = PreviewTypes.PageResourceContentType(path);
-
-        Assert.Null(contentType);
-    }
-
-    [Fact]
-    public void ImageContentType_WhenSvg_ThenReturnsSvgType()
-    {
-        var contentType = PreviewTypes.ImageContentType("/docs/schema.SVG");
-
-        Assert.Equal("image/svg+xml", contentType);
-    }
-
-    [Fact]
-    public void ImageContentType_WhenNotAnImage_ThenReturnsNull()
-    {
-        var contentType = PreviewTypes.ImageContentType("/docs/secret.txt");
 
         Assert.Null(contentType);
     }

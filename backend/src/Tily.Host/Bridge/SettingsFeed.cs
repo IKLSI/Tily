@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Tily.Core.Json;
 using Tily.Core.Session;
 using Tily.Core.Settings;
 using Tily.Core.Shell;
@@ -11,13 +12,13 @@ public sealed class SettingsFeed
 {
     private readonly HostLoop _loop;
     private readonly SettingsService _service;
-    private readonly Func<object> _describeAgents;
-    private readonly Func<object> _describeMcp;
+    private readonly Func<AgentsDescriptionModel> _describeAgents;
+    private readonly Func<McpDescriptionModel> _describeMcp;
     private readonly Action<SettingsModel> _applied;
-    private readonly Action<object> _post;
-    private readonly Action<object> _postNow;
+    private readonly Action<IBridgeMessage> _post;
+    private readonly Action<IBridgeMessage> _postNow;
 
-    public SettingsFeed(HostLoop loop, string dataDirectory, Func<object> describeAgents, Func<object> describeMcp, Action<SettingsModel> applied, Action<object> post, Action<object> postNow)
+    public SettingsFeed(HostLoop loop, string dataDirectory, Func<AgentsDescriptionModel> describeAgents, Func<McpDescriptionModel> describeMcp, Action<SettingsModel> applied, Action<IBridgeMessage> post, Action<IBridgeMessage> postNow)
     {
         _loop = loop;
         _service = new SettingsService(dataDirectory);
@@ -62,20 +63,17 @@ public sealed class SettingsFeed
     public void PostResult(bool saved)
     {
         var snapshot = _service.Snapshot(Current);
-        _post(new
-        {
-            type = "settings.result",
-            settings = snapshot.Settings,
-            shellSettings = snapshot.Shells,
-            files = snapshot.Files,
-            warnings = snapshot.Warnings,
-            shells = ShellCatalog.Profiles(ShellPaths),
-            persistence = Current.Persistence,
-            agents = _describeAgents(),
-            mcp = _describeMcp(),
-            shortcutDefaults = ShortcutSettingsModel.Default,
-            saved
-        });
+        _post(new SettingsResultMessage(
+            snapshot.Settings,
+            snapshot.Shells,
+            snapshot.Files,
+            snapshot.Warnings,
+            ShellCatalog.Profiles(ShellPaths),
+            Current.Persistence,
+            _describeAgents(),
+            _describeMcp(),
+            ShortcutSettingsModel.Default,
+            saved));
     }
 
     public void RememberWorktreeFolder(string project, string folder) =>
@@ -104,12 +102,12 @@ public sealed class SettingsFeed
     private void SaveFontSize(BridgeCommandModel command)
     {
         Current.Appearance = _service.SaveAppearance(Current.Appearance with { FontSize = command.FontSize });
-        _post(new { type = "appearance.changed", fontSize = Current.Appearance.FontSize });
+        _post(new AppearanceChangedMessage(Current.Appearance.FontSize));
     }
 
     private void Save(BridgeCommandModel command)
     {
-        var settings = command.Settings?.Deserialize<SettingsModel>(HostBridge.JsonOptions) ?? throw new InvalidOperationException("Réglages manquants.");
+        var settings = command.Settings?.Deserialize(HostBridge.JsonOptions.TypeInfo<SettingsModel>()) ?? throw new InvalidOperationException("Réglages manquants.");
         var result = _service.Save(settings);
         if (!result.IsValid)
         {
@@ -125,7 +123,6 @@ public sealed class SettingsFeed
         try
         {
             _service.Export(Current, path);
-            _postNow(new { type = "settings.exported", path });
         }
         catch (Exception exception)
         {
@@ -144,7 +141,7 @@ public sealed class SettingsFeed
                 return;
             }
 
-            _postNow(new { type = "settings.imported", settings = result.Settings, path, warnings = result.Warnings });
+            _postNow(new SettingsImportedMessage(result.Settings, path, result.Warnings));
         }
         catch (Exception exception)
         {

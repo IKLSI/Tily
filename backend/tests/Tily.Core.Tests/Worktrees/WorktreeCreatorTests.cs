@@ -95,16 +95,6 @@ public sealed class WorktreeCreatorTests : IDisposable
     }
 
     [MacFact]
-    public void Plan_WhenFolderChosen_ThenTargetsIt()
-    {
-        var folder = Path.Combine(_sandbox.Root, "ailleurs");
-
-        var plan = Plan(new WorktreeRequestModel(_sandbox.Work, "feat/vue", WorktreeBranchMode.New, null, folder));
-
-        Assert.Equal((folder, Path.Combine(folder, "dépôt avec espaces-vue")), (plan.Folder, plan.Path));
-    }
-
-    [MacFact]
     public void Plan_WhenBranchEmpty_ThenPreviewsFinalFolder()
     {
         var plan = Plan(new WorktreeRequestModel(_sandbox.Work, string.Empty, WorktreeBranchMode.New, null));
@@ -160,7 +150,7 @@ public sealed class WorktreeCreatorTests : IDisposable
         var settings = new WorktreeSettingsModel(_settings.Folder, "absente");
         var main = _sandbox.Git("rev-parse", "origin/main").Trim();
 
-        var creation = WorktreeCreator.Create(_sandbox.Runner, new WorktreeRequestModel(_sandbox.Work, "feat/vue", WorktreeBranchMode.New, null), settings, _sandbox.Root, _ => { });
+        var creation = WorktreeCreator.Create(_sandbox.Runner, new WorktreeRequestModel(_sandbox.Work, "feat/vue", WorktreeBranchMode.New, null), settings, _sandbox.Root);
 
         Assert.Equal(main, _sandbox.GitIn(creation.Path, "rev-parse", "HEAD").Trim());
     }
@@ -183,7 +173,7 @@ public sealed class WorktreeCreatorTests : IDisposable
         Assert.Equal("pnpm install", command);
     }
 
-    private WorktreeCreationModel Create(WorktreeRequestModel request) => WorktreeCreator.Create(_sandbox.Runner, request, _settings, _sandbox.Root, _ => { });
+    private WorktreeCreationModel Create(WorktreeRequestModel request) => WorktreeCreator.Create(_sandbox.Runner, request, _settings, _sandbox.Root);
 
     private WorktreePlanModel Plan(WorktreeRequestModel request) => WorktreeCreator.Plan(_sandbox.Runner, request, _settings, _sandbox.Root);
 

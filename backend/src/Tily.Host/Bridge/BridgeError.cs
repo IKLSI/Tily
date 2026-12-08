@@ -2,5 +2,5 @@ namespace Tily.Host.Bridge;
 
 public static class BridgeError
 {
-    public static object Of(string? message, string? pane = null) => new { type = "error", pane, message };
+    public static IBridgeMessage Of(string? message, string? pane = null) => new ErrorMessage(pane, message);
 }

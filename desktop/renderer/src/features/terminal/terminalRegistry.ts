@@ -270,7 +270,7 @@ export const terminalRegistry = {
     primedText.set(paneId, { text, kind })
   },
 
-  clearScrollback(paneId: string, done: () => void): void {
+  clearScrollback(paneId: string): void {
     const handle = handles.get(paneId)
     if (!handle) {
       return
@@ -278,7 +278,6 @@ export const terminalRegistry = {
     handle.terminal.write(ERASE_SCROLLBACK, () => {
       forgetChunks(handle)
       handle.dirty = true
-      done()
     })
   },
 

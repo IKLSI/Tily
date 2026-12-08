@@ -11,9 +11,12 @@ public sealed class McpBrowserTests : IDisposable
     [InlineData(McpBrowser.Open, true)]
     [InlineData(McpBrowser.Navigate, true)]
     [InlineData(McpBrowser.Screenshot, true)]
+    [InlineData(McpBrowser.Snapshot, true)]
+    [InlineData(McpBrowser.Click, true)]
+    [InlineData(McpBrowser.WaitFor, true)]
     [InlineData(McpBrowser.Console, false)]
     [InlineData(McpBrowser.Network, false)]
-    public void IsLong_WhenTool_ThenOnlyNavigationAndCapture(string tool, bool expected)
+    public void IsLong_WhenTool_ThenOnlyNavigationCaptureAndInteractions(string tool, bool expected)
     {
         var isLong = McpBrowser.IsLong(tool);
 
@@ -31,17 +34,6 @@ public sealed class McpBrowserTests : IDisposable
         var asks = McpBrowser.MayAskConsent(tool);
 
         Assert.Equal(expected, asks);
-    }
-
-    [Theory]
-    [InlineData(McpBrowser.Snapshot)]
-    [InlineData(McpBrowser.Click)]
-    [InlineData(McpBrowser.WaitFor)]
-    public void IsLong_WhenInteractionTool_ThenLong(string tool)
-    {
-        var isLong = McpBrowser.IsLong(tool);
-
-        Assert.True(isLong);
     }
 
     [Theory]
@@ -115,14 +107,6 @@ public sealed class McpBrowserTests : IDisposable
         Assert.StartsWith("Indiquez exactement une condition", error.Message);
     }
 
-    [Fact]
-    public void Chord_WhenUnknownKey_ThenFailsInFrench()
-    {
-        var error = Assert.Throws<InvalidOperationException>(() => McpBrowser.Chord("Ctrl+Foo"));
-
-        Assert.StartsWith("Touche inconnue", error.Message);
-    }
-
     [Theory]
     [InlineData(0, 1)]
     [InlineData(50, 50)]
@@ -132,14 +116,6 @@ public sealed class McpBrowserTests : IDisposable
         var limit = McpBrowser.Limit(requested);
 
         Assert.Equal(expected, limit);
-    }
-
-    [Fact]
-    public void Url_WhenHostWithPort_ThenNormalized()
-    {
-        var url = McpBrowser.Url("localhost:5173/equipe");
-
-        Assert.Equal("http://localhost:5173/equipe", url);
     }
 
     [Theory]

@@ -39,12 +39,6 @@ export interface WorktreeTask {
   removal?: WorktreeRemoval
 }
 
-interface WorktreePurge {
-  name: string
-  files: number
-  elapsedMs: number
-}
-
 export interface WorktreeRemoval {
   path: string
   name: string
@@ -68,7 +62,6 @@ interface WorktreeState {
   plan: WorktreePlan | null
   createFailure: WorktreeFailure | null
   tasks: WorktreeTask[]
-  purge: WorktreePurge | null
   removal: WorktreeRemoval | null
   setPicker: (picker: WorktreePickerKind | null) => void
   setDraft: (draft: WorktreeDraft | null) => void
@@ -80,7 +73,6 @@ interface WorktreeState {
   addTask: (task: WorktreeTask) => void
   takeTask: (request: number | undefined) => WorktreeTask | undefined
   detachTasks: () => void
-  setPurge: (purge: WorktreePurge | null) => void
   setRemoval: (removal: WorktreeRemoval | null) => void
 }
 
@@ -94,7 +86,6 @@ export const useWorktreeStore = create<WorktreeState>()((set, get) => ({
   plan: null,
   createFailure: null,
   tasks: [],
-  purge: null,
   removal: null,
   setPicker: (picker) => set({ picker }),
   setDraft: (draft) => set(draft ? { draft } : { draft, sources: null, plan: null, planPending: false, createFailure: null }),
@@ -127,7 +118,6 @@ export const useWorktreeStore = create<WorktreeState>()((set, get) => ({
     return task
   },
   detachTasks: () => set((current) => ({ tasks: current.tasks.map((task) => ({ ...task, fromDialog: false })) })),
-  setPurge: (purge) => set({ purge }),
   setRemoval: (removal) => set({ removal }),
 }))
 

@@ -45,7 +45,7 @@ public static class WorktreeCreator
         }
     }
 
-    public static WorktreeCreationModel Create(GitRunner runner, WorktreeRequestModel request, WorktreeSettingsModel settings, string projectsRoot, Action<string> progress)
+    public static WorktreeCreationModel Create(GitRunner runner, WorktreeRequestModel request, WorktreeSettingsModel settings, string projectsRoot)
     {
         var context = Inspect(runner, request.Repository);
         var target = Target(context, request, settings, projectsRoot) ?? throw new WorktreeException("Indiquez le nom de la branche.", WorktreeSteps.Verification);
@@ -57,7 +57,6 @@ public static class WorktreeCreator
                 var start = RequireBase(context, BaseOf(request, settings, context));
                 if (RemoteOf(start, context.Info) is { } remote)
                 {
-                    progress($"Fetch de {start}…");
                     var fetched = context.Main.Run("fetch", remote, start[(remote.Length + 1)..]);
                     if (!fetched.Succeeded)
                     {
@@ -77,7 +76,6 @@ public static class WorktreeCreator
                 break;
         }
 
-        progress("Création du worktree…");
         var added = context.Main.Run(arguments);
         if (!added.Succeeded)
         {

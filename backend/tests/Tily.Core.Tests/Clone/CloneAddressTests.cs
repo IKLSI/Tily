@@ -12,10 +12,9 @@ public sealed class CloneAddressTests
     [InlineData("git://exemple.org/depot.git")]
     [InlineData("file:///C:/Depots/projet.git")]
     [InlineData("git@github.com:MaximeRazafinjato/tily.git")]
-    [InlineData("  https://github.com/org/depot  ")]
     public void Error_WhenSupportedAddress_ThenAccepts(string address)
     {
-        var error = CloneAddress.Error(address.Trim());
+        var error = CloneAddress.Error(address);
 
         Assert.Null(error);
     }

@@ -7,10 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview",
     "test": "vitest run",
-    "knip": "knip",
-    "coverage": "vitest run --coverage"
+    "knip": "knip"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
@@ -37,7 +35,7 @@
     "highlight.js": "^11.12.0",
     "immer": "^11.2.14",
     "marked": "^18.4.0",
-    "marked-gfm-heading-id": "^4.1.4",
+    "marked-gfm-heading-id": "^4.1.5",
     "marked-highlight": "^2.2.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -51,10 +49,9 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "@vitest/coverage-v8": "5.1.2",
     "jsdom": "^31.0.1",
-    "knip": "^6.52.0",
-    "oxlint": "^1.96.0",
+    "knip": "^6.53.0",
+    "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",

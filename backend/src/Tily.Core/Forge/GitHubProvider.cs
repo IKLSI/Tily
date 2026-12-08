@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Tily.Core.Forge;
 
@@ -43,7 +44,7 @@ public sealed class GitHubProvider(IForgeCommandRunner runner) : IForgeProvider
 
     public MergeRequestCreatedModel Create(ForgeRemoteModel remote, string directory, MergeRequestInputModel input)
     {
-        var body = ForgeJson.Serialize(new { title = input.Title, body = input.Description, head = input.SourceBranch, @base = input.TargetBranch, draft = input.Draft });
+        var body = ForgeJson.Serialize(new JsonObject { ["title"] = input.Title, ["body"] = input.Description, ["head"] = input.SourceBranch, ["base"] = input.TargetBranch, ["draft"] = input.Draft });
         var output = Send(remote, directory, $"{Repository(remote)}/pulls", "POST", body);
         if (!output.Succeeded)
         {
@@ -64,15 +65,15 @@ public sealed class GitHubProvider(IForgeCommandRunner runner) : IForgeProvider
 
     private string? AssignIssue(ForgeRemoteModel remote, string directory, int number, MergeRequestInputModel input)
     {
-        var issue = new Dictionary<string, object>();
+        var issue = new JsonObject();
         if (input.Assignee is { } assignee)
         {
-            issue["assignees"] = new[] { assignee };
+            issue["assignees"] = ForgeJson.Strings([assignee]);
         }
 
         if (input.Labels.Count > 0)
         {
-            issue["labels"] = input.Labels;
+            issue["labels"] = ForgeJson.Strings(input.Labels);
         }
 
         if (issue.Count == 0)
@@ -123,7 +124,7 @@ public sealed class GitHubProvider(IForgeCommandRunner runner) : IForgeProvider
     private void PatchPull(ForgeRemoteModel remote, string directory, MergeRequestChangesModel changes)
     {
         var edited = changes.Edited;
-        var pull = new Dictionary<string, object>();
+        var pull = new JsonObject();
         if (changes.TitleChanged)
         {
             pull["title"] = edited.Title;
@@ -159,15 +160,15 @@ public sealed class GitHubProvider(IForgeCommandRunner runner) : IForgeProvider
     private string? PatchIssue(ForgeRemoteModel remote, string directory, MergeRequestChangesModel changes)
     {
         var edited = changes.Edited;
-        var issue = new Dictionary<string, object>();
+        var issue = new JsonObject();
         if (changes.AssigneeChanged)
         {
-            issue["assignees"] = edited.Assignee is { } assignee ? new[] { assignee } : Array.Empty<string>();
+            issue["assignees"] = ForgeJson.Strings(edited.Assignee is { } assignee ? [assignee] : []);
         }
 
         if (changes.LabelsChanged)
         {
-            issue["labels"] = edited.Labels;
+            issue["labels"] = ForgeJson.Strings(edited.Labels);
         }
 
         if (issue.Count == 0)
@@ -215,7 +216,7 @@ public sealed class GitHubProvider(IForgeCommandRunner runner) : IForgeProvider
             return null;
         }
 
-        var output = Send(remote, directory, $"{Repository(remote)}/pulls/{number}/requested_reviewers", method, ForgeJson.Serialize(new { reviewers }));
+        var output = Send(remote, directory, $"{Repository(remote)}/pulls/{number}/requested_reviewers", method, ForgeJson.Serialize(new JsonObject { ["reviewers"] = ForgeJson.Strings(reviewers) }));
         return output.Succeeded ? null : $"{failure} : {ForgeErrors.DescribeRequest(remote, output)}";
     }
 

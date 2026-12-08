@@ -16,44 +16,17 @@ public sealed class ProcessClassifierTests
     private static readonly IReadOnlyList<ProcessEntryModel> AgentPane =
         [Entry(10, 1, "zsh"), Entry(11, 10, "claude"), Entry(12, 11, "zsh"), Entry(13, 11, "node"), Entry(14, 12, "pnpm")];
 
-    [Fact]
-    public void ClassifyPane_WhenShellIsPaneRoot_ThenCategoryIsTerminal()
+    [Theory]
+    [InlineData(10, ProcessCategory.Terminal)]
+    [InlineData(11, ProcessCategory.Claude)]
+    [InlineData(12, ProcessCategory.Claude)]
+    [InlineData(13, ProcessCategory.Mcp)]
+    [InlineData(14, ProcessCategory.Claude)]
+    public void ClassifyPane_WhenAgentPane_ThenCategoryFollowsPositionInTree(int processId, string expected)
     {
-        var category = CategoryOf(AgentPane, 10);
+        var category = CategoryOf(AgentPane, processId);
 
-        Assert.Equal(ProcessCategory.Terminal, category);
-    }
-
-    [Fact]
-    public void ClassifyPane_WhenProcessIsAgent_ThenCategoryIsClaude()
-    {
-        var category = CategoryOf(AgentPane, 11);
-
-        Assert.Equal(ProcessCategory.Claude, category);
-    }
-
-    [Fact]
-    public void ClassifyPane_WhenAgentChildIsShell_ThenCategoryIsClaude()
-    {
-        var category = CategoryOf(AgentPane, 12);
-
-        Assert.Equal(ProcessCategory.Claude, category);
-    }
-
-    [Fact]
-    public void ClassifyPane_WhenAgentChildIsNotShell_ThenCategoryIsMcp()
-    {
-        var category = CategoryOf(AgentPane, 13);
-
-        Assert.Equal(ProcessCategory.Mcp, category);
-    }
-
-    [Fact]
-    public void ClassifyPane_WhenProcessRunsUnderAgentShell_ThenCategoryIsClaude()
-    {
-        var category = CategoryOf(AgentPane, 14);
-
-        Assert.Equal(ProcessCategory.Claude, category);
+        Assert.Equal(expected, category);
     }
 
     [Fact]

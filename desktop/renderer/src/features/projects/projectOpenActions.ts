@@ -2,8 +2,7 @@ import { bridge } from '../../bridge/bridge'
 import { PickTarget, type Project } from '../../bridge/messages'
 import type { WorktreeSources } from '../../bridge/worktreeMessages'
 import { focusActivePane } from '../explorer/fileExplorerActions'
-import { activeWorkspace, DEFAULT_SHELL, folderName } from '../../model/session'
-import { StatusLevel, useHostStore } from '../../stores/hostStore'
+import { activeWorkspace, DEFAULT_SHELL } from '../../model/session'
 import { useProjectOpenStore } from './projectOpenStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
@@ -46,10 +45,9 @@ export const selectProject = (project: Project, inActiveWorkspace: boolean): voi
   bridge.send({ type: 'projects.repositories', request, project: project.path })
 }
 
-export const receiveProjectRepositoriesFailure = (request: number, error: string): void => {
+export const receiveProjectRepositoriesFailure = (request: number): void => {
   if (pendingChoice()?.request === request) {
     useProjectOpenStore.getState().setChoice(null)
-    useHostStore.getState().setStatus(error, StatusLevel.Error)
   }
 }
 
@@ -88,6 +86,3 @@ export const receiveProjectRepositoryPicked = (path: string): void => {
     openProjectRepository(path, browse.inActiveWorkspace, browse.remember)
   }
 }
-
-export const receiveProjectRepositoryRemembered = (project: string, repository: string): void =>
-  useHostStore.getState().setStatus(`Dépôt par défaut du projet « ${folderName(project)} » : ${repository}`)

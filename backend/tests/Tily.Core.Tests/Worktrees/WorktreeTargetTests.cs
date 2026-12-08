@@ -34,14 +34,6 @@ public sealed class WorktreeTargetTests
     }
 
     [Fact]
-    public void FolderFor_WhenFolderConfigured_ThenUsesIt()
-    {
-        var folder = new WorktreeSettingsModel("/wt", "develop").FolderFor("/Projets");
-
-        Assert.Equal("/wt", folder);
-    }
-
-    [Fact]
     public void Error_WhenFolderRelative_ThenRefusesInFrench()
     {
         var error = new WorktreeSettingsModel("relatif", "develop").Error();

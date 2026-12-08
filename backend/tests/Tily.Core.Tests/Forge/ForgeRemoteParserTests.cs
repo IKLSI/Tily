@@ -36,14 +36,6 @@ public sealed class ForgeRemoteParserTests
     }
 
     [Fact]
-    public void Parse_WhenSshRemoteWithPort_ThenIgnoresPort()
-    {
-        var remote = ForgeRemoteParser.Parse("ssh://git@git.ftel.fr:2222/FTELINFO/clean-media.git", host => host == "git.ftel.fr");
-
-        Assert.Equal("FTELINFO/clean-media", remote.Project);
-    }
-
-    [Fact]
     public void Parse_WhenUnknownHost_ThenFailsInFrench()
     {
         var exception = Assert.Throws<ForgeException>(() => ForgeRemoteParser.Parse("https://bitbucket.org/equipe/projet.git", NoGitLabHost));

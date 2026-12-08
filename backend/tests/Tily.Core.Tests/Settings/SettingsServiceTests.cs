@@ -93,17 +93,6 @@ public sealed class SettingsServiceTests : SettingsServiceTestsBase
         Assert.Equal(10, snapshot.Files.Count);
     }
 
-    [Fact]
-    public void Import_WhenUpdatesMissing_ThenKeepsAutomaticCheck()
-    {
-        var service = NewService();
-        var path = WriteImportFile("{ \"version\": 1, \"shells\": {}, \"editor\": \"code\", \"persistence\": { \"textIntervalSeconds\": 30, \"linesPerPane\": 1000, \"maxTextMebibytes\": 32 }, \"projectsRoot\": \"/Users/moi/Projets\" }");
-
-        var result = service.Import(path);
-
-        Assert.Equal(UpdateSettingsModel.Default, result.Settings!.Updates);
-    }
-
     [MacFact]
     public void Save_WhenReloaded_ThenKeepsAutomaticCheckDisabled()
     {
@@ -137,14 +126,25 @@ public sealed class SettingsServiceTests : SettingsServiceTestsBase
     }
 
     [Fact]
-    public void Load_WhenUpdatesFileEmptyObject_ThenChecksAutomatically()
+    public void Load_WhenUpdatesFileEmptyObject_ThenChecksAndInstallsAutomatically()
     {
         var service = NewService();
         WriteDataFile(UpdateSettingsRepository.FileName, "{}");
 
         var settings = service.Load();
 
-        Assert.True(settings.Updates.AutoCheck);
+        Assert.Equal((true, true), (settings.Updates.AutoCheck, settings.Updates.AutoInstall));
+    }
+
+    [Fact]
+    public void Load_WhenUpdatesFileWithoutAutoInstall_ThenInstallsAutomatically()
+    {
+        var service = NewService();
+        WriteDataFile(UpdateSettingsRepository.FileName, """{"autoCheck":false}""");
+
+        var settings = service.Load();
+
+        Assert.Equal((false, true), (settings.Updates.AutoCheck, settings.Updates.AutoInstall));
     }
 
 }

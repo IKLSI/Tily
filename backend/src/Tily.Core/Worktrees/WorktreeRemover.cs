@@ -16,7 +16,7 @@ public sealed class WorktreeRemover
         _database = database;
     }
 
-    public WorktreeRemovalModel Remove(string path, bool keepBranch, bool dropDatabase, bool confirmed, Action<string> progress)
+    public WorktreeRemovalModel Remove(string path, bool keepBranch, bool dropDatabase, bool confirmed)
     {
         if (!confirmed)
         {
@@ -45,7 +45,6 @@ public sealed class WorktreeRemover
         var replicated = dropDatabase ? WorktreeDatabase.Replicated(target, mainRoot) : null;
         var steps = new List<WorktreeStepModel>();
 
-        progress($"Suppression du worktree « {Path.GetFileName(target)} »…");
         if (entry.Locked)
         {
             main.Run("worktree", "unlock", target);
@@ -60,7 +59,6 @@ public sealed class WorktreeRemover
 
         if (replicated is not null)
         {
-            progress("Suppression de la base répliquée…");
             steps.Add(replicated.Info is { } info
                 ? _database.Drop(info, mainRoot, WorktreeTarget.Project(mainRoot))
                 : WorktreeSteps.Ok(WorktreeSteps.Database, replicated.Reason));

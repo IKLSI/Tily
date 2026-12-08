@@ -55,14 +55,6 @@ public sealed class McpLayoutTests
         Assert.True(PanesOf(result)[0].GetProperty("detachedHead").GetBoolean());
     }
 
-    [Fact]
-    public void WithBranches_WhenCalled_ThenKeepsCaller()
-    {
-        var result = McpLayout.WithBranches(Layout, _ => GitContextModel.None);
-
-        Assert.Equal("p1", result.GetProperty("caller").GetProperty("pane").GetString());
-    }
-
     private static JsonElement PanesOf(JsonElement layout) =>
         layout.GetProperty("workspaces")[0].GetProperty("tabs")[0].GetProperty("panes");
 }

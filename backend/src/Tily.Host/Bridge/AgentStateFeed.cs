@@ -11,7 +11,7 @@ public sealed class AgentStateFeed : IDisposable
     private const string StateFiles = "*.json";
 
     private readonly TerminalManager _terminals;
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private readonly AgentStateRepository _states;
     private readonly AgentMonitor _monitor;
     private readonly object _refreshLock = new();
@@ -21,7 +21,7 @@ public sealed class AgentStateFeed : IDisposable
     private bool _disposed;
     private IReadOnlyList<PaneAgentModel>? _lastPosted;
 
-    public AgentStateFeed(string dataDirectory, TerminalManager terminals, Action<object> post)
+    public AgentStateFeed(string dataDirectory, TerminalManager terminals, Action<IBridgeMessage> post)
     {
         _terminals = terminals;
         _post = post;
@@ -30,6 +30,7 @@ public sealed class AgentStateFeed : IDisposable
         Directory.CreateDirectory(_states.Directory);
         _monitor = new AgentMonitor(_states, new ClaudeSessionRegistry(ClaudeSessionRegistry.DefaultDirectory()));
         Hooks = new ClaudeHooksInstaller(ScriptPath);
+        CodexHooks = new CodexHooksInstaller(ScriptPath);
     }
 
     public string ScriptPath { get; } = McpExecutable.DefaultPath();
@@ -38,16 +39,37 @@ public sealed class AgentStateFeed : IDisposable
 
     public ClaudeHooksInstaller Hooks { get; }
 
+    public CodexHooksInstaller CodexHooks { get; }
+
     public IReadOnlySet<string> IdleAgentPanes() =>
         _monitor.Resolve(_terminals.Probes())
             .Where(agent => agent.State is not (AgentState.Working or AgentState.Waiting))
             .Select(agent => agent.PaneId)
             .ToHashSet();
 
-    public object Describe()
+    public AgentsDescriptionModel Describe()
     {
         var status = Hooks.Status();
-        return new { script = ScriptPath, stateDirectory = StateDirectory, settingsFile = status.SettingsFile, hooksInstalled = status.Installed };
+        var codex = CodexHooks.Status();
+        return new AgentsDescriptionModel(
+            Script: ScriptPath,
+            StateDirectory: StateDirectory,
+            SettingsFile: status.SettingsFile,
+            HooksInstalled: status.Installed,
+            CodexHooksFile: codex.SettingsFile,
+            CodexHooksInstalled: codex.Installed);
+    }
+
+    public void ChangeHooks(string type)
+    {
+        _ = type switch
+        {
+            "agents.installHooks" => Hooks.Install(),
+            "agents.removeHooks" => Hooks.Remove(),
+            "agents.installCodexHooks" => CodexHooks.Install(),
+            "agents.removeCodexHooks" => CodexHooks.Remove(),
+            _ => throw new InvalidOperationException($"Message d’agents inconnu : {type}.")
+        };
     }
 
     public void Start()
@@ -94,7 +116,7 @@ public sealed class AgentStateFeed : IDisposable
             }
 
             _lastPosted = agents;
-            _post(new { type = "agent.states", panes = agents });
+            _post(new AgentStatesMessage(agents));
         }
         catch (Exception exception) when (exception is Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException)
         {

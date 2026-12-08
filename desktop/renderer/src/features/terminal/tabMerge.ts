@@ -1,6 +1,5 @@
 import { currentTab } from '../../stores/sessionSelectors'
 import { distinctTabName, distinctWorkspaceName, PaneEdge, panesOf, type Session, type Tab, allTabs, findTabOfPane, findWorkspaceOfTab } from '../../model/session'
-import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
 import { focusPane } from './terminalActions'
@@ -27,9 +26,6 @@ const PLACEMENT_EDGES: Record<MergePlacement, PaneEdge> = {
   [MergePlacement.Beside]: PaneEdge.Right,
   [MergePlacement.Below]: PaneEdge.Bottom,
 }
-
-const NO_TARGET_STATUS = 'Aucun autre onglet où fusionner l’onglet actif.'
-const TOO_DEEP_STATUS = 'Fusion impossible : la disposition de l’onglet obtenu serait trop imbriquée.'
 
 const tabsOf = (session: Session | null): Tab[] => (session ? allTabs(session) : [])
 
@@ -63,10 +59,8 @@ export const mergeTabIntoPane = (tabId: string, paneId: string, edge: PaneEdge):
     clearPaneZoom()
   }
   if (!useSessionStore.getState().mergeTabIntoPane(tabId, paneId, edge)) {
-    useHostStore.getState().setStatus(TOO_DEEP_STATUS)
     return
   }
-  useHostStore.getState().setStatus(`Onglet « ${source.name} » fusionné dans « ${target.name} » : ses terminaux continuent de tourner.`)
   requestAnimationFrame(() => focusPane(source.active))
 }
 
@@ -84,7 +78,6 @@ export const openTabMergePicker = (): void => {
     return
   }
   if (tabMergeTargets(session, tab.id).length === 0) {
-    useHostStore.getState().setStatus(NO_TARGET_STATUS)
     return
   }
   useTabMergePickerStore.getState().setOpen(true)

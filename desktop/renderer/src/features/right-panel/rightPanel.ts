@@ -7,7 +7,6 @@ import { activePane, RightPanelView } from '../../model/session'
 import { isWithinFolder, sameFolder, withoutTrailingSeparators } from '../../model/paths'
 import { useExplorerStore } from '../explorer/explorerStore'
 import { useGitStore } from '../git/gitStore'
-import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { currentTab } from '../../stores/sessionSelectors'
 
@@ -81,14 +80,13 @@ let stopChangeSearch = stopNothing
 
 type StoreSubscription = (listener: () => void) => () => void
 
-const watchUntil = (subscribe: StoreSubscription, attempt: () => boolean, timeoutMs: number, onTimeout?: () => void): (() => void) => {
+const watchUntil = (subscribe: StoreSubscription, attempt: () => boolean, timeoutMs: number): (() => void) => {
   if (attempt()) {
     return stopNothing
   }
   let unsubscribe = stopNothing
   const timer = setTimeout(() => {
     unsubscribe()
-    onTimeout?.()
   }, timeoutMs)
   const stop = (): void => {
     unsubscribe()
@@ -126,7 +124,6 @@ export const revealInFileTree = (path: string): boolean => {
   const root = withoutTrailingSeparators(activePane(tab).path)
   const target = withoutTrailingSeparators(path)
   if (!isWithinFolder(target, root) || sameFolder(target, root)) {
-    useHostStore.getState().setStatus(`Fichier hors du dossier affiché par l’arbre des fichiers (${root}) : ${target}`)
     return false
   }
   const segments = target.slice(root.length + 1).split(SLASH)
@@ -156,14 +153,12 @@ const showFoundChange = (path: string, stale: GitState | null): boolean => {
   return change !== undefined
 }
 
-const reportMissingChange = (): void => useHostStore.getState().setStatus('Aucune modification Git de ce fichier à afficher.')
-
 export const showFileChanges = (path: string): void => {
   const { path: followed, state } = useGitStore.getState()
   const stale = followed === '' ? state : null
   showPanelView(RightPanelView.Git)
   stopChangeSearch()
-  stopChangeSearch = watchUntil(useGitStore.subscribe, () => showFoundChange(path, stale), CHANGE_TIMEOUT_MS, reportMissingChange)
+  stopChangeSearch = watchUntil(useGitStore.subscribe, () => showFoundChange(path, stale), CHANGE_TIMEOUT_MS)
 }
 
 export const openWorkspaceNotes = (workspaceId: string): void => {

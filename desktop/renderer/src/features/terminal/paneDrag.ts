@@ -1,13 +1,10 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { trackPointerDrag } from '../../components/pointerDrag'
 import { panesOf, findTabOfPane } from '../../model/session'
-import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
 import { beginTabDrag, createSpringFollower, updateDropTargets } from '../workspaces/components/tabDrag'
 import { focusPane } from './terminalActions'
-
-const TOO_DEEP_STATUS = 'Déplacement impossible : la disposition obtenue serait trop imbriquée.'
 
 const moveTabOf = (tabId: string, workspaceId: string, beforeTabId?: string): void => useSessionStore.getState().moveTab(tabId, workspaceId, beforeTabId)
 
@@ -20,7 +17,6 @@ const dropPane = (paneId: string): void => {
   const moved = tabDropTarget ? movePaneToTabSlot(paneId, tabDropTarget.workspaceId, tabDropTarget.beforeTabId) : paneDropTarget ? movePaneBesidePane(paneId, paneDropTarget.paneId, paneDropTarget.edge) : false
   if (!moved) {
     if (paneDropTarget) {
-      useHostStore.getState().setStatus(TOO_DEEP_STATUS)
     }
     return
   }

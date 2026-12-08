@@ -1,5 +1,5 @@
 using System.Text;
-using System.Text.Json;
+using System.Text.Json.Nodes;
 using Tily.Host.Bridge;
 using Xunit;
 
@@ -40,5 +40,5 @@ public sealed class TerminalOutputWriterTests
     }
 
     private static string Legacy(string pane, string data) =>
-        JsonSerializer.Serialize(new { type = "terminal.output", pane, data }, HostBridge.JsonOptions);
+        new JsonObject { ["type"] = "terminal.output", ["pane"] = pane, ["data"] = data }.ToJsonString(HostBridge.JsonOptions);
 }

@@ -2,7 +2,6 @@ import { bridge } from '../../bridge/bridge'
 import { PickTarget } from '../../bridge/messages'
 import { focusActivePane } from '../explorer/fileExplorerActions'
 import { activeTab, activeWorkspace, DEFAULT_SHELL } from '../../model/session'
-import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { createPlanScheduler } from '../../stores/planScheduler'
 import { closeProjectPicker } from '../projects/projectOpenActions'
@@ -77,7 +76,6 @@ export const submitClone = (inActiveWorkspace: boolean): void => {
   setFailure(null)
   const request = nextRequest()
   addTask({ request, inActiveWorkspace, fromDialog: true })
-  useHostStore.getState().setStatus(`Clonage de « ${plan.name} »…`)
   bridge.send({ type: 'clone.start', request, url: draft.url, folder: draft.folder ?? undefined, name: draft.name || undefined, install: draft.install, claude: draft.claude, claudePrompt: draft.claudePrompt || undefined })
 }
 

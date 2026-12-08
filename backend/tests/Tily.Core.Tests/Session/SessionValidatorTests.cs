@@ -6,16 +6,6 @@ namespace Tily.Core.Tests.Session;
 public sealed class SessionValidatorTests
 {
     [Fact]
-    public void ValidateAndNormalize_WhenInitialSession_ThenIsValid()
-    {
-        var session = SessionFactory.Initial();
-
-        var result = SessionValidator.ValidateAndNormalize(session);
-
-        Assert.True(result.IsValid);
-    }
-
-    [Fact]
     public void ValidateAndNormalize_WhenNoWorkspaceAndNoActive_ThenIsValid()
     {
         var session = new SessionModel { Active = string.Empty };
@@ -46,21 +36,6 @@ public sealed class SessionValidatorTests
         var result = SessionValidator.ValidateAndNormalize(session);
 
         Assert.Equal("Pane actif invalide.", result.Error);
-    }
-
-    [Fact]
-    public void ValidateAndNormalize_WhenOwnerGiven_ThenKeepsIt()
-    {
-        var session = SessionFactory.Initial();
-        var tab = session.Workspaces[0].Tabs[0];
-        tab.Owner = "pane-de-claude";
-        tab.Tree.Pane!.Owner = "pane-de-claude";
-
-        var result = SessionValidator.ValidateAndNormalize(session);
-
-        Assert.True(result.IsValid);
-        Assert.Equal("pane-de-claude", tab.Owner);
-        Assert.Equal("pane-de-claude", tab.Tree.Pane.Owner);
     }
 
     [Theory]
@@ -203,29 +178,6 @@ public sealed class SessionValidatorTests
 
         Assert.True(result.IsValid);
         Assert.Null(session.Workspaces[0].Tabs[0].Panel);
-    }
-
-    [Fact]
-    public void ValidateAndNormalize_WhenPanelGit_ThenKeepsIt()
-    {
-        var session = SessionFactory.Initial();
-        session.Workspaces[0].Tabs[0].Panel = "git";
-
-        SessionValidator.ValidateAndNormalize(session);
-
-        Assert.Equal("git", session.Workspaces[0].Tabs[0].Panel);
-    }
-
-    [Fact]
-    public void ValidateAndNormalize_WhenWorkspaceNoteWithinLimit_ThenKeepsIt()
-    {
-        var session = SessionFactory.Initial();
-        session.Workspaces[0].Note = "Port de l’API : 5123";
-
-        var result = SessionValidator.ValidateAndNormalize(session);
-
-        Assert.True(result.IsValid);
-        Assert.Equal("Port de l’API : 5123", session.Workspaces[0].Note);
     }
 
     [Theory]

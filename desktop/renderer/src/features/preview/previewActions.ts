@@ -1,7 +1,6 @@
 import { bridge } from '../../bridge/bridge'
 import type { HostMessageOf } from '../../bridge/messages'
-import { activeTab, activeWorkspace, allTabs, folderName, RightPanelView, type Session, findHolderOfPane } from '../../model/session'
-import { useHostStore } from '../../stores/hostStore'
+import { activeTab, activeWorkspace, allTabs, RightPanelView, type Session, findHolderOfPane } from '../../model/session'
 import { usePreviewStore } from './previewStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { guardEdits } from './previewEdit'
@@ -51,7 +50,6 @@ export const openPreviewInEditor = (): void => {
   const { path } = usePreviewStore.getState()
   if (path !== null) {
     bridge.send({ type: 'files.open', path })
-    useHostStore.getState().setStatus(`Ouverture dans l’éditeur : ${folderName(path)}`)
   }
 }
 
@@ -62,7 +60,6 @@ export const openPreviewInBrowser = (): void => {
   const { path } = usePreviewStore.getState()
   if (path !== null) {
     bridge.send({ type: 'preview.browser', path })
-    useHostStore.getState().setStatus(`Ouverture dans le navigateur : ${folderName(path)}`)
   }
 }
 
@@ -82,13 +79,10 @@ export const receivePreviewRequest = (message: HostMessageOf<'preview.requested'
   if (!location) {
     return
   }
-  const name = folderName(message.path)
   if (displayedTabId(session) === location.tab.id) {
     showInFilesView(message.path)
-    useHostStore.getState().setStatus(`Aperçu ouvert par Claude Code : ${name}`)
   } else {
     usePreviewStore.getState().defer(location.tab.id, message.path)
-    useHostStore.getState().setStatus(`Aperçu prêt dans ${location.workspace.name} › ${location.tab.name} : ${name}`)
   }
 }
 

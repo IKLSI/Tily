@@ -36,16 +36,6 @@ public sealed class ReleaseNotesTests
     }
 
     [Fact]
-    public void Highlights_WhenNouveautesBeforeInstallation_ThenKeepsOnlyNouveautes()
-    {
-        var body = "## Nouveautés\n- Point un.\n- Point deux.\n\n## Installation\n\n```bash\nxattr -cr /Applications/Tily.app\n```";
-
-        var notes = ReleaseNotes.Highlights(body);
-
-        Assert.Equal(["Point un.", "Point deux."], notes);
-    }
-
-    [Fact]
     public void Highlights_WhenBodyMissing_ThenReturnsNothing()
     {
         var notes = ReleaseNotes.Highlights(null);

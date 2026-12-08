@@ -1,8 +1,6 @@
 import { bridge } from '../../bridge/bridge'
 import { OpenTarget, type EntryKind, type FileEntry, type GitPathMark } from '../../bridge/messages'
-import { folderName } from '../../model/session'
 import { useExplorerStore, type DeleteRequest } from './explorerStore'
-import { useHostStore } from '../../stores/hostStore'
 import { copyToClipboard } from '../../stores/clipboard'
 import { currentTab } from '../../stores/sessionSelectors'
 import { insertPathIntoPane } from '../terminal/externalDrop'
@@ -10,7 +8,6 @@ import { focusPane } from '../terminal/terminalActions'
 
 const TREE_SELECTOR = '[data-file-tree]'
 const ROW_SELECTOR = '[data-file-row]'
-const PANE_BUSY_STATUS = 'Le terminal actif affiche un message : le chemin n’y a pas été inséré.'
 const WATCH_SEPARATOR = '\n'
 
 let watchedKey = ''
@@ -72,14 +69,12 @@ const focusRowIfIdle = (path: string): void => {
 
 export const openFile = (entry: FileEntry): void => {
   bridge.send({ type: 'files.open', path: entry.path })
-  useHostStore.getState().setStatus(`Ouverture dans l’éditeur : ${entry.name}`)
 }
 
 export const revealInExplorer = (path: string): void => bridge.send({ type: 'files.reveal', path })
 
 export const openFolderInEditor = (path: string): void => {
   bridge.send({ type: 'context.open', pane: currentTab()?.active ?? '', path, target: OpenTarget.Editor })
-  useHostStore.getState().setStatus(`Ouverture dans l’éditeur : ${folderName(path)}`)
 }
 
 export const createEntry = (parent: string, name: string, kind: EntryKind): void => {
@@ -101,12 +96,11 @@ export const confirmDelete = (request: DeleteRequest): void => {
   bridge.send({ type: 'files.delete', path: request.path, parent: request.parent })
 }
 
-export const copyEntryPath = (path: string): void => copyToClipboard(path, `Chemin copié : ${path}`)
+export const copyEntryPath = (path: string): void => copyToClipboard(path)
 
 export const insertPathInActivePane = (path: string): void => {
   const tab = currentTab()
   if (tab && !insertPathIntoPane(tab.active, path)) {
-    useHostStore.getState().setStatus(PANE_BUSY_STATUS)
   }
 }
 
@@ -117,18 +111,15 @@ export const receiveListing = (path: string, entries: FileEntry[], total: number
 
 export const receiveCreated = (path: string): void => {
   useExplorerStore.getState().select(path)
-  useHostStore.getState().setStatus(`Créé : ${folderName(path)}`)
   focusRowIfIdle(path)
 }
 
 export const receiveRenamed = (path: string, target: string): void => {
   useExplorerStore.getState().moved(path, target)
-  useHostStore.getState().setStatus(`Renommé : ${folderName(path)} → ${folderName(target)}`)
   focusRowIfIdle(target)
 }
 
 export const receiveDeleted = (path: string): void => {
   useExplorerStore.getState().removed(path)
-  useHostStore.getState().setStatus(`« ${folderName(path)} » placé dans la Corbeille.`)
   refocusFileTreeIfLost()
 }

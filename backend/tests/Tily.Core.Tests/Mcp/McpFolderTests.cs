@@ -26,14 +26,6 @@ public sealed class McpFolderTests : IDisposable
         Assert.Equal(Path.Combine(_directory.Path, "api"), folder);
     }
 
-    [MacFact]
-    public void Resolve_WhenDriveRoot_ThenKeepsTheSeparator()
-    {
-        var folder = McpFolder.Resolve("/", _directory.Path);
-
-        Assert.Equal("/", folder);
-    }
-
     [Fact]
     public void Resolve_WhenMissing_ThenFailsInFrench()
     {

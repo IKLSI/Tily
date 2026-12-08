@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Tily.Core.Files;
+using Tily.Core.Json;
 using Tily.Core.Session;
 
 namespace Tily.Core.Agents;
@@ -69,7 +70,7 @@ public sealed class PreviewRequestRepository
         PreviewRequestFileModel? request;
         try
         {
-            request = JsonSerializer.Deserialize<PreviewRequestFileModel>(File.ReadAllText(file), SessionRepository.JsonOptions);
+            request = JsonSerializer.Deserialize(File.ReadAllText(file), SessionRepository.JsonOptions.TypeInfo<PreviewRequestFileModel>());
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {

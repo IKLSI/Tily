@@ -6,7 +6,7 @@ using Tily.Mcp;
 
 if (args is [ClaudeHooksInstaller.HookArgument, ..])
 {
-    return AgentHookCommand.Run();
+    return AgentHookCommand.Run(args is [_, var agent, ..] ? agent : AgentHookHandler.ClaudeAgent);
 }
 
 var inTily = McpEndpoint.PaneFromEnvironment() is not null;

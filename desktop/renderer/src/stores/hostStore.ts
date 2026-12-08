@@ -2,24 +2,16 @@ import { create } from 'zustand'
 import type { GitContext, ImportedPreferences, PersistenceSettings, PickedPath, Project, SettingsSnapshot, ShellProfile } from '../bridge/messages'
 import { onlyLive } from '../model/paneRecords'
 
-export enum StatusLevel {
-  Info = 'info',
-  Warning = 'warning',
-  Error = 'error',
-}
-
 interface HostState {
   connected: boolean
   shells: ShellProfile[]
   home: string
   version: string
-  status: { text: string; level: StatusLevel; at: string }
   leaderActive: boolean
   projects: Project[]
   projectsRoot: string
   projectsError: string | null
   contexts: Record<string, GitContext>
-  unsaved: boolean
   persistence: PersistenceSettings
   settingsSnapshot: SettingsSnapshot | null
   pickedPath: PickedPath | null
@@ -28,8 +20,6 @@ interface HostState {
   setImportedPreferences: (imported: ImportedPreferences) => void
   applySettings: (snapshot: SettingsSnapshot, shells: ShellProfile[], persistence: PersistenceSettings) => void
   setHello: (version: string, shells: ShellProfile[], home: string, persistence: PersistenceSettings) => void
-  setUnsaved: (unsaved: boolean) => void
-  setStatus: (text: string, level?: StatusLevel) => void
   setLeaderActive: (active: boolean) => void
   setProjects: (root: string, projects: Project[], error: string | null) => void
   setContext: (paneId: string, context: GitContext) => void
@@ -41,13 +31,11 @@ export const useHostStore = create<HostState>()((set) => ({
   shells: [],
   home: '',
   version: '',
-  status: { text: 'Connexion à l’hôte…', level: StatusLevel.Info, at: '' },
   leaderActive: false,
   projects: [],
   projectsRoot: '',
   projectsError: null,
   contexts: {},
-  unsaved: false,
   persistence: { textIntervalSeconds: 30, linesPerPane: 1000, maxTextMebibytes: 256 },
   settingsSnapshot: null,
   pickedPath: null,
@@ -56,8 +44,6 @@ export const useHostStore = create<HostState>()((set) => ({
   setImportedPreferences: (importedPreferences) => set({ importedPreferences }),
   applySettings: (settingsSnapshot, shells, persistence) => set({ settingsSnapshot, shells, persistence }),
   setHello: (version, shells, home, persistence) => set({ connected: true, version, shells, home, persistence }),
-  setUnsaved: (unsaved) => set({ unsaved }),
-  setStatus: (text, level = StatusLevel.Info) => set({ status: { text, level, at: new Date().toISOString() } }),
   setLeaderActive: (leaderActive) => set({ leaderActive }),
   setProjects: (projectsRoot, projects, projectsError) => set({ projectsRoot, projects, projectsError }),
   setContext: (paneId, context) =>

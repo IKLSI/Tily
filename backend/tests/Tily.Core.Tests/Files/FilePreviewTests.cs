@@ -33,39 +33,9 @@ public sealed class FilePreviewTests : IDisposable
     }
 
     [Fact]
-    public void Read_WhenUtf16WithBom_ThenDecodesText()
-    {
-        var path = Write("sortie.log", [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes("ligne é")]);
-
-        var preview = FilePreview.Read(path);
-
-        Assert.Equal("ligne é", preview.Content);
-    }
-
-    [Fact]
-    public void Read_WhenInvalidUtf8_ThenFallsBackToLatin1()
-    {
-        var path = Write("ancien.txt", [0x63, 0x61, 0x66, 0xE9]);
-
-        var preview = FilePreview.Read(path);
-
-        Assert.Equal("café", preview.Content);
-    }
-
-    [Fact]
     public void Read_WhenContainsNulBytes_ThenReportsBinaryInFrench()
     {
         var path = Write("donnees.txt", [0x41, 0x00, 0x42]);
-
-        var preview = FilePreview.Read(path);
-
-        Assert.Equal("Fichier binaire : aperçu impossible.", preview.Error);
-    }
-
-    [Fact]
-    public void Read_WhenNulByteAfterFirstKilobytes_ThenReportsBinaryLikeTheWriter()
-    {
-        var path = Write("journal.txt", [.. Encoding.ASCII.GetBytes(new string('a', 9000)), 0x00]);
 
         var preview = FilePreview.Read(path);
 

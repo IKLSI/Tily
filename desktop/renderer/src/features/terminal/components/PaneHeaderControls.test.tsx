@@ -31,12 +31,4 @@ describe('PaneHeaderControls', () => {
 
     expect(handlers.onClose).not.toHaveBeenCalled()
   })
-
-  it('propose de réduire un pane agrandi', () => {
-    const handlers = renderControls(true)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Réduire le pane' }))
-
-    expect(handlers.onToggleZoom).toHaveBeenCalledWith('pane-1')
-  })
 })

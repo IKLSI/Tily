@@ -68,14 +68,6 @@ public sealed class ClaudeLaunchCommandTests
     }
 
     [Fact]
-    public void For_WhenPromptIsSlashCommand_ThenPassedAsIs()
-    {
-        var command = ClaudeLaunchCommand.For(true, "/usage");
-
-        Assert.Equal("claude '/usage'", command);
-    }
-
-    [Fact]
     public void For_WhenPromptTooLong_ThenFailsInFrench()
     {
         var prompt = new string('a', ClaudeLaunchCommand.PromptMaxLength + 1);

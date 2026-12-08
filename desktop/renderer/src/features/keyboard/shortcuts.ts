@@ -33,7 +33,6 @@ const ENTER_KEY = 'Enter'
 const SHORTCUT_BLOCKERS = 'input, textarea, select, [contenteditable="true"], [role="menu"], [role="dialog"], [role="alertdialog"]'
 const TAB_NUMBER_CODE = /^Digit([1-9])$/
 const KEYPAD_NUMBER_CODE = /^Numpad([1-9])$/
-const LEADER_EXPIRED_STATUS = 'Leader expiré : la saisie revient au terminal.'
 
 let leaderTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -71,7 +70,6 @@ const exitLeader = (): void => {
 
 const expireLeader = (): void => {
   exitLeader()
-  useHostStore.getState().setStatus(LEADER_EXPIRED_STATUS)
 }
 
 const enterLeader = (): void => {

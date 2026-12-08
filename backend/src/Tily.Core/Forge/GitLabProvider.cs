@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace Tily.Core.Forge;
@@ -69,7 +70,7 @@ public sealed partial class GitLabProvider(IForgeCommandRunner runner) : IForgeP
         var ids = UserIds(remote, directory, [.. assigneeLogins, .. input.Reviewers], warnings);
         var assignees = IdsOf(ids, assigneeLogins);
         var reviewers = IdsOf(ids, input.Reviewers);
-        var request = new Dictionary<string, object>
+        var request = new JsonObject
         {
             ["source_branch"] = input.SourceBranch,
             ["target_branch"] = input.TargetBranch,
@@ -78,12 +79,12 @@ public sealed partial class GitLabProvider(IForgeCommandRunner runner) : IForgeP
         };
         if (assignees.Count > 0)
         {
-            request["assignee_ids"] = assignees;
+            request["assignee_ids"] = ForgeJson.Numbers(assignees);
         }
 
         if (reviewers.Count > 0)
         {
-            request["reviewer_ids"] = reviewers;
+            request["reviewer_ids"] = ForgeJson.Numbers(reviewers);
         }
 
         if (input.Labels.Count > 0)
@@ -129,7 +130,7 @@ public sealed partial class GitLabProvider(IForgeCommandRunner runner) : IForgeP
         IReadOnlyList<string> assigneeLogins = changes.AssigneeChanged && edited.Assignee is { } assignee ? [assignee] : [];
         IReadOnlyList<string> reviewerLogins = changes.ReviewersChanged ? edited.Reviewers : [];
         var ids = UserIds(remote, directory, [.. assigneeLogins, .. reviewerLogins], warnings);
-        var request = new Dictionary<string, object>();
+        var request = new JsonObject();
         if (changes.TitleChanged || changes.DraftChanged)
         {
             request["title"] = edited.Draft ? $"{DraftPrefix}{edited.Title}" : edited.Title;
@@ -147,12 +148,12 @@ public sealed partial class GitLabProvider(IForgeCommandRunner runner) : IForgeP
 
         if (changes.AssigneeChanged)
         {
-            request["assignee_ids"] = IdsOf(ids, assigneeLogins);
+            request["assignee_ids"] = ForgeJson.Numbers(IdsOf(ids, assigneeLogins));
         }
 
         if (changes.ReviewersChanged)
         {
-            request["reviewer_ids"] = IdsOf(ids, reviewerLogins);
+            request["reviewer_ids"] = ForgeJson.Numbers(IdsOf(ids, reviewerLogins));
         }
 
         if (changes.LabelsChanged)

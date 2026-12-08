@@ -1,12 +1,8 @@
 import { WorktreeOperation, type WorktreePlan } from '../../bridge/worktreeMessages'
-import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { useWorktreeStore } from './worktreeStore'
-import { formatCommandDuration } from '../terminal/commandNotices'
 import { applyWorktreeSources, changeWorktreeDraft, changeWorktreeFolder, openCreatedWorktree } from './worktreeActions'
 
 export const receiveWorktreeSources = applyWorktreeSources
-
-export const receiveWorktreeSourcesFailure = (error: string): void => useHostStore.getState().setStatus(error, StatusLevel.Error)
 
 export const receiveWorktreeRepositoryPicked = (path: string): void => changeWorktreeDraft({ repository: path })
 
@@ -14,31 +10,16 @@ export const receiveWorktreeFolderPicked = (path: string): void => changeWorktre
 
 export const receiveWorktreePlan = (request: number, plan: WorktreePlan): void => useWorktreeStore.getState().receivePlan(request, plan)
 
-export const receiveWorktreeProgress = (message: string): void => {
-  const { status, setStatus } = useHostStore.getState()
-  if (status.text !== message) {
-    setStatus(message)
-  }
-}
-
-const createdStatus = (name: string, install: string | undefined, claude: string | undefined): string => {
-  const opened = `Worktree « ${name} » ouvert${claude ? ' avec Claude Code' : ''}`
-  return install ? `${opened} : ${install} tourne ${claude ? 'dans le pane du dessous' : 'dans son terminal'}.` : `${opened}.`
-}
-
 export const receiveWorktreeCreated = (request: number | undefined, path: string, name: string, install: string | undefined, claude: string | undefined): void => {
   const { tasks, setDraft } = useWorktreeStore.getState()
   if (tasks.some((task) => task.request === request && task.fromDialog)) {
     setDraft(null)
   }
   openCreatedWorktree(path, name, install, claude)
-  useHostStore.getState().setStatus(createdStatus(name, install, claude))
 }
 
-export const receiveWorktreeDone = (request: number | undefined, message: string, warnings: string[]): void => {
+export const receiveWorktreeDone = (request: number | undefined): void => {
   useWorktreeStore.getState().takeTask(request)
-  const warned = warnings.length > 0
-  useHostStore.getState().setStatus(warned ? `${message} ${warnings.join(' ')}` : message, warned ? StatusLevel.Warning : StatusLevel.Info)
 }
 
 export const receiveWorktreeFailed = (request: number | undefined, operation: WorktreeOperation, message: string, output: string | undefined): void => {
@@ -49,22 +30,5 @@ export const receiveWorktreeFailed = (request: number | undefined, operation: Wo
     store.setRemoval({ ...task.removal, failure })
   } else if (operation === WorktreeOperation.Create && task?.fromDialog && store.draft) {
     store.setCreateFailure(failure)
-  }
-  useHostStore.getState().setStatus(message, StatusLevel.Error)
-}
-
-export const receiveWorktreePurging = (name: string, files: number, elapsedMs: number): void => useWorktreeStore.getState().setPurge({ name, files, elapsedMs })
-
-const filesLabel = (files: number): string => `${files.toLocaleString('fr-FR')} fichier${files > 1 ? 's' : ''}`
-
-export const receiveWorktreePurged = (names: string[], files: number, elapsedMs: number, remaining: string[]): void => {
-  const store = useWorktreeStore.getState()
-  const shown = store.purge !== null
-  store.setPurge(null)
-  const worktrees = names.map((name) => `« ${name} »`).join(', ')
-  if (remaining.length > 0) {
-    useHostStore.getState().setStatus(`Fichiers de ${worktrees} effacés en partie : supprimez à la main ${remaining.join(', ')}.`, StatusLevel.Warning)
-  } else if (shown) {
-    useHostStore.getState().setStatus(`Fichiers de ${worktrees} effacés : ${filesLabel(files)} en ${formatCommandDuration(elapsedMs)}.`)
   }
 }

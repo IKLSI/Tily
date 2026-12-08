@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Tily.Core.Json;
 using Tily.Core.Session;
 using Tily.Core.Settings;
 using Tily.Core.Shell;
@@ -17,10 +18,10 @@ public sealed class SessionFeed
     private readonly SettingsFeed _settings;
     private readonly AppearanceFeed _appearance;
     private readonly BackgroundQueue _writes;
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private PaneTextRepository _texts;
 
-    public SessionFeed(string dataDirectory, string version, SettingsFeed settings, AppearanceFeed appearance, BackgroundQueue writes, Action<object> post)
+    public SessionFeed(string dataDirectory, string version, SettingsFeed settings, AppearanceFeed appearance, BackgroundQueue writes, Action<IBridgeMessage> post)
     {
         _dataDirectory = dataDirectory;
         _version = version;
@@ -48,20 +49,16 @@ public sealed class SessionFeed
         var loaded = _sessions.Load();
         var session = loaded.Session ?? SessionFactory.Initial();
         var text = _texts.Load();
-        _post(new
-        {
-            type = "app.hello",
-            version = _version,
+        _post(new AppHelloMessage(
+            _version,
             session,
-            shells = ShellCatalog.Profiles(_settings.ShellPaths),
-            home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            ShellCatalog.Profiles(_settings.ShellPaths),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             text,
-            persistence = _settings.Current.Persistence,
-            appearance = _settings.Current.Appearance,
-            theme = _appearance.Hello(),
-            shortcuts = _settings.Current.Shortcuts,
-            recovery = string.IsNullOrEmpty(loaded.Error) ? null : loaded.Error
-        });
+            _settings.Current.Persistence,
+            _settings.Current.Appearance,
+            _appearance.Hello(),
+            _settings.Current.Shortcuts));
     }
 
     private void SaveSession(string json)
@@ -72,11 +69,7 @@ public sealed class SessionFeed
         }
 
         var session = command.Session ?? throw new InvalidOperationException("Session manquante.");
-        Persist(_sessions.FilePath, () =>
-        {
-            var result = _sessions.Save(session);
-            return result.IsValid ? null : $"Session refusée : {result.Error}";
-        });
+        Persist(() => _sessions.Save(session).IsValid);
     }
 
     private void SaveText(string json, PaneTextRepository texts)
@@ -88,10 +81,10 @@ public sealed class SessionFeed
 
         var text = command.Text ?? throw new InvalidOperationException("Texte des terminaux manquant.");
         var keep = command.Keep ?? throw new InvalidOperationException("Liste des panes à conserver manquante.");
-        Persist(texts.DirectoryPath, () =>
+        Persist(() =>
         {
             texts.Save(text, keep);
-            return null;
+            return true;
         });
     }
 
@@ -99,7 +92,7 @@ public sealed class SessionFeed
     {
         try
         {
-            return JsonSerializer.Deserialize<T>(json, HostBridge.JsonOptions);
+            return JsonSerializer.Deserialize(json, HostBridge.JsonOptions.TypeInfo<T>());
         }
         catch (JsonException)
         {
@@ -108,25 +101,21 @@ public sealed class SessionFeed
         }
     }
 
-    private void Persist(string filePath, Func<string?> write)
+    private void Persist(Func<bool> write)
     {
-        string? failure;
+        bool saved;
         try
         {
-            failure = write();
+            saved = write();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            failure = $"Impossible d’écrire {filePath} : {UserErrorMessage.Of(exception)}";
+            saved = false;
         }
 
-        if (failure is null)
+        if (!saved)
         {
-            _post(new { type = "session.saved" });
-        }
-        else
-        {
-            _post(new { type = "session.saveFailed", message = failure });
+            _post(new SessionSaveFailedMessage());
         }
     }
 }

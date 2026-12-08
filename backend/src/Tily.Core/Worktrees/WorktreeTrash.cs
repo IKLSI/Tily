@@ -3,16 +3,12 @@ using System.Diagnostics;
 
 namespace Tily.Core.Worktrees;
 
-public sealed record WorktreePurgeProgressModel(string Name, int Files, TimeSpan Elapsed);
-
 public sealed record WorktreePurgeModel(IReadOnlyList<string> Names, int Files, TimeSpan Elapsed, IReadOnlyList<string> Remaining);
 
 public static class WorktreeTrash
 {
     public const string FolderName = ".tily-corbeille";
     private const string RemoveCommand = "/bin/rm";
-    private static readonly TimeSpan ProgressInterval = TimeSpan.FromSeconds(1);
-    private const int CountCostFactor = 4;
 
     public static string RootFor(string target) => Path.Combine(Path.GetDirectoryName(target.TrimEnd(Path.DirectorySeparatorChar)) ?? target, FolderName);
 
@@ -36,23 +32,13 @@ public static class WorktreeTrash
         }
     }
 
-    public static WorktreePurgeModel Purge(string root, Action<WorktreePurgeProgressModel> progress)
+    public static WorktreePurgeModel Purge(string root)
     {
         var clock = Stopwatch.StartNew();
-        var reported = TimeSpan.Zero;
         var attempted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var names = new List<string>();
         var remaining = new List<string>();
         var files = 0;
-        void Report(string name, int erased)
-        {
-            if (clock.Elapsed - reported >= ProgressInterval)
-            {
-                reported = clock.Elapsed;
-                progress(new WorktreePurgeProgressModel(name, files + erased, clock.Elapsed));
-            }
-        }
-
         while (NextSlot(root, attempted) is { } slot)
         {
             attempted.Add(slot);
@@ -60,7 +46,7 @@ public static class WorktreeTrash
             {
                 var name = Path.GetFileName(item);
                 names.Add(name);
-                files += Erase(item, erased => Report(name, erased));
+                files += Erase(item);
                 if (Directory.Exists(item))
                 {
                     remaining.Add(item);
@@ -74,21 +60,20 @@ public static class WorktreeTrash
         return new WorktreePurgeModel(names, files, clock.Elapsed, remaining);
     }
 
-    private static int Erase(string folder, Action<int> erased)
+    private static int Erase(string folder)
     {
         var total = CountFiles(folder);
-        RemoveWithShell(folder, Throttled(() => erased(total - CountFiles(folder))));
+        RemoveWithShell(folder);
         if (!Directory.Exists(folder))
         {
             return total;
         }
 
-        var done = total - CountFiles(folder);
-        LockedFolder.DeleteAll(folder, () => erased(++done));
+        LockedFolder.DeleteAll(folder);
         return total - CountFiles(folder);
     }
 
-    private static void RemoveWithShell(string folder, Action tick)
+    private static void RemoveWithShell(string folder)
     {
         var info = new ProcessStartInfo(RemoveCommand) { UseShellExecute = false, CreateNoWindow = true };
         info.ArgumentList.Add("-rf");
@@ -97,31 +82,11 @@ public static class WorktreeTrash
         try
         {
             using var process = Process.Start(info);
-            while (process is not null && !process.WaitForExit(ProgressInterval))
-            {
-                tick();
-            }
+            process?.WaitForExit();
         }
         catch (Win32Exception)
         {
         }
-    }
-
-    private static Action Throttled(Action tick)
-    {
-        var clock = Stopwatch.StartNew();
-        var next = TimeSpan.Zero;
-        return () =>
-        {
-            if (clock.Elapsed < next)
-            {
-                return;
-            }
-
-            var started = clock.Elapsed;
-            tick();
-            next = clock.Elapsed + (clock.Elapsed - started) * CountCostFactor;
-        };
     }
 
     private static int CountFiles(string folder)

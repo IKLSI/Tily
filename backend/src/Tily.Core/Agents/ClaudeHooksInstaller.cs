@@ -129,7 +129,7 @@ public sealed class ClaudeHooksInstaller
     private static ClaudeHookGroupModel[] GroupsFor(string eventName) =>
         Groups.GetValueOrDefault(eventName) ?? DefaultGroups;
 
-    private JsonObject TilyGroup(ClaudeHookGroupModel expected)
+    private JsonNode TilyGroup(ClaudeHookGroupModel expected)
     {
         var group = new JsonObject();
         if (expected.Matcher is not null)

@@ -7,11 +7,20 @@ import { IconName } from '../../../components/iconName'
 import { Spinner } from '../../../components/Spinner'
 import { UpdateDialog } from './UpdateDialog'
 
+const tipOf = (info: UpdateInfo, release: UpdateRelease): string => {
+  if (info.status === UpdateStatus.Failed && info.error) {
+    return info.error
+  }
+  return info.status === UpdateStatus.Ready
+    ? `Tily ${release.version} est prêt : installé à la fermeture de Tily, ou tout de suite en redémarrant`
+    : `Tily ${release.version} est disponible (version actuelle ${info.current})`
+}
+
 const labelOf = (info: UpdateInfo, release: UpdateRelease): string => {
   if (info.status === UpdateStatus.Downloading) {
     return `Téléchargement ${downloadPercent(info)} %`
   }
-  return info.status === UpdateStatus.Ready ? `Installer ${release.version}` : `Mise à jour ${release.version}`
+  return info.status === UpdateStatus.Ready ? `Redémarrer pour ${release.version}` : `Mise à jour ${release.version}`
 }
 
 export function UpdateButton() {
@@ -28,7 +37,7 @@ export function UpdateButton() {
       <button
         type="button"
         className={`flex cursor-pointer items-center gap-1.5 rounded-tily-sm border px-2 py-[3px] hover:bg-tily-green-soft ${tone}`}
-        data-tip={failed && info.error ? info.error : `Tily ${release.version} est disponible (version actuelle ${info.current})`}
+        data-tip={tipOf(info, release)}
         onClick={showUpdateDialog}
       >
         {info.status === UpdateStatus.Downloading ? <Spinner size={11} /> : <Icon name={IconName.Fetch} />}

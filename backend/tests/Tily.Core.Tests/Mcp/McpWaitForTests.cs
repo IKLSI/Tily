@@ -16,20 +16,15 @@ public sealed class McpWaitForTests
         Assert.Equal(TimeSpan.FromSeconds(35), timeout);
     }
 
-    [Fact]
-    public void AnswerTimeout_WhenTimeoutMissing_ThenDefaultPlusMargin()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""{ "pane": "p1" }""")]
+    [InlineData("""{ "timeoutSeconds": "longtemps" }""")]
+    public void AnswerTimeout_WhenTimeoutMissingOrNotANumber_ThenDefaultPlusMargin(string? json)
     {
-        var arguments = JsonSerializer.SerializeToElement(new { pane = "p1" });
+        JsonElement? arguments = json is null ? null : JsonDocument.Parse(json).RootElement;
 
         var timeout = McpWaitFor.AnswerTimeout(arguments);
-
-        Assert.Equal(TimeSpan.FromSeconds(McpWaitFor.DefaultTimeoutSeconds + 5), timeout);
-    }
-
-    [Fact]
-    public void AnswerTimeout_WhenNoArguments_ThenDefaultPlusMargin()
-    {
-        var timeout = McpWaitFor.AnswerTimeout(null);
 
         Assert.Equal(TimeSpan.FromSeconds(McpWaitFor.DefaultTimeoutSeconds + 5), timeout);
     }
@@ -42,16 +37,6 @@ public sealed class McpWaitForTests
         var timeout = McpWaitFor.AnswerTimeout(arguments);
 
         Assert.Equal(TimeSpan.FromSeconds(McpWaitFor.MaxTimeoutSeconds + 5), timeout);
-    }
-
-    [Fact]
-    public void AnswerTimeout_WhenTimeoutNotANumber_ThenDefaultPlusMargin()
-    {
-        var arguments = JsonSerializer.SerializeToElement(new { timeoutSeconds = "longtemps" });
-
-        var timeout = McpWaitFor.AnswerTimeout(arguments);
-
-        Assert.Equal(TimeSpan.FromSeconds(McpWaitFor.DefaultTimeoutSeconds + 5), timeout);
     }
 
     [Theory]

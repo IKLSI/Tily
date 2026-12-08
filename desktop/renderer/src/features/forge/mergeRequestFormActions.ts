@@ -12,7 +12,6 @@ import {
 } from '../../bridge/forgeMessages'
 import { focusActivePane } from '../explorer/fileExplorerActions'
 import { branchKey, branchKeyParts, useForgeStore } from './forgeStore'
-import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { EMPTY_FIELDS, MergeRequestFormMode, useMergeRequestFormStore, type MergeRequestForm } from './mergeRequestFormStore'
 import { kindNoun } from './mergeRequestLabels'
 import { listMergeRequests, requestBranchMergeRequests } from './mergeRequestActions'
@@ -261,16 +260,13 @@ const failMergeRequestChange = (request: number, failure: (noun: string) => stri
   const message = error ?? failure(kindNoun(shown ? currentForm()?.data?.forge.kind : undefined))
   if (shown) {
     updateForm(() => ({ submitting: false, closeArmed: false, submitError: message }))
-  } else {
-    useHostStore.getState().setStatus(message, StatusLevel.Error)
   }
 }
 
-const announceMergeRequestChange = (request: number, path: string, source: string | undefined, announced: string, warnings: string[]): void => {
+const closeAfterMergeRequestChange = (request: number, path: string, source: string | undefined): void => {
   if (currentForm()?.request === request) {
     closeMergeRequestForm()
   }
-  useHostStore.getState().setStatus(warnings.length > 0 ? `${announced} ${warnings.join(' ')}` : announced, warnings.length > 0 ? StatusLevel.Warning : StatusLevel.Info)
   if (source) {
     refreshAfterChange(path, source)
   }
@@ -281,7 +277,7 @@ export const receiveMergeRequestCreated = (request: number, path: string, source
     failMergeRequestChange(request, (noun) => `Création de la ${noun} impossible.`, error)
     return
   }
-  announceMergeRequestChange(request, path, source, `${kindNoun(created.kind)} ${created.reference} créée.`, created.warnings)
+  closeAfterMergeRequestChange(request, path, source)
 }
 
 export const receiveMergeRequestUpdated = (request: number, path: string, source: string | undefined, updated: MergeRequestUpdated | undefined, error: string | undefined): void => {
@@ -289,5 +285,5 @@ export const receiveMergeRequestUpdated = (request: number, path: string, source
     failMergeRequestChange(request, (noun) => `Modification de la ${noun} impossible.`, error)
     return
   }
-  announceMergeRequestChange(request, path, source, `${kindNoun(updated.kind)} ${updated.reference} ${updated.closed ? 'fermée' : 'modifiée'}.`, updated.warnings)
+  closeAfterMergeRequestChange(request, path, source)
 }

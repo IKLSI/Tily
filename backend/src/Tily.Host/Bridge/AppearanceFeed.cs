@@ -6,25 +6,25 @@ namespace Tily.Host.Bridge;
 public sealed class AppearanceFeed
 {
     private readonly SettingsFeed _settings;
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private readonly BackgroundQueue _queue;
     private IReadOnlyList<string> _paths = [];
     private SerializedJson? _postedState;
     private SerializedJson? _postedProjects;
 
-    public AppearanceFeed(SettingsFeed settings, Action<object> post, Action<Exception> onError)
+    public AppearanceFeed(SettingsFeed settings, Action<IBridgeMessage> post, Action<Exception> onError)
     {
         _settings = settings;
         _post = post;
         _queue = new BackgroundQueue(onError);
     }
 
-    public object Hello()
+    public AppearanceHelloModel Hello()
     {
-        var state = SerializedJson.Of(AccentResolver.Resolve(_settings.Current.Appearance));
+        var state = SerializedJson.Of(AccentResolver.Resolve(_settings.Current.Appearance), BridgeJson.Settings.AppearanceStateModel);
         _postedState = state;
         _queue.Enqueue(() => _postedProjects = null);
-        return new { state, accentPresets = AccentPresets.All };
+        return new AppearanceHelloModel(state, AccentPresets.All);
     }
 
     public void Handle(BridgeCommandModel command)
@@ -57,11 +57,11 @@ public sealed class AppearanceFeed
 
     private void PostTheme(AppearanceSettingsModel appearance)
     {
-        var state = SerializedJson.Of(AccentResolver.Resolve(appearance));
+        var state = SerializedJson.Of(AccentResolver.Resolve(appearance), BridgeJson.Settings.AppearanceStateModel);
         if (!state.SameAs(_postedState))
         {
             _postedState = state;
-            _post(new { type = "appearance.theme", state });
+            _post(new AppearanceThemeMessage(state));
         }
 
         RefreshProjects();
@@ -73,14 +73,14 @@ public sealed class AppearanceFeed
         var paths = _paths;
         _queue.Enqueue(() =>
         {
-            var projects = SerializedJson.Of(AccentResolver.ProjectsOf(settings, paths));
+            var projects = SerializedJson.Of(AccentResolver.ProjectsOf(settings, paths), BridgeJson.Settings.IReadOnlyListFolderProjectModel);
             if (projects.SameAs(_postedProjects))
             {
                 return;
             }
 
             _postedProjects = projects;
-            _post(new { type = "appearance.projectsResolved", projects });
+            _post(new AppearanceProjectsResolvedMessage(projects));
         });
     }
 }

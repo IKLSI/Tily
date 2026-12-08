@@ -1,6 +1,7 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Tily.Core.Browser;
-using Tily.Core.Session;
+using Tily.Core.Json;
 using Tily.Core.StatusLog;
 
 namespace Tily.Host.Bridge;
@@ -13,13 +14,13 @@ public sealed class BrowserFeed : IDisposable
     private static readonly TimeSpan NavigationTimeout = TimeSpan.FromSeconds(30);
 
     private readonly HostLoop _loop;
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private readonly BrowserDriver _driver;
     private readonly Dictionary<string, BrowserView> _views = new();
     private readonly BrowserCallbacks _callbacks;
     private readonly Func<IReadOnlyList<string>> _shortcutChords;
 
-    public BrowserFeed(HostLoop loop, Action<object> post, Action<object> sendToShell, Func<IReadOnlyList<string>> shortcutChords)
+    public BrowserFeed(HostLoop loop, Action<IBridgeMessage> post, Action<IBridgeMessage> sendToShell, Func<IReadOnlyList<string>> shortcutChords)
     {
         _shortcutChords = shortcutChords;
         _loop = loop;
@@ -33,7 +34,7 @@ public sealed class BrowserFeed : IDisposable
         BrowserCommandModel? command;
         try
         {
-            command = JsonSerializer.Deserialize<BrowserCommandModel>(json, SessionRepository.JsonOptions);
+            command = JsonSerializer.Deserialize(json, BridgeJson.Options.TypeInfo<BrowserCommandModel>());
         }
         catch (JsonException)
         {
@@ -68,7 +69,7 @@ public sealed class BrowserFeed : IDisposable
             var result = await DispatchAsync(command);
             if (command.Request > 0)
             {
-                _post(new { type = "browser.reply", request = command.Request, result = result ?? new { } });
+                _post(new BrowserReplyMessage(command.Request, result ?? SerializedJson.Of(new JsonObject(), BridgeJson.Browser.JsonObject)));
             }
         }
         catch (Exception exception) when (exception is ArgumentException or KeyNotFoundException)
@@ -86,9 +87,9 @@ public sealed class BrowserFeed : IDisposable
     }
 
     private void PostFailure(BrowserCommandModel command, string message) =>
-        _post(command.Request > 0 ? new { type = "browser.reply", request = command.Request, error = message } : BridgeError.Of(message));
+        _post(command.Request > 0 ? new RequestFailedMessage("browser.reply", command.Request, message) : BridgeError.Of(message));
 
-    private async Task<object?> DispatchAsync(BrowserCommandModel command)
+    private async Task<SerializedJson?> DispatchAsync(BrowserCommandModel command)
     {
         switch (command.Type)
         {
@@ -103,12 +104,12 @@ public sealed class BrowserFeed : IDisposable
 
                 return null;
             case "browser.snapshot":
-                return new { image = await Require(command).SnapshotAsync() };
+                return SerializedJson.Of(new BrowserImageModel(await Require(command).SnapshotAsync()), BridgeJson.Browser.BrowserImageModel);
             case "browser.navigate":
                 var url = BrowserAddress.Normalize(command.Url);
                 if (command.Request > 0)
                 {
-                    return await Require(command).NavigateAndWaitAsync(url, NavigationTimeout);
+                    return SerializedJson.Of(await Require(command).NavigateAndWaitAsync(url, NavigationTimeout), BridgeJson.Browser.BrowserNavigationModel);
                 }
 
                 await Require(command).NavigateAsync(url);
@@ -119,7 +120,7 @@ public sealed class BrowserFeed : IDisposable
             case "browser.reload":
                 if (command.Request > 0)
                 {
-                    return await Require(command).ReloadAndWaitAsync(NavigationTimeout);
+                    return SerializedJson.Of(await Require(command).ReloadAndWaitAsync(NavigationTimeout), BridgeJson.Browser.BrowserNavigationModel);
                 }
 
                 await Require(command).ReloadAsync();
@@ -127,7 +128,7 @@ public sealed class BrowserFeed : IDisposable
             case "browser.viewport":
                 var view = Require(command);
                 await view.SetViewportAsync(BrowserViewports.Parse(command.Viewport));
-                return view.State();
+                return SerializedJson.Of(view.State(), BridgeJson.Browser.BrowserStateModel);
             case "browser.devtools":
                 await Require(command).OpenDevToolsAsync();
                 return null;
@@ -142,34 +143,34 @@ public sealed class BrowserFeed : IDisposable
                 await CloseAsync(command.Pane);
                 return null;
             case "browser.console":
-                return Require(command).Log.Console(Level(command.Level), command.SinceLoad, Math.Max(1, command.Limit));
+                return SerializedJson.Of(Require(command).Log.Console(Level(command.Level), command.SinceLoad, Math.Max(1, command.Limit)), BridgeJson.Browser.BrowserEntriesModelBrowserConsoleEntryModel);
             case "browser.network":
-                return Require(command).Log.Network(command.FailedOnly, command.SinceLoad, Math.Max(1, command.Limit));
+                return SerializedJson.Of(Require(command).Log.Network(command.FailedOnly, command.SinceLoad, Math.Max(1, command.Limit)), BridgeJson.Browser.BrowserEntriesModelBrowserNetworkEntryModel);
             default:
                 return await DispatchPageActionAsync(command);
         }
     }
 
-    private async Task<object?> DispatchPageActionAsync(BrowserCommandModel command)
+    private async Task<SerializedJson?> DispatchPageActionAsync(BrowserCommandModel command)
     {
         switch (command.Type)
         {
             case "browser.screenshot":
-                return await Actions(command).CaptureAsync(BrowserViewports.Parse(command.Viewport), command.FullPage);
+                return SerializedJson.Of(await Actions(command).CaptureAsync(BrowserViewports.Parse(command.Viewport), command.FullPage), BridgeJson.Browser.BrowserCaptureModel);
             case "browser.pageSnapshot":
-                return await Actions(command).PageSnapshotAsync();
+                return SerializedJson.Of(await Actions(command).PageSnapshotAsync(), BridgeJson.Browser.BrowserSnapshotModel);
             case "browser.click":
-                return await Actions(command).ClickAsync(Reference(command));
+                return SerializedJson.Of(await Actions(command).ClickAsync(Reference(command)), BridgeJson.Browser.BrowserActionModel);
             case "browser.type":
-                return await Actions(command).TypeAsync(Reference(command), command.Text ?? throw new InvalidOperationException("Indiquez le texte à saisir."), command.Clear, command.Submit);
+                return SerializedJson.Of(await Actions(command).TypeAsync(Reference(command), command.Text ?? throw new InvalidOperationException("Indiquez le texte à saisir."), command.Clear, command.Submit), BridgeJson.Browser.BrowserActionModel);
             case "browser.press":
-                return await Actions(command).PressAsync(command.Chord ?? throw new InvalidOperationException("Indiquez la touche à presser."));
+                return SerializedJson.Of(await Actions(command).PressAsync(command.Chord ?? throw new InvalidOperationException("Indiquez la touche à presser.")), BridgeJson.Browser.BrowserActionModel);
             case "browser.select":
-                return await Actions(command).SelectOptionAsync(Reference(command), command.Option ?? throw new InvalidOperationException("Indiquez l’option à choisir."));
+                return SerializedJson.Of(await Actions(command).SelectOptionAsync(Reference(command), command.Option ?? throw new InvalidOperationException("Indiquez l’option à choisir.")), BridgeJson.Browser.BrowserActionModel);
             case "browser.waitFor":
-                return await Actions(command).WaitForAsync(command.Text, command.Ref, command.Url, command.Gone, command.TimeoutMs);
+                return SerializedJson.Of(await Actions(command).WaitForAsync(command.Text, command.Ref, command.Url, command.Gone, command.TimeoutMs), BridgeJson.Browser.BrowserWaitModel);
             case "browser.evaluate":
-                return await Actions(command).EvaluateAsync(command.Expression ?? throw new InvalidOperationException("Indiquez l’expression à évaluer."));
+                return SerializedJson.Of(await Actions(command).EvaluateAsync(command.Expression ?? throw new InvalidOperationException("Indiquez l’expression à évaluer.")), BridgeJson.Browser.BrowserEvaluationModel);
             default:
                 throw new InvalidOperationException($"Commande inconnue : {command.Type}");
         }
@@ -208,7 +209,7 @@ public sealed class BrowserFeed : IDisposable
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or KeyNotFoundException)
         {
             await CloseAsync(paneId);
-            _post(new { type = "browser.failed", pane = paneId, message = $"Le navigateur n’a pas pu démarrer : {UserErrorMessage.Of(exception)}" });
+            _post(new BrowserFailedMessage(paneId, $"Le navigateur n’a pas pu démarrer : {UserErrorMessage.Of(exception)}"));
         }
     }
 
@@ -247,13 +248,13 @@ public sealed class BrowserFeed : IDisposable
         }
     }
 
-    private void PostState(BrowserView view) => _post(new { type = "browser.state", state = view.State() });
+    private void PostState(BrowserView view) => _post(new BrowserStateMessage(view.State()));
 
-    private void PostNewPane(BrowserView view, string url) => _post(new { type = "browser.newPane", pane = view.PaneId, url });
+    private void PostNewPane(BrowserView view, string url) => _post(new BrowserNewPaneMessage(view.PaneId, url));
 
-    private void PostFocused(BrowserView view) => _post(new { type = "browser.focused", pane = view.PaneId });
+    private void PostFocused(BrowserView view) => _post(new BrowserFocusedMessage(view.PaneId));
 
-    private void PostKey(BrowserView view, JsonElement key) => _post(new { type = "browser.key", pane = view.PaneId, key });
+    private void PostKey(BrowserView view, JsonElement key) => _post(new BrowserKeyMessage(view.PaneId, key));
 
     public void Dispose()
     {

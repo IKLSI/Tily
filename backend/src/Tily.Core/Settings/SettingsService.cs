@@ -2,6 +2,7 @@ using System.Text.Json;
 using Tily.Core.Agents;
 using Tily.Core.Context;
 using Tily.Core.Git;
+using Tily.Core.Json;
 using Tily.Core.Projects;
 using Tily.Core.Session;
 using Tily.Core.Shell;
@@ -150,14 +151,14 @@ public sealed class SettingsService
     }
 
     public void Export(SettingsModel settings, string filePath) =>
-        AtomicFile.Write(filePath, JsonSerializer.Serialize(PreferencesDocumentModel.From(settings), SessionRepository.JsonOptions));
+        AtomicFile.Write(filePath, JsonSerializer.Serialize(PreferencesDocumentModel.From(settings), SessionRepository.JsonOptions.TypeInfo<PreferencesDocumentModel>()));
 
     public PreferencesImportResultModel Import(string filePath)
     {
         PreferencesDocumentModel? document;
         try
         {
-            document = JsonSerializer.Deserialize<PreferencesDocumentModel>(File.ReadAllText(filePath), SessionRepository.JsonOptions);
+            document = JsonSerializer.Deserialize(File.ReadAllText(filePath), SessionRepository.JsonOptions.TypeInfo<PreferencesDocumentModel>());
         }
         catch (JsonException exception)
         {

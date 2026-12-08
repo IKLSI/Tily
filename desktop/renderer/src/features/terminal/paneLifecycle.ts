@@ -1,4 +1,3 @@
-import { useHostStore } from '../../stores/hostStore'
 import { queryContext } from './contextActions'
 import { usePaneStore } from './paneStore'
 import { useSessionStore } from '../../stores/sessionStore'
@@ -13,7 +12,6 @@ const relaunch = (paneId: string): void => {
   usePaneStore.getState().clear(paneId)
   terminalRegistry.restart(pane)
   terminalRegistry.get(paneId)?.terminal.focus()
-  useHostStore.getState().setStatus(`Nouveau shell « ${pane.shell} » lancé dans ${pane.path}.`)
 }
 
 export const restartPane = (paneId: string): void => relaunch(paneId)

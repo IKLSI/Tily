@@ -287,11 +287,6 @@ export const activeTab = (workspace: Workspace): Tab =>
 
 const countLabel = (count: number, one: string, several: string): string => `${count} ${count === 1 ? one : several}`
 
-export const restoredSessionLabel = (session: Session): string => {
-  const tabs = session.workspaces.reduce((total, workspace) => total + workspace.tabs.length, 0)
-  return session.workspaces.length === 0 ? '' : ` (${workspaceCountLabel(session.workspaces.length)}, ${countLabel(tabs, 'onglet', 'onglets')})`
-}
-
 export const workspaceCountLabel = (count: number): string => countLabel(count, 'workspace', 'workspaces')
 
 export const paneCountLabel = (count: number): string => countLabel(count, 'pane', 'panes')

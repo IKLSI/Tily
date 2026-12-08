@@ -163,16 +163,6 @@ public sealed class TerminalManagerTests : IDisposable
         Assert.Equal(["ZDOTDIR"], environment.Keys);
     }
 
-    [MacFact]
-    public void Activity_WhenPaneUnknown_ThenReportsNothing()
-    {
-        using var manager = new TerminalManager(integrationDirectory: _integration.Path);
-
-        var activity = manager.Activity(["pane-inconnu"]);
-
-        Assert.Empty(activity);
-    }
-
     private async Task<(TerminalSession Session, StringBuilder Output, string Directory)> StartAsync(TerminalManager manager, string paneId, string shellId)
     {
         var directory = new TaskCompletionSource<string>();

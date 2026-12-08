@@ -13,7 +13,7 @@ public sealed class McpFeed : IDisposable
 
     private readonly string _pipeName;
     private readonly Func<string, int, bool> _paneOwnsProcess;
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private readonly Action<Exception> _fail;
     private readonly ConcurrentDictionary<string, TaskCompletionSource<McpPipeResponseModel>> _pending = new();
     private readonly object _serverLock = new();
@@ -22,7 +22,7 @@ public sealed class McpFeed : IDisposable
     private string? _error;
     private volatile bool _ready;
 
-    public McpFeed(string dataDirectory, Func<string, int, bool> paneOwnsProcess, Action<object> post, Action<Exception> fail)
+    public McpFeed(string dataDirectory, Func<string, int, bool> paneOwnsProcess, Action<IBridgeMessage> post, Action<Exception> fail)
     {
         _pipeName = McpEndpoint.PipeName(dataDirectory);
         _paneOwnsProcess = paneOwnsProcess;
@@ -56,20 +56,18 @@ public sealed class McpFeed : IDisposable
 
     public void Remove() => Apply(Installer.Remove());
 
-    public object Describe()
+    public McpDescriptionModel Describe()
     {
         lock (_serverLock)
         {
-            return new
-            {
-                configFile = Installer.ConfigFile,
-                executable = Installer.ExecutablePath,
-                available = File.Exists(Installer.ExecutablePath),
-                installed = _status?.Installed ?? false,
-                command = _status?.Command,
-                listening = _server is not null,
-                error = _error
-            };
+            return new McpDescriptionModel(
+                ConfigFile: Installer.ConfigFile,
+                Executable: Installer.ExecutablePath,
+                Available: File.Exists(Installer.ExecutablePath),
+                Installed: _status?.Installed ?? false,
+                Command: _status?.Command,
+                Listening: _server is not null,
+                Error: _error);
         }
     }
 
@@ -137,7 +135,7 @@ public sealed class McpFeed : IDisposable
         McpPipeResponseModel response;
         try
         {
-            _post(new { type = "mcp.request", id, tool = request.Tool, pane = request.Pane, arguments = request.Arguments });
+            _post(new McpRequestMessage(Id: id, Tool: request.Tool, Pane: request.Pane, Arguments: request.Arguments));
             response = await answer.Task.WaitAsync(AnswerTimeoutOf(request), token);
         }
         catch (TimeoutException)

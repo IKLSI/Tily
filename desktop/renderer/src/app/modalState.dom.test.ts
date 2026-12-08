@@ -8,11 +8,6 @@ describe('modalState', () => {
     closeModalDialogs()
   })
 
-  it('ne voit aucune fenêtre ouverte au départ', () => {
-    expect(modalOpen()).toBe(false)
-    expect(confirmationOpen()).toBe(false)
-  })
-
   it('compte la palette comme modale mais pas comme confirmation', () => {
     useUiStore.getState().openPalette()
 

@@ -1,7 +1,6 @@
 import { currentTab } from '../../stores/sessionSelectors'
 import { Direction, paneInDirection } from '../terminal/components/paneNavigation'
 import { activeWorkspace } from '../../model/session'
-import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
 import { endPaneZoom } from '../terminal/paneZoom'
@@ -11,7 +10,7 @@ const currentPaneId = (): string => currentTab()?.active ?? ''
 
 const towardPane = (direction: Direction, act: (target: string) => void): void => {
   if (useUiStore.getState().zoomedPaneId !== null) {
-    endPaneZoom(true)
+    endPaneZoom()
     requestAnimationFrame(() => towardPane(direction, act))
     return
   }
@@ -37,8 +36,6 @@ export const selectTabNumber = (number: number): void => {
   const tab = number === LAST_TAB_NUMBER ? tabs.at(-1) : tabs[number - 1]
   if (tab) {
     selectTab(tab.id)
-  } else {
-    useHostStore.getState().setStatus(`Pas d’onglet ${number} dans ce workspace.`)
   }
 }
 

@@ -29,14 +29,6 @@ public sealed class RepositoryClonerTests : IDisposable
     }
 
     [MacFact]
-    public void Clone_WhenNameGiven_ThenClonesUnderThatName()
-    {
-        var result = RepositoryCloner.Clone(_sandbox.Runner, new CloneRequestModel(_address, null, "Mon dépôt"), _projects, _progress.Add);
-
-        Assert.Equal("main", _sandbox.GitIn(result.Path, "symbolic-ref", "--short", "HEAD").Trim());
-    }
-
-    [MacFact]
     public void Clone_WhenCloning_ThenReportsProgressInFrench()
     {
         RepositoryCloner.Clone(_sandbox.Runner, new CloneRequestModel(_address, null, null), _projects, _progress.Add);
@@ -45,23 +37,13 @@ public sealed class RepositoryClonerTests : IDisposable
     }
 
     [MacFact]
-    public void Clone_WhenRemoteMissing_ThenFailsInFrenchWithGitOutput()
+    public void Clone_WhenRemoteMissing_ThenFailsInFrenchWithGitOutputAndLeavesNoFolder()
     {
         var missing = new Uri(Path.Combine(_sandbox.Root, "absent.git")).AbsoluteUri;
 
         var failure = Assert.Throws<CloneException>(() => RepositoryCloner.Clone(_sandbox.Runner, new CloneRequestModel(missing, null, null), _projects, _progress.Add));
 
-        Assert.Equal(("Le clonage de « absent » a échoué.", true), (failure.Message, failure.Output.Length > 0));
-    }
-
-    [MacFact]
-    public void Clone_WhenRemoteMissing_ThenLeavesNoFolder()
-    {
-        var missing = new Uri(Path.Combine(_sandbox.Root, "absent.git")).AbsoluteUri;
-
-        Assert.Throws<CloneException>(() => RepositoryCloner.Clone(_sandbox.Runner, new CloneRequestModel(missing, null, null), _projects, _progress.Add));
-
-        Assert.False(Directory.Exists(Path.Combine(_projects, "absent")));
+        Assert.Equal(("Le clonage de « absent » a échoué.", true, false), (failure.Message, failure.Output.Length > 0, Directory.Exists(Path.Combine(_projects, "absent"))));
     }
 
     [MacFact]

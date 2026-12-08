@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Tily.Core.Browser;
 
 namespace Tily.Host.Bridge;
@@ -50,18 +51,18 @@ internal sealed class BrowserView
 
     public async Task InitializeAsync(string url, IReadOnlyList<string> shortcutChords, bool isolated)
     {
-        await _driver.SendAsync("create", PaneId, new { isolated });
+        await _driver.SendAsync("create", PaneId, new JsonObject { ["isolated"] = isolated });
         foreach (var domain in new[] { "Runtime.enable", "Log.enable", "Network.enable", "Page.enable" })
         {
             await CdpAsync(domain);
         }
 
-        await CdpAsync("Runtime.addBinding", new { name = BrowserPageScript.KeyBinding });
+        await CdpAsync("Runtime.addBinding", new JsonObject { ["name"] = BrowserPageScript.KeyBinding });
         await InstallKeysAsync(shortcutChords, evaluateNow: false);
         Ready = true;
         await ApplyViewportAsync();
         await LayoutAsync();
-        await _driver.SendAsync("navigate", PaneId, new { url });
+        await NavigateAsync(url);
     }
 
     public Task UpdateShortcutsAsync(IReadOnlyList<string> shortcutChords) =>
@@ -82,7 +83,7 @@ internal sealed class BrowserView
         PostState();
     }
 
-    public Task NavigateAsync(string url) => _driver.SendAsync("navigate", PaneId, new { url });
+    public Task NavigateAsync(string url) => _driver.SendAsync("navigate", PaneId, new JsonObject { ["url"] = url });
 
     public Task<BrowserNavigationModel> NavigateAndWaitAsync(string url, TimeSpan timeout) => WaitForNavigationAsync(() => NavigateAsync(url), timeout);
 
@@ -228,7 +229,7 @@ internal sealed class BrowserView
     {
         try
         {
-            var result = await CdpAsync("Network.getResponseBody", new { requestId });
+            var result = await CdpAsync("Network.getResponseBody", new JsonObject { ["requestId"] = requestId });
             if (DevToolsNetwork.BodyOf(result) is { } body)
             {
                 Log.AttachBody(sequence, body);
@@ -244,7 +245,7 @@ internal sealed class BrowserView
         _offscreenActions++;
         if (!_visible)
         {
-            await _driver.SendAsync("layout", PaneId, new { x = OffscreenLeft, y = 0, width = size.Width, height = size.Height, visible = true });
+            await _driver.SendAsync("layout", PaneId, new JsonObject { ["x"] = OffscreenLeft, ["y"] = 0, ["width"] = size.Width, ["height"] = size.Height, ["visible"] = true });
         }
     }
 
@@ -256,20 +257,20 @@ internal sealed class BrowserView
 
     public Task ApplyViewportAsync() =>
         Viewport == BrowserViewport.Mobile
-            ? CdpAsync("Emulation.setDeviceMetricsOverride", new { width = 0, height = 0, deviceScaleFactor = 0, mobile = true })
+            ? CdpAsync("Emulation.setDeviceMetricsOverride", new JsonObject { ["width"] = 0, ["height"] = 0, ["deviceScaleFactor"] = 0, ["mobile"] = true })
             : CdpAsync("Emulation.clearDeviceMetricsOverride");
 
     private Task LayoutAsync()
     {
         var width = Viewport == BrowserViewport.Mobile ? Math.Min(BrowserViewports.MobilePaneWidth, _bounds.Width) : _bounds.Width;
         _shown = _visible && _bounds.Width > 0 && _bounds.Height > 0;
-        return _driver.SendAsync("layout", PaneId, new
+        return _driver.SendAsync("layout", PaneId, new JsonObject
         {
-            x = _bounds.X + (_bounds.Width - width) / 2,
-            y = _bounds.Y,
-            width = Math.Max(0, width),
-            height = Math.Max(0, _bounds.Height),
-            visible = _shown
+            ["x"] = _bounds.X + (_bounds.Width - width) / 2,
+            ["y"] = _bounds.Y,
+            ["width"] = Math.Max(0, width),
+            ["height"] = Math.Max(0, _bounds.Height),
+            ["visible"] = _shown
         });
     }
 
@@ -297,19 +298,19 @@ internal sealed class BrowserView
         var script = BrowserPageScript.Keys(shortcutChords);
         if (_keysScriptId is not null)
         {
-            await CdpAsync("Page.removeScriptToEvaluateOnNewDocument", new { identifier = _keysScriptId });
+            await CdpAsync("Page.removeScriptToEvaluateOnNewDocument", new JsonObject { ["identifier"] = _keysScriptId });
         }
 
-        var added = await CdpAsync("Page.addScriptToEvaluateOnNewDocument", new { source = script });
+        var added = await CdpAsync("Page.addScriptToEvaluateOnNewDocument", new JsonObject { ["source"] = script });
         _keysScriptId = added.TryGetProperty("identifier", out var identifier) ? identifier.GetString() : null;
         if (evaluateNow)
         {
-            await CdpAsync("Runtime.evaluate", new { expression = script });
+            await CdpAsync("Runtime.evaluate", new JsonObject { ["expression"] = script });
         }
     }
 
-    public async Task<JsonElement> CdpAsync(string method, object? parameters = null) =>
-        await _driver.CallAsync("cdp", PaneId, new { method, @params = parameters ?? new { } });
+    public async Task<JsonElement> CdpAsync(string method, JsonObject? parameters = null) =>
+        await _driver.CallAsync("cdp", PaneId, new JsonObject { ["method"] = method, ["params"] = parameters ?? new JsonObject() });
 
     private void PostErrorsIfChanged()
     {

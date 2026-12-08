@@ -7,12 +7,12 @@ public sealed class PreviewRequestFeed : IDisposable
     private const string RequestFiles = "*.json";
 
     private readonly PreviewRequestRepository _requests;
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private readonly DebouncedWatcher _watcher;
     private readonly object _sync = new();
     private bool _disposed;
 
-    public PreviewRequestFeed(string dataDirectory, Action<object> post)
+    public PreviewRequestFeed(string dataDirectory, Action<IBridgeMessage> post)
     {
         _post = post;
         _requests = new PreviewRequestRepository(dataDirectory);
@@ -39,7 +39,7 @@ public sealed class PreviewRequestFeed : IDisposable
             {
                 foreach (var request in _requests.TakeAll())
                 {
-                    _post(new { type = "preview.requested", pane = request.PaneId, path = request.Path });
+                    _post(new PreviewRequestedMessage(request.PaneId, request.Path));
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

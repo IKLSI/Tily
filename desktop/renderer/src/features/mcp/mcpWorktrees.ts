@@ -4,7 +4,6 @@ import { awaitReply, CANCELLED_REPLY, listenReplies, newAgentRequest } from '../
 import { WorktreeBranchMode, WorktreeOperation, type Worktree } from '../../bridge/worktreeMessages'
 import { activePane, activeTab, createOwnedPane, createOwnedWorkspace, DEFAULT_SHELL, panesOf, SplitAxis, type Session } from '../../model/session'
 import { splitLeaf } from '../../model/splitTree'
-import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useWorktreeStore } from '../worktrees/worktreeStore'
 import { terminalRegistry } from '../terminal/terminalRegistry'
@@ -163,7 +162,7 @@ const runCreation = (creation: CreationRequest, owner: string, focus: boolean): 
         reject(new Error('Le worktree a été créé, mais Tily n’a pas pu l’ouvrir.'))
       }
     })
-    queueWorktreeTask({ request, operation: WorktreeOperation.Create, fromDialog: false }, 'Création d’un worktree demandée par Claude Code')
+    queueWorktreeTask({ request, operation: WorktreeOperation.Create, fromDialog: false })
     bridge.send({ type: 'worktrees.create', request, ...creation, remember: false, rememberFolder: false })
   })
 
@@ -230,7 +229,6 @@ const awaitRemoval = (worktree: Worktree, caller: string | undefined, values: Mc
     const agent = agentLabel(caller)
     requestWorktreeRemoval(worktree.path, worktree.branch, { request, requestedBy: agent, keepBranch: flagArgument(values, 'keepBranch'), dropDatabase: values.dropDatabase !== false })
     bridge.send({ type: 'attention.flash' })
-    useHostStore.getState().setStatus(`${agent} demande la suppression d’un worktree.`, StatusLevel.Warning)
   })
 
 export const removeWorktree = async (values: McpArguments, caller: string | undefined) => {

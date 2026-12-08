@@ -125,7 +125,7 @@ export function FilePreviewDrawer() {
         </span>
         {edit ? (
           <>
-            <GitToolButton icon={IconName.Check} tip="Enregistrer (Ctrl+S)" label={edit.saving ? 'Enregistrement…' : 'Enregistrer'} disabled={!dirty || edit.saving} onClick={handleSave} />
+            <GitToolButton icon={IconName.Check} tip="Enregistrer (Cmd+S)" label={edit.saving ? 'Enregistrement…' : 'Enregistrer'} disabled={!dirty || edit.saving} onClick={handleSave} />
             <GitToolButton icon={IconName.Pencil} tip="Quitter l’édition" pressed onClick={stopPreviewEdit} />
           </>
         ) : (

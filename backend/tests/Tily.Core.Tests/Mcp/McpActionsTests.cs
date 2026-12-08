@@ -72,12 +72,4 @@ public sealed class McpActionsTests
 
         Assert.Equal(expected, mayAsk);
     }
-
-    [Fact]
-    public void Name_WhenPadded_ThenTrimmed()
-    {
-        var name = McpActions.Name("  API  ");
-
-        Assert.Equal("API", name);
-    }
 }

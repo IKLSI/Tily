@@ -5,16 +5,13 @@ import { activeTab, activeWorkspace, RightPanelView } from '../../model/session'
 import { useAgentStore } from '../agents/agentStore'
 import { useGitStore } from '../git/gitStore'
 import { usePaneStore } from './paneStore'
-import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { usePasteStore } from './pasteStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { currentTab } from '../../stores/sessionSelectors'
 import { copyToClipboard } from '../../stores/clipboard'
-import { ALTERNATE_BUFFER, CommandDirection, lastCommandOutput, OutputFailure, scrollToCommand } from './commandOutput'
+import { ALTERNATE_BUFFER, CommandDirection, lastCommandOutput, scrollToCommand } from './commandOutput'
 import { terminalRegistry } from './terminalRegistry'
 
-const COPY_FAILED = 'Copie dans le presse-papiers impossible.'
-const PASTE_FAILED = 'Lecture du presse-papiers impossible.'
 const NO_MOUSE_TRACKING = 'none'
 const OVERLAY_DEFAULT_SELECTOR = '[data-overlay-default]'
 const TABBABLE = 0
@@ -23,14 +20,9 @@ const VIEWPORT_SELECTOR = '.xterm-viewport'
 const TAB_INDEX_ATTRIBUTE = 'tabindex'
 const AGENT_LINE_BREAK = '\x1b\r'
 const RUN_KEY = '\r'
-const LINE_BREAK = '\n'
 
 const PASTED_LINE_BREAK = /\r\n|\r|\n/
 const TRAILING_LINE_BREAK = /(\r\n|\r|\n)$/
-const SEVERAL_LINES_NOT_RUN = 'Plusieurs lignes : Ctrl+Maj+Entrée n’exécute qu’une ligne. Ctrl+Entrée les colle avec confirmation.'
-const PASTE_CANCELLED = 'Collage annulé : rien n’a été envoyé au terminal.'
-
-const reportFailure = (message: string) => (): void => useHostStore.getState().setStatus(message, StatusLevel.Error)
 
 const pasteGuarded = (paneId: string, terminal: Terminal, text: string): void => {
   const lines = text.replace(TRAILING_LINE_BREAK, '').split(PASTED_LINE_BREAK)
@@ -53,21 +45,9 @@ export const confirmPaste = (): void => {
 export const cancelPaste = (): void => {
   const { request, clear } = usePasteStore.getState()
   clear()
-  useHostStore.getState().setStatus(PASTE_CANCELLED)
   if (request) {
     focusPane(request.paneId)
   }
-}
-
-const OUTPUT_FAILURES: Record<OutputFailure, string> = {
-  [OutputFailure.NoCommand]: 'Aucune commande terminée dans ce terminal depuis son ouverture (zsh et bash uniquement).',
-  [OutputFailure.Trimmed]: 'La sortie de la dernière commande n’est plus dans l’historique du terminal.',
-  [OutputFailure.Empty]: 'La dernière commande n’a rien affiché.',
-}
-
-const lineCountLabel = (text: string): string => {
-  const count = text.split(LINE_BREAK).length
-  return count === 1 ? '1 ligne' : `${count} lignes`
 }
 
 export const copyLastCommandOutput = (paneId: string): void => {
@@ -77,23 +57,16 @@ export const copyLastCommandOutput = (paneId: string): void => {
   }
   const output = lastCommandOutput(terminal)
   if ('failure' in output) {
-    useHostStore.getState().setStatus(OUTPUT_FAILURES[output.failure])
     return
   }
-  copyToClipboard(output.text, `Sortie de la dernière commande copiée (${lineCountLabel(output.text)}).`)
+  copyToClipboard(output.text)
 }
-
-const NO_COMMAND_ABOVE = 'Aucune commande plus haut dans ce terminal (zsh et bash uniquement).'
 
 export const scrollPaneToCommand = (paneId: string, direction: CommandDirection): void => {
   const terminal = terminalRegistry.get(paneId)?.terminal
   if (terminal && !scrollToCommand(terminal, direction) && direction === CommandDirection.Previous) {
-    useHostStore.getState().setStatus(NO_COMMAND_ABOVE)
   }
 }
-
-const SCROLLBACK_CLEARED = 'Historique de défilement effacé : seul l’écran visible du terminal est conservé.'
-const FULL_SCREEN_PROGRAM = 'Le terminal affiche un programme plein écran : quittez-le pour effacer l’historique de défilement.'
 
 export const clearPaneScrollback = (paneId: string): void => {
   const terminal = terminalRegistry.get(paneId)?.terminal
@@ -101,27 +74,20 @@ export const clearPaneScrollback = (paneId: string): void => {
     return
   }
   if (terminal.buffer.active.type === ALTERNATE_BUFFER) {
-    useHostStore.getState().setStatus(FULL_SCREEN_PROGRAM)
     return
   }
-  terminalRegistry.clearScrollback(paneId, () => useHostStore.getState().setStatus(SCROLLBACK_CLEARED))
+  terminalRegistry.clearScrollback(paneId)
 }
 
 export const isPaneOnAlternateScreen = (paneId: string): boolean => terminalRegistry.get(paneId)?.terminal.buffer.active.type === ALTERNATE_BUFFER
 
-const NOTHING_TO_SEND = 'Ligne vide : rien à envoyer au terminal.'
-const PANE_BUSY = 'Le terminal actif affiche un message : rien n’y a été envoyé.'
-
 export const sendTextToActivePane = (text: string, execute = false): void => {
   const paneId = currentTab()?.active
   const terminal = paneId ? terminalRegistry.get(paneId)?.terminal : undefined
-  if (text.trim().length === 0) {
-    useHostStore.getState().setStatus(NOTHING_TO_SEND)
-  } else if (!paneId || !terminal || usePaneStore.getState().states[paneId]) {
-    useHostStore.getState().setStatus(PANE_BUSY)
-  } else if (execute && PASTED_LINE_BREAK.test(text)) {
-    useHostStore.getState().setStatus(SEVERAL_LINES_NOT_RUN)
-  } else if (execute) {
+  if (text.trim().length === 0 || !paneId || !terminal || usePaneStore.getState().states[paneId] || (execute && PASTED_LINE_BREAK.test(text))) {
+    return
+  }
+  if (execute) {
     focusPane(paneId)
     terminal.paste(text)
     terminal.input(RUN_KEY)
@@ -136,7 +102,7 @@ export const hasPaneSelection = (paneId: string): boolean => terminalRegistry.ge
 export const copyPaneSelection = (paneId: string): void => {
   const terminal = terminalRegistry.get(paneId)?.terminal
   if (terminal?.hasSelection()) {
-    void navigator.clipboard.writeText(terminal.getSelection()).catch(reportFailure(COPY_FAILED))
+    void navigator.clipboard.writeText(terminal.getSelection()).catch(() => undefined)
     terminal.clearSelection()
   }
 }
@@ -152,7 +118,7 @@ export const pasteIntoPane = (paneId: string): void => {
   void navigator.clipboard
     .readText()
     .then((text) => pasteTextIntoPane(paneId, text))
-    .catch(reportFailure(PASTE_FAILED))
+    .catch(() => undefined)
 }
 
 export const hasPaneAgent = (paneId: string): boolean => paneId in useAgentStore.getState().agents
@@ -213,8 +179,6 @@ export const joinPane = (paneId: string): void => {
   focusPane(paneId)
 }
 
-const NO_WAITING_AGENT_STATUS = 'Aucun agent en attente.'
-
 export const joinNextWaitingPane = (): void => {
   const { session } = useSessionStore.getState()
   if (!session) {
@@ -226,7 +190,5 @@ export const joinNextWaitingPane = (): void => {
   const paneId = ordered[(ordered.indexOf(workspace ? activeTab(workspace).active : '') + 1) % ordered.length]
   if (paneId) {
     joinPane(paneId)
-  } else {
-    useHostStore.getState().setStatus(NO_WAITING_AGENT_STATUS)
   }
 }

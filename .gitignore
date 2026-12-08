@@ -16,5 +16,3 @@ backend/**/bin/
 backend/**/obj/
 backend/publish/
 desktop/release/
-TestResults/
-coverage/

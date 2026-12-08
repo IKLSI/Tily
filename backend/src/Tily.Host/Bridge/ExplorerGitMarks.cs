@@ -6,7 +6,7 @@ namespace Tily.Host.Bridge;
 public sealed class ExplorerGitMarks : IDisposable
 {
     private readonly GitRunner _runner = new();
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private readonly BackgroundQueue _queue;
     private readonly object _sync = new();
     private string _folder = string.Empty;
@@ -18,7 +18,7 @@ public sealed class ExplorerGitMarks : IDisposable
     private long _readAt;
     private long _pendingNotBefore;
 
-    public ExplorerGitMarks(Action<object> post, Action<Exception> onError)
+    public ExplorerGitMarks(Action<IBridgeMessage> post, Action<Exception> onError)
     {
         _post = post;
         _queue = new BackgroundQueue(onError);
@@ -133,7 +133,7 @@ public sealed class ExplorerGitMarks : IDisposable
         }
 
         var marks = location is null || watcher is null || displayRoot is null ? [] : Read(location, watcher, displayRoot, notBefore);
-        var json = SerializedJson.Of(marks);
+        var json = SerializedJson.Of(marks, BridgeJson.Git.IReadOnlyListGitPathMarkModel);
         lock (_sync)
         {
             if (!ReferenceEquals(location, _location) || json.SameAs(_lastMarks))
@@ -144,7 +144,7 @@ public sealed class ExplorerGitMarks : IDisposable
             _lastMarks = json;
         }
 
-        _post(new { type = "files.gitMarks", root = displayRoot, marks = json });
+        _post(new FilesGitMarksMessage(displayRoot, json));
     }
 
     private IReadOnlyList<GitPathMarkModel> Read(GitLocationModel location, GitWatchSubscription watcher, string displayRoot, long notBefore)

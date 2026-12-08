@@ -72,7 +72,7 @@ export function GitConflictMerge({ file }: GitConflictMergeProps) {
           <span className={`min-w-0 flex-1 truncate pl-[8px] text-[12px] ${unresolved > 0 ? 'text-tily-warning' : 'text-tily-green-deep'}`}>{status}</span>
           <GitToolButton icon={IconName.Chevron} iconClassName="-rotate-90" tip="Conflit précédent (Maj+F7)" disabled={total === 0} onClick={handlePrevious} />
           <GitToolButton icon={IconName.Chevron} iconClassName="rotate-90" tip="Conflit suivant (F7)" disabled={total === 0} onClick={handleNext} />
-          <button type="button" className={`${GIT_PRIMARY} ml-[4px]`} aria-disabled={unresolved > 0} data-tip={unresolved > 0 ? 'Résolvez d’abord tous les conflits' : 'Enregistrer le résultat et marquer le fichier résolu (Ctrl+S)'} onClick={handleSave}>
+          <button type="button" className={`${GIT_PRIMARY} ml-[4px]`} aria-disabled={unresolved > 0} data-tip={unresolved > 0 ? 'Résolvez d’abord tous les conflits' : 'Enregistrer le résultat et marquer le fichier résolu (Cmd+S)'} onClick={handleSave}>
             Enregistrer et marquer résolu
           </button>
         </div>

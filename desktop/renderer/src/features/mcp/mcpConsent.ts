@@ -1,6 +1,5 @@
 import { bridge } from '../../bridge/bridge'
 import { folderName } from '../../model/session'
-import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { useMcpConsentStore, type McpConsentRequest } from './mcpConsentStore'
 import { locationOf, placeOf, requireSession, type PanePlace } from './mcpPanes'
 
@@ -49,7 +48,6 @@ const ask = (request: Omit<McpConsentRequest, 'id'>): Promise<ConsentAnswer> =>
     })
     useMcpConsentStore.getState().push({ ...request, id })
     bridge.send({ type: 'attention.flash' })
-    useHostStore.getState().setStatus(`${request.agent} demande votre accord : ${sentence(request.action)}.`, StatusLevel.Warning)
   })
 
 export const requireConsent = async (demand: ConsentDemand): Promise<void> => {
@@ -59,7 +57,6 @@ export const requireConsent = async (demand: ConsentDemand): Promise<void> => {
     throw new Error(`L’utilisateur a refusé dans Tily : ${action} (${demand.target}). Ne réessayez pas sans le lui demander.`)
   }
   if (answer === ConsentAnswer.Expired) {
-    useHostStore.getState().setStatus(`Demande de Claude Code refusée faute de réponse en 2 minutes : ${action}.`, StatusLevel.Warning)
     throw new Error(`Pas de réponse de l’utilisateur dans Tily en 2 minutes : ${action} (${demand.target}) n’a pas été fait.`)
   }
 }

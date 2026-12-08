@@ -49,8 +49,16 @@ before(async () => {
   await window.locator(PANE_SELECTOR).first().waitFor({ timeout: STARTUP_TIMEOUT_MS })
 })
 
+const closeApplication = async () => {
+  const closed = application.waitForEvent('close')
+  await application.evaluate(({ app }) => app.exit(0)).catch(() => {})
+  await closed
+}
+
 after(async () => {
-  await application?.close()
+  if (application) {
+    await closeApplication()
+  }
   if (sandbox) {
     await rm(sandbox, { recursive: true, force: true })
   }

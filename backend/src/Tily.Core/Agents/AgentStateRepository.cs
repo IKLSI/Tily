@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Tily.Core.Json;
 using Tily.Core.Session;
 
 namespace Tily.Core.Agents;
@@ -40,7 +41,7 @@ public sealed class AgentStateRepository
         AgentStateFileModel? file;
         try
         {
-            file = JsonSerializer.Deserialize<AgentStateFileModel>(File.ReadAllText(path), SessionRepository.JsonOptions);
+            file = JsonSerializer.Deserialize(File.ReadAllText(path), SessionRepository.JsonOptions.TypeInfo<AgentStateFileModel>());
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {

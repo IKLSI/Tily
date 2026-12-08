@@ -56,12 +56,9 @@ export type WorktreeHostMessage =
   | { type: 'worktrees.sourcesFound'; request: number; error: string }
   | { type: 'worktrees.planned'; request: number; plan: WorktreePlan }
   | { type: 'worktrees.listed'; request: number; root?: string; worktrees?: Worktree[]; error?: string }
-  | { type: 'worktrees.progress'; request?: number; operation: WorktreeOperation; message: string }
   | { type: 'worktrees.created'; request?: number; path: string; name: string; branch: string; install?: string; claude?: string }
   | { type: 'worktrees.done'; request?: number; operation: WorktreeOperation; message: string; warnings: string[] }
   | { type: 'worktrees.failed'; request?: number; operation: WorktreeOperation; step: string; message: string; output?: string }
-  | { type: 'worktrees.purging'; name: string; files: number; elapsedMs: number }
-  | { type: 'worktrees.purged'; names: string[]; files: number; elapsedMs: number; remaining: string[] }
 
 export type WorktreeWebMessage =
   | { type: 'worktrees.sources'; request: number; path?: string; project?: string }

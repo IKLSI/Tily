@@ -13,12 +13,11 @@ describe('effectSettingsOf', () => {
     useHostStore.setState({ settingsSnapshot: { settings: { notifications } } as never })
   })
 
-  it('returns the done effect for a finished agent', () => {
-    expect(effectSettingsOf(AttentionKind.Done)?.effect).toBe(AttentionEffect.Ring)
-  })
-
-  it('returns the waiting effect for a waiting agent', () => {
-    expect(effectSettingsOf(AttentionKind.Waiting)?.effect).toBe(AttentionEffect.Pulse)
+  it.each([
+    [AttentionKind.Done, AttentionEffect.Ring],
+    [AttentionKind.Waiting, AttentionEffect.Pulse],
+  ])('returns the effect configured for %s', (kind, effect) => {
+    expect(effectSettingsOf(kind)?.effect).toBe(effect)
   })
 
   it('returns nothing before settings are loaded', () => {

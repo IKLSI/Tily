@@ -102,8 +102,6 @@ public sealed class GitRepository
         }
     }
 
-    public string? Config(string key) => ValueOf(Run("config", "--get", key));
-
     public GitConfigModel ConfigSnapshot() => GitConfigModel.Parse(Read("config", "-z", "--list"));
 
     public bool HasStagedChanges()

@@ -24,12 +24,6 @@ public sealed class ShortcutRulesTests
     }
 
     [Fact]
-    public void DirectProblem_WhenCmdLetter_ThenAccepted()
-    {
-        Assert.Null(ShortcutRules.DirectProblem("Cmd+Shift+T"));
-    }
-
-    [Fact]
     public void Check_WhenDefaults_ThenAccepted()
     {
         var result = ShortcutRules.Check(ShortcutSettingsModel.Default);
@@ -77,6 +71,7 @@ public sealed class ShortcutRulesTests
     [InlineData("F5")]
     [InlineData("Shift+F2")]
     [InlineData("Shift+PageDown")]
+    [InlineData("Cmd+Shift+T")]
     public void DirectProblem_WhenChordUsable_ThenNull(string chord)
     {
         var problem = ShortcutRules.DirectProblem(chord);

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Tily.Host.Bridge;
 
@@ -7,28 +8,28 @@ public sealed class BrowserDriver
 {
     public static readonly TimeSpan DefaultCallTimeout = TimeSpan.FromSeconds(30);
 
-    private readonly Action<object> _send;
+    private readonly Action<IBridgeMessage> _send;
     private readonly TimeSpan _callTimeout;
     private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonElement>> _pending = new();
     private long _nextId;
 
-    public BrowserDriver(Action<object> send)
+    public BrowserDriver(Action<IBridgeMessage> send)
         : this(send, DefaultCallTimeout)
     {
     }
 
-    public BrowserDriver(Action<object> send, TimeSpan callTimeout)
+    public BrowserDriver(Action<IBridgeMessage> send, TimeSpan callTimeout)
     {
         _send = send;
         _callTimeout = callTimeout;
     }
 
-    public async Task<JsonElement> CallAsync(string operation, string pane, object? arguments = null)
+    public async Task<JsonElement> CallAsync(string operation, string pane, JsonObject? arguments = null)
     {
         var id = Interlocked.Increment(ref _nextId);
         var completion = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pending[id] = completion;
-        _send(new { type = "host.browser", id, operation, pane, arguments });
+        _send(new HostBrowserMessage(Id: id, Operation: operation, Pane: pane, Arguments: arguments));
         try
         {
             return await completion.Task.WaitAsync(_callTimeout);
@@ -43,7 +44,7 @@ public sealed class BrowserDriver
         }
     }
 
-    public Task SendAsync(string operation, string pane, object? arguments = null) => CallAsync(operation, pane, arguments);
+    public Task SendAsync(string operation, string pane, JsonObject? arguments = null) => CallAsync(operation, pane, arguments);
 
     public void Complete(long id, JsonElement? result, string? error)
     {

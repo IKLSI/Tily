@@ -9,20 +9,12 @@ public sealed class CommandLocatorTests : IDisposable
     private readonly TemporaryDirectory _folder = new("tily-commande", create: true);
 
     [Fact]
-    public void Find_WhenNameInPath_ThenFound()
-    {
-        File.WriteAllText(Path.Combine(_folder.Path, "editeur"), "#!/bin/sh");
-
-        Assert.NotNull(CommandLocator.Find("editeur", $"/absent{Path.PathSeparator}{_folder.Path}"));
-    }
-
-    [Fact]
     public void Find_WhenNameInPath_ThenReturnsFullPath()
     {
         var editor = Path.Combine(_folder.Path, "editeur");
         File.WriteAllText(editor, "#!/bin/sh");
 
-        Assert.Equal(editor, CommandLocator.Find("editeur", _folder.Path));
+        Assert.Equal(editor, CommandLocator.Find("editeur", $"/absent{Path.PathSeparator}{_folder.Path}"));
     }
 
     [Fact]

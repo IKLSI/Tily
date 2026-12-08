@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { bridge } from '../bridge/bridge'
-import { PickTarget, type AttentionKind, type NotificationSettings, type Settings } from '../bridge/messages'
+import { HookAgent, PickTarget, type AttentionKind, type NotificationSettings, type Settings } from '../bridge/messages'
 import { activePane, activeTab, activeWorkspace, EXPLORER_DEFAULT, EXPLORER_MAX, EXPLORER_MIN, RightPanelView, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, type Session, type SplitPath, type Workspace } from '../model/session'
 import { toggleFavoriteCommand, type PaletteItem } from '../features/palette/paletteItems'
 import { handleDocumentShortcut, handleLeaderKeyCapture, isPaletteShortcut } from '../features/keyboard/shortcuts'
@@ -151,8 +151,8 @@ export function AppShell({ session }: AppShellProps) {
   const handlePickPath = (field: string, target: PickTarget) => bridge.send({ type: 'dialog.pick', field, target })
   const handleExportPreferences = () => bridge.send({ type: 'settings.export' })
   const handleImportPreferences = () => bridge.send({ type: 'settings.import' })
-  const handleInstallHooks = () => bridge.send({ type: 'agents.installHooks' })
-  const handleRemoveHooks = () => bridge.send({ type: 'agents.removeHooks' })
+  const handleInstallHooks = (agent: HookAgent) => bridge.send({ type: agent === HookAgent.Codex ? 'agents.installCodexHooks' : 'agents.installHooks' })
+  const handleRemoveHooks = (agent: HookAgent) => bridge.send({ type: agent === HookAgent.Codex ? 'agents.removeCodexHooks' : 'agents.removeHooks' })
   const handleTestNotification = (notifications: NotificationSettings, kind: AttentionKind) => bridge.send({ type: 'attention.test', pane: tab?.active ?? '', kind, notifications })
   const handleDismissAttention = (paneId: string) => useAgentStore.getState().acknowledge(paneId)
 

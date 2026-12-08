@@ -1,9 +1,8 @@
 import { bridge } from '../../bridge/bridge'
 import { GitConflictResolution, GitFailureCode, type GitConflict, type GitConflictFile, type GitState } from '../../bridge/gitMessages'
 import { useGitStore } from './gitStore'
-import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { focusGitPanel } from './gitFocus'
-import { fileName, plural } from './gitLabels'
+import { fileName } from './gitLabels'
 import { askConfirmation, closeDrawer, retryOnFailure, withRoot } from './gitRequests'
 
 let lastRequest = 0
@@ -63,7 +62,6 @@ export const saveConflictResult = (content: string, unresolved: number): void =>
     return
   }
   if (unresolved > 0) {
-    useHostStore.getState().setStatus(`Encore ${plural(unresolved, 'conflit', 'conflits')} à résoudre dans « ${fileName(file.path)} ».`, StatusLevel.Warning)
     return
   }
   const send = (confirmed: boolean) => withRoot((path) => ({ type: 'git.resolveText', path, file: file.path, content, version: file.version ?? null, confirmed }), false)

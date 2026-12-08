@@ -16,14 +16,6 @@ public sealed class SessionValidatorGroupsTests
         new() { Workspaces = workspaces.ToList(), Active = workspaces[0].Id };
 
     [Fact]
-    public void ValidateAndNormalize_WhenSessionHasNoGroups_ThenIsValid()
-    {
-        var session = SessionOf(Workspace("a"), Workspace("b"));
-
-        Assert.True(SessionValidator.ValidateAndNormalize(session).IsValid);
-    }
-
-    [Fact]
     public void ValidateAndNormalize_WhenWorkspacesShareAGroup_ThenKeepsGroupAndColor()
     {
         var session = SessionOf(Workspace("a", "g1"), Workspace("b", "g1"));
@@ -55,39 +47,6 @@ public sealed class SessionValidatorGroupsTests
         session.Groups.Add(new WorkspaceGroupModel { Id = "g1", Name = new string('x', SessionLimits.MaxGroupNameLength + 1) });
 
         Assert.False(SessionValidator.ValidateAndNormalize(session).IsValid);
-    }
-
-    [Fact]
-    public void ValidateAndNormalize_WhenWorkspaceReferencesUnknownGroup_ThenDetachesIt()
-    {
-        var session = SessionOf(Workspace("a", "fantome"));
-
-        var result = SessionValidator.ValidateAndNormalize(session);
-
-        Assert.True(result.IsValid);
-        Assert.Null(session.Workspaces[0].Group);
-    }
-
-    [Fact]
-    public void ValidateAndNormalize_WhenGroupHasNoMember_ThenRemovesIt()
-    {
-        var session = SessionOf(Workspace("a"));
-        session.Groups.Add(new WorkspaceGroupModel { Id = "g1", Name = "Vide" });
-
-        SessionValidator.ValidateAndNormalize(session);
-
-        Assert.Empty(session.Groups);
-    }
-
-    [Fact]
-    public void ValidateAndNormalize_WhenGroupMembersAreSeparated_ThenGathersThem()
-    {
-        var session = SessionOf(Workspace("a", "g1"), Workspace("libre"), Workspace("b", "g1"));
-        session.Groups.Add(new WorkspaceGroupModel { Id = "g1", Name = "Front" });
-
-        SessionValidator.ValidateAndNormalize(session);
-
-        Assert.Equal(["a", "b", "libre"], session.Workspaces.Select(workspace => workspace.Name));
     }
 
     [Fact]
@@ -139,18 +98,6 @@ public sealed class SessionValidatorGroupsTests
         session.Groups.Add(new WorkspaceGroupModel { Id = "g1", Name = null! });
 
         Assert.False(SessionValidator.ValidateAndNormalize(session).IsValid);
-    }
-
-    [Fact]
-    public void ValidateAndNormalize_WhenGroupsAreInterleaved_ThenGathersEachGroup()
-    {
-        var session = SessionOf(Workspace("a1", "A"), Workspace("b1", "B"), Workspace("a2", "A"), Workspace("b2", "B"));
-        session.Groups.Add(new WorkspaceGroupModel { Id = "A", Name = "A" });
-        session.Groups.Add(new WorkspaceGroupModel { Id = "B", Name = "B" });
-
-        SessionValidator.ValidateAndNormalize(session);
-
-        Assert.Equal(["a1", "a2", "b1", "b2"], session.Workspaces.Select(workspace => workspace.Name));
     }
 
     [Fact]

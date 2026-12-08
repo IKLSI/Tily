@@ -1,7 +1,6 @@
 import { bridge } from '../../bridge/bridge'
 import { UpdateStatus, type ReleaseHistoryEntry, type UpdateInfo } from '../../bridge/updateMessages'
 import { allPanes } from '../../model/session'
-import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
 import { useUpdateStore } from './updateStore'
@@ -11,7 +10,6 @@ import { closeApplication } from '../terminal/textPersistence'
 
 const MEBIBYTE = 1024 * 1024
 
-let manualCheck = false
 let installRequested = false
 
 const sizeFormat = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
@@ -27,7 +25,6 @@ export const formatTime = (iso: string): string => timeFormat.format(new Date(is
 export const downloadPercent = (info: UpdateInfo): number => (info.total > 0 ? Math.min(100, Math.floor((info.received / info.total) * 100)) : 0)
 
 export const checkForUpdates = (): void => {
-  manualCheck = true
   bridge.send({ type: 'update.check' })
 }
 
@@ -87,23 +84,8 @@ export const closeUpdateDialog = (): void => {
   focusActivePane()
 }
 
-const reportManualCheck = (info: UpdateInfo): void => {
-  const { setStatus } = useHostStore.getState()
-  if (info.status === UpdateStatus.UpToDate) {
-    setStatus(`Tily ${info.current} est à jour.`)
-  } else if (info.status === UpdateStatus.Available && info.release) {
-    setStatus(`Tily ${info.release.version} est disponible : bouton « Mise à jour » dans l’en-tête.`)
-  } else if (info.status === UpdateStatus.Failed && info.error) {
-    setStatus(info.error, StatusLevel.Error)
-  }
-}
-
 export const receiveUpdateState = (info: UpdateInfo): void => {
   useUpdateStore.getState().setInfo(info)
-  if (manualCheck && info.status !== UpdateStatus.Checking) {
-    manualCheck = false
-    reportManualCheck(info)
-  }
   if (!installRequested || info.status === UpdateStatus.Downloading) {
     return
   }
@@ -111,8 +93,5 @@ export const receiveUpdateState = (info: UpdateInfo): void => {
     restartToInstall(info.release.version)
   } else if (info.status !== UpdateStatus.Checking) {
     installRequested = false
-    if (info.status === UpdateStatus.Failed && info.error) {
-      useHostStore.getState().setStatus(info.error, StatusLevel.Error)
-    }
   }
 }

@@ -1,7 +1,6 @@
 import { bridge } from '../../bridge/bridge'
 import { GitChangeKind, GitDiffSource, type GitConflict, type GitFailureCode, type GitFileChange, type GitHistoryScope, type GitWebMessage } from '../../bridge/gitMessages'
 import { HISTORY_MAX, HISTORY_PAGE, useGitStore, type GitConfirmation, type GitFileTarget, type GitMenuRequest } from './gitStore'
-import { useHostStore } from '../../stores/hostStore'
 import { busyRefsOf } from './gitBusy'
 import { absolutePath, currentName, fileName, OPERATION_LABELS, plural } from './gitLabels'
 
@@ -46,13 +45,8 @@ export const takeRetry = (operation: string): ((code: GitFailureCode) => void) |
   return retry
 }
 
-let initializing: string | null = null
-
 export const followRepository = (path: string): void => {
   if (useGitStore.getState().path !== path) {
-    if (initializing !== path) {
-      initializing = null
-    }
     useGitStore.getState().follow(path)
     bridge.send({ type: 'git.watch', path })
   }
@@ -60,18 +54,8 @@ export const followRepository = (path: string): void => {
 
 export const refreshRepository = (): void => bridge.send({ type: 'git.refresh' })
 
-export const takeInitialized = (path: string): boolean => {
-  const initialized = initializing === path
-  if (initialized) {
-    initializing = null
-  }
-  return initialized
-}
-
 export const initializeRepository = (path: string): void => {
-  initializing = path
   bridge.send({ type: 'git.init', path })
-  useHostStore.getState().setStatus(`Initialisation d’un dépôt Git dans ${path}…`)
 }
 
 export const setHistoryScope = (scope: GitHistoryScope): void => {
@@ -103,7 +87,6 @@ export const loadUntilRevealed = (): void => {
     return
   }
   requestReveal(null)
-  useHostStore.getState().setStatus('Ce commit n’apparaît pas dans le graphe affiché : son détail reste visible dans le panneau Git.')
 }
 
 const requestDiff = (file: GitFileTarget): void => {
@@ -215,7 +198,6 @@ export const openInEditor = (file: string): void => {
   const root = currentRoot()
   if (root) {
     bridge.send({ type: 'files.open', path: absolutePath(root, file) })
-    useHostStore.getState().setStatus(`Ouverture dans l’éditeur : ${fileName(file)}`)
   }
 }
 

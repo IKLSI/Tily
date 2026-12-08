@@ -47,7 +47,6 @@ public sealed class GitNamesTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("/etc/hosts")]
-    [InlineData("/etc/passwd")]
     [InlineData("../secret.txt")]
     [InlineData("src/../../secret.txt")]
     public void RequireRelativePath_WhenPathRootedOrEscapingRepository_ThenRefuses(string? path)

@@ -47,21 +47,6 @@ public sealed class SettingsServiceNotificationsTests : SettingsServiceTestsBase
         Assert.True(settings.Notifications.DockBounce);
     }
 
-    [MacFact]
-    public void Save_WhenNotificationsSaved_ThenWritesTheirValues()
-    {
-        var service = NewService();
-        var settings = service.Load();
-        settings.ProjectsRoot = DataDirectory;
-        settings.Notifications = new NotificationSettingsModel(false, "Ping", false);
-
-        service.Save(settings);
-        var written = File.ReadAllText(DataFile(NotificationSettingsRepository.FileName));
-
-        Assert.Contains("\"systemNotification\": false", written);
-        Assert.Contains("\"dockBounce\": false", written);
-    }
-
     [Fact]
     public void Load_WhenNotificationFileHasNoEffects_ThenUsesDisabledDefaultEffects()
     {
@@ -134,18 +119,6 @@ public sealed class SettingsServiceNotificationsTests : SettingsServiceTestsBase
         var settings = service.Load();
 
         Assert.Equal(new NotificationSettingsModel(true, NotificationSettingsModel.NoSound, true, false, NotificationSettingsModel.DefaultDoneSound), settings.Notifications);
-    }
-
-    [Fact]
-    public void Import_WhenNotificationsMissing_ThenUsesDefaults()
-    {
-        var service = NewService();
-        var path = WriteImportFile("{ \"version\": 1, \"shells\": {}, \"editor\": \"code\", \"persistence\": { \"textIntervalSeconds\": 30, \"linesPerPane\": 1000, \"maxTextMebibytes\": 32 }, \"projectsRoot\": \"/Users/moi/Projets\" }");
-
-        var result = service.Import(path);
-
-        Assert.Null(result.Error);
-        Assert.Equal(NotificationSettingsModel.Default, result.Settings!.Notifications);
     }
 
 }

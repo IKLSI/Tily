@@ -57,7 +57,7 @@ public sealed class HostLoopTests : IDisposable
 
         _loop.TryEnqueue(() => throw new InvalidOperationException("échec"));
         _loop.TryEnqueue(after.SetResult);
-        await after.Task.WaitAsync(Timeout);
+        await after.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
 
         Assert.Equal("échec", Assert.Single(_errors).Message);
     }
@@ -70,7 +70,7 @@ public sealed class HostLoopTests : IDisposable
 
         _loop.Schedule(ShortDelay, () => ranOn.SetResult(Environment.CurrentManagedThreadId));
 
-        Assert.Equal(_thread.ManagedThreadId, await ranOn.Task.WaitAsync(Timeout));
+        Assert.Equal(_thread.ManagedThreadId, await ranOn.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class HostLoopTests : IDisposable
         var scheduled = _loop.Schedule(LongDelay, () => ran = true);
 
         scheduled.Dispose();
-        await Task.Delay(LongDelay * 2);
+        await Task.Delay(LongDelay * 2, TestContext.Current.CancellationToken);
 
         Assert.False(ran);
     }
@@ -93,7 +93,7 @@ public sealed class HostLoopTests : IDisposable
         _loop.Schedule(LongDelay, () => ran = true);
 
         _loop.Dispose();
-        await Task.Delay(LongDelay * 2);
+        await Task.Delay(LongDelay * 2, TestContext.Current.CancellationToken);
 
         Assert.False(ran);
     }
@@ -106,12 +106,12 @@ public sealed class HostLoopTests : IDisposable
 
         _loop.TryEnqueue(() => _ = ResumeAfterDelayAsync(resumedOn));
 
-        Assert.Equal(_thread.ManagedThreadId, await resumedOn.Task.WaitAsync(Timeout));
+        Assert.Equal(_thread.ManagedThreadId, await resumedOn.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken));
     }
 
     private static async Task ResumeAfterDelayAsync(TaskCompletionSource<int> resumedOn)
     {
-        await Task.Delay(ShortDelay);
+        await Task.Delay(ShortDelay, TestContext.Current.CancellationToken);
         resumedOn.SetResult(Environment.CurrentManagedThreadId);
     }
 

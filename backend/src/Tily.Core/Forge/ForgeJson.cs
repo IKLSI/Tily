@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Tily.Core.Forge;
 
@@ -33,7 +34,11 @@ internal static class ForgeJson
 
     private static readonly JsonSerializerOptions BodyOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    public static string Serialize(object body) => JsonSerializer.Serialize(body, BodyOptions);
+    public static string Serialize(JsonObject body) => body.ToJsonString(BodyOptions);
+
+    public static JsonArray Strings(IEnumerable<string> values) => new([.. values.Select(value => JsonValue.Create(value))]);
+
+    public static JsonArray Numbers(IEnumerable<int> values) => new([.. values.Select(value => JsonValue.Create(value))]);
 
     public static string PageQuery(int page) => $"per_page={PageSize}&page={page.ToString(CultureInfo.InvariantCulture)}";
 

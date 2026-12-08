@@ -1,5 +1,4 @@
-import { GitDiffLineKind, type GitDiff } from '../../bridge/gitMessages'
-import { fileName, plural } from './gitLabels'
+import { type GitDiff } from '../../bridge/gitMessages'
 import { copyToClipboard } from '../../stores/clipboard'
 
 type CopyableDiff = GitDiff & { patch: string }
@@ -20,6 +19,5 @@ export const copyDiff = (diff: GitDiff | null): void => {
   if (!canCopyDiff(diff)) {
     return
   }
-  const changed = diff.hunks.flatMap((hunk) => hunk.lines).filter((line) => line.kind === GitDiffLineKind.Added || line.kind === GitDiffLineKind.Removed).length
-  copyToClipboard(diff.patch, `Diff de ${fileName(diff.path)} copié (${plural(changed, 'ligne modifiée', 'lignes modifiées')}).`)
+  copyToClipboard(diff.patch)
 }

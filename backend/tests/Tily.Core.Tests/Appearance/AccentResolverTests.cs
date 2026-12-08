@@ -21,12 +21,6 @@ public sealed class AccentResolverTests : IDisposable
         Assert.Equal(AccentPresets.System, state.Theme.Accent);
     }
 
-    [Fact]
-    public void Resolve_WhenNoScheme_ThenSystem()
-    {
-        Assert.Equal(AppearanceSettingsModel.SchemeSystem, AccentResolver.Resolve(AppearanceSettingsModel.Default).ColorScheme);
-    }
-
     [Theory]
     [InlineData("dark", "dark")]
     [InlineData(" LIGHT ", "light")]

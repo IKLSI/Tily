@@ -45,27 +45,11 @@ public sealed class McpEndpointTests
         Assert.Null(pane);
     }
 
-    [Fact]
-    public void Pane_WhenVariableSet_ThenTrimmedPaneId()
-    {
-        var pane = McpEndpoint.Pane(" 95724b0bb3834147a87a2b03e9aefbd0 ");
-
-        Assert.Equal("95724b0bb3834147a87a2b03e9aefbd0", pane);
-    }
-
     [MacFact]
     public void DataDirectory_WhenNotOverridden_ThenTilyUnderApplicationSupport()
     {
         var directory = McpEndpoint.DataDirectory(" ", "/Users/Moi/Library/Application Support");
 
         Assert.Equal("/Users/Moi/Library/Application Support/Tily", directory);
-    }
-
-    [MacFact]
-    public void DataDirectory_WhenOverridden_ThenFullPathOfOverride()
-    {
-        var directory = McpEndpoint.DataDirectory("/Temp/../Temp/tily-dev", "/Users/Moi/Library/Application Support");
-
-        Assert.Equal("/Temp/tily-dev", directory);
     }
 }

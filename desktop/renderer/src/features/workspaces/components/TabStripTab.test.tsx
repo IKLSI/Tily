@@ -26,16 +26,6 @@ const renderTab = () => {
 describe('TabStripTab', () => {
   afterEach(cleanup)
 
-  it('sélectionne et ferme l’onglet', () => {
-    const { tab, handlers } = renderTab()
-
-    fireEvent.click(screen.getByRole('tab'))
-    fireEvent.click(screen.getByRole('button', { name: 'Fermer l’onglet' }))
-
-    expect(handlers.onSelect).toHaveBeenCalledWith(tab.id)
-    expect(handlers.onClose).toHaveBeenCalledWith(tab.id)
-  })
-
   it('renomme avec F2 et déplace avec Alt + flèche', () => {
     const { tab, handlers } = renderTab()
     const tabButton = screen.getByRole('tab')

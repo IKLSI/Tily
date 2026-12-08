@@ -5,6 +5,7 @@
     <RootNamespace>Tily.Pty</RootNamespace>
     <AssemblyName>tily-pty</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <PublishAot>true</PublishAot>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Tily.Core\Tily.Core.csproj" />

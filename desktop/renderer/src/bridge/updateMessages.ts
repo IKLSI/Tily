@@ -44,6 +44,7 @@ export interface ReleaseHistoryEntry {
 
 export interface UpdateSettings {
   autoCheck: boolean
+  autoInstall: boolean
 }
 
 export type UpdateHostMessage = ({ type: 'update.state' } & UpdateInfo) | { type: 'update.restart' } | { type: 'update.history'; releases?: ReleaseHistoryEntry[]; error?: string }

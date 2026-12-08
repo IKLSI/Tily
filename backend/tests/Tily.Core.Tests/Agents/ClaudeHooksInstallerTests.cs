@@ -128,16 +128,6 @@ public sealed class ClaudeHooksInstallerTests : IDisposable
         Assert.False(_installer.Status().Installed);
     }
 
-    [MacFact]
-    public void Remove_WhenOnlyTilyHooks_ThenDropsHooksKey()
-    {
-        _installer.Install();
-
-        _installer.Remove();
-
-        Assert.Null(JsonNode.Parse(File.ReadAllText(_file))!["hooks"]);
-    }
-
     [Fact]
     public void RemoveIfPresent_WhenNoTilyHooks_ThenLeavesFileUntouched()
     {

@@ -3,7 +3,6 @@ import { bridge } from '../../bridge/bridge'
 import { panesOf, type Tab, type Workspace, findTabOfPane } from '../../model/session'
 import { useCommandStore, type CommandNotice } from './commandStore'
 import { usePaneStore } from './paneStore'
-import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 
 export const COMMAND_DONE_OSC = 6973
@@ -83,7 +82,6 @@ export const receiveCommandDone = (paneId: string, data: string): void => {
     return
   }
   useCommandStore.getState().notify(paneId, notice)
-  useHostStore.getState().setStatus(`${commandNoticeTip(notice)} dans l’onglet « ${tab.name} ».`, notice.success ? StatusLevel.Info : StatusLevel.Error)
 }
 
 export const clearSeenCommandNotices = (livePaneIds: ReadonlySet<string>): void => {

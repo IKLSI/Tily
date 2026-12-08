@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Tily.Host.Bridge;
 
@@ -13,7 +14,7 @@ public sealed class SerializedJson
 
     public byte[] Utf8 { get; }
 
-    public static SerializedJson Of<T>(T value) => new(JsonSerializer.SerializeToUtf8Bytes(value, HostBridge.JsonOptions));
+    public static SerializedJson Of<T>(T value, JsonTypeInfo<T> typeInfo) => new(JsonSerializer.SerializeToUtf8Bytes(value, typeInfo));
 
     public bool SameAs(SerializedJson? other) => other is not null && Utf8.AsSpan().SequenceEqual(other.Utf8);
 }

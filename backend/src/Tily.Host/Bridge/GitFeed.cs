@@ -8,7 +8,7 @@ public sealed class GitFeed : IDisposable
 {
     private const string MissingGit = "Git est introuvable : installez les outils de ligne de commande (xcode-select --install) ou Git par Homebrew, puis vérifiez le PATH.";
 
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private readonly GitRunner _runner = new();
     private readonly BackgroundQueue _reads;
     private readonly BackgroundQueue _lookups;
@@ -31,7 +31,7 @@ public sealed class GitFeed : IDisposable
     private int _pendingRefresh;
     private long _pendingNotBefore;
 
-    public GitFeed(Action<object> post, Func<bool> autoFetch, Action<Exception> onError)
+    public GitFeed(Action<IBridgeMessage> post, Func<bool> autoFetch, Action<Exception> onError)
     {
         _post = post;
         _autoFetch = autoFetch;
@@ -97,11 +97,11 @@ public sealed class GitFeed : IDisposable
         }
         catch (GitCommandException exception)
         {
-            _post(new { type = "git.state", path, error = UserErrorMessage.Of(exception) });
+            _post(new GitStateFailedMessage(path, UserErrorMessage.Of(exception)));
             return;
         }
 
-        var displayRoot = displayRead?.GetAwaiter().GetResult() is { Length: > 0 } shown ? shown : location?.Root;
+        var displayRoot =displayRead?.GetAwaiter().GetResult() is { Length: > 0 } shown ? shown : location?.Root;
         bool followed;
         lock (_sync)
         {
@@ -133,7 +133,7 @@ public sealed class GitFeed : IDisposable
 
         if (location is null)
         {
-            _post(new { type = "git.state", path, error = GitRunner.IsInstalled ? Inaccessible(path) : MissingGit });
+            _post(new GitStateFailedMessage(path, GitRunner.IsInstalled ? Inaccessible(path) : MissingGit));
             return;
         }
 
@@ -150,7 +150,7 @@ public sealed class GitFeed : IDisposable
         {
             if (Inaccessible(path) is { } problem)
             {
-                _post(new { type = "git.state", path, error = problem });
+                _post(new GitStateFailedMessage(path, problem));
                 return;
             }
 
@@ -161,13 +161,13 @@ public sealed class GitFeed : IDisposable
         }
         catch (GitCommandException exception)
         {
-            _post(new { type = "git.state", path, error = UserErrorMessage.Of(exception) });
+            _post(new GitStateFailedMessage(path, UserErrorMessage.Of(exception)));
             return;
         }
 
         if (GitRepository.Locate(_runner, path) is null)
         {
-            _post(new { type = "git.state", path, error = Inaccessible(path) ?? $"Le dépôt créé dans {path} reste illisible par Git." });
+            _post(new GitStateFailedMessage(path, Inaccessible(path) ?? $"Le dépôt créé dans {path} reste illisible par Git."));
             return;
         }
 
@@ -267,11 +267,11 @@ public sealed class GitFeed : IDisposable
         }
         catch (GitCommandException exception)
         {
-            _post(new { type = "git.state", path, error = UserErrorMessage.Of(exception) });
+            _post(new GitStateFailedMessage(path, UserErrorMessage.Of(exception)));
             return;
         }
 
-        var json = SerializedJson.Of(state);
+        var json = SerializedJson.Of(state, BridgeJson.Git.GitStateModel);
         var signature = HistorySignature(state, scope, count);
         bool postState;
         bool postHistory;
@@ -289,11 +289,11 @@ public sealed class GitFeed : IDisposable
 
         if (postState)
         {
-            _post(new { type = "git.state", path, state = json, displayRoot = displayRoot ?? location.Root });
+            _post(new GitStateMessage(path, json, displayRoot ?? location.Root));
         }
         else if (announceUnchanged)
         {
-            _post(new { type = "git.changed", path });
+            _post(new GitChangedMessage(path));
         }
 
         if (postHistory)
@@ -306,11 +306,11 @@ public sealed class GitFeed : IDisposable
     {
         try
         {
-            _post(new { type = "git.history", history = GitHistoryReader.Read(repository, scope, count, state) });
+            _post(new GitHistoryMessage(GitHistoryReader.Read(repository, scope, count, state), null));
         }
         catch (GitCommandException exception)
         {
-            _post(new { type = "git.history", history = GitHistoryReader.Empty(repository.Root, scope), error = UserErrorMessage.Of(exception) });
+            _post(new GitHistoryMessage(GitHistoryReader.Empty(repository.Root, scope), UserErrorMessage.Of(exception)));
         }
     }
 
@@ -352,11 +352,11 @@ public sealed class GitFeed : IDisposable
     private static string HistorySignature(GitStateModel state, GitHistoryScope scope, int count) =>
         $"{GitStateReader.Signature(state)}\n{scope}\n{count}";
 
-    private void Read(BridgeCommandModel command, string type, Func<GitRepository, object> read) =>
+    private void Read<T>(BridgeCommandModel command, string type, Func<GitRepository, T> read) =>
         _lookups.Enqueue(() => BridgeReply.Post(
             _post,
-            () => new { type, request = command.Request, result = read(Open(command.Path)) },
-            error => new { type, request = command.Request, error },
+            () => new GitReadMessage<T>(type, command.Request, read(Open(command.Path))),
+            error => new RequestFailedMessage(type, command.Request, error),
             exception => exception is GitCommandException or IOException or UnauthorizedAccessException));
 
     private GitRepository Open(string? path)

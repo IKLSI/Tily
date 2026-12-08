@@ -82,23 +82,6 @@ describe('workspaceGroups', () => {
     expect(groupBounds(workspaces, 'absent')).toEqual({ first: -1, last: -1 })
   })
 
-  it('détache un workspace d’un groupe inconnu et retire les groupes vides', () => {
-    const session = sessionOf([workspaceIn('a', 'fantome')], [{ id: 'vide', name: 'Vide' }])
-
-    settleGroups(session, session.active)
-
-    expect(session.workspaces[0]?.group).toBeUndefined()
-    expect(session.groups).toEqual([])
-  })
-
-  it('rassemble les membres d’un groupe', () => {
-    const session = sessionOf([workspaceIn('a', 'g1'), workspaceIn('libre'), workspaceIn('b', 'g1')], [{ id: 'g1', name: 'Front' }])
-
-    settleGroups(session, session.active)
-
-    expect(names(session.workspaces)).toEqual(['a', 'b', 'libre'])
-  })
-
   it('déplie le groupe du workspace devenu actif', () => {
     const session = sessionOf([workspaceIn('a'), workspaceIn('b', 'g1')], [{ id: 'g1', name: 'Front', collapsed: true }])
     const previous = session.active

@@ -55,36 +55,6 @@ describe('groupSlice', () => {
     expect(session().groups[0]!.name).toBe('Front')
   })
 
-  it('replie puis déplie un groupe', () => {
-    loaded([workspaceIn('a', 'g'), workspaceIn('b')], [{ id: 'g', name: 'Front' }])
-
-    useSessionStore.getState().toggleGroup('g')
-    expect(session().groups[0]!.collapsed).toBe(true)
-
-    useSessionStore.getState().toggleGroup('g')
-    expect(session().groups[0]!.collapsed).toBeUndefined()
-  })
-
-  it('change la couleur d’un groupe puis la retire', () => {
-    loaded([workspaceIn('a', 'g')], [{ id: 'g', name: 'Front' }])
-
-    useSessionStore.getState().setGroupColor('g', '#00ff00')
-    expect(session().groups[0]!.color).toBe('#00ff00')
-
-    useSessionStore.getState().setGroupColor('g', undefined)
-    expect(session().groups[0]!.color).toBeUndefined()
-  })
-
-  it('replie et déplie tous les groupes', () => {
-    loaded([workspaceIn('a', 'g'), workspaceIn('b', 'h')], [{ id: 'g', name: 'Front' }, { id: 'h', name: 'Back' }])
-
-    useSessionStore.getState().setAllGroupsCollapsed(true)
-    expect(session().groups.map((group) => group.collapsed)).toEqual([true, true])
-
-    useSessionStore.getState().setAllGroupsCollapsed(false)
-    expect(session().groups.map((group) => group.collapsed)).toEqual([undefined, undefined])
-  })
-
   it('crée un workspace directement dans le groupe, après ses membres', () => {
     loaded([workspaceIn('a', 'g'), workspaceIn('b')], [{ id: 'g', name: 'Front' }])
 

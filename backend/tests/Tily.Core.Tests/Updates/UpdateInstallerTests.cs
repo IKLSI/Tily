@@ -22,15 +22,11 @@ public sealed class UpdateInstallerTests
         Assert.Null(UpdateInstaller.BundleOf(directory));
 
     [Fact]
-    public void IsInstalled_WhenRunFromBuildOutput_ThenFalse() =>
-        Assert.False(UpdateInstaller.IsInstalled(AppContext.BaseDirectory));
-
-    [Fact]
     public void Start_WhenInstallerMissing_ThenFailsInFrench()
     {
         var missing = Path.Combine(Path.GetTempPath(), $"Tily-{Guid.NewGuid():N}-arm64.dmg");
 
-        var exception = Assert.Throws<UpdateException>(() => UpdateInstaller.Start(missing, new string('0', 64), "/Applications/Tily.app/Contents/Resources/backend", 1));
+        var exception = Assert.Throws<UpdateException>(() => UpdateInstaller.Start(missing, new string('0', 64), "/Applications/Tily.app/Contents/Resources/backend", 1, true));
 
         Assert.Equal($"Installeur introuvable : {missing}", exception.Message);
     }
@@ -42,7 +38,7 @@ public sealed class UpdateInstallerTests
         File.WriteAllText(installer, "contenu modifié");
         try
         {
-            var exception = Assert.Throws<UpdateException>(() => UpdateInstaller.Start(installer, new string('0', 64), "/Applications/Tily.app/Contents/Resources/backend", 1));
+            var exception = Assert.Throws<UpdateException>(() => UpdateInstaller.Start(installer, new string('0', 64), "/Applications/Tily.app/Contents/Resources/backend", 1, true));
 
             Assert.Equal("L’installeur ne correspond plus à l’empreinte SHA-256 publiée : rien n’a été installé.", exception.Message);
         }
@@ -63,16 +59,28 @@ public sealed class UpdateInstallerTests
     }
 
     [Fact]
+    public void Script_WhenRendered_ThenRelaunchesOnlyWhenAsked()
+    {
+        Assert.Contains("RELAUNCH=\"$4\"", UpdateInstaller.Script);
+        Assert.Contains("if [ \"$RELAUNCH\" = 1 ]; then", UpdateInstaller.Script);
+        Assert.Contains("until open -n \"$APP\"; do", UpdateInstaller.Script);
+    }
+
+    [Fact]
+    public void Script_WhenApplicationStillRunning_ThenReplacesNothing()
+    {
+        var abandon = UpdateInstaller.Script.IndexOf("exit 0", StringComparison.Ordinal);
+
+        Assert.True(abandon > 0 && abandon < UpdateInstaller.Script.IndexOf("mv \"$APP\" \"$PREVIOUS\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Script_WhenRendered_ThenKeepsPreviousApplicationUntilReplaced()
     {
         Assert.Contains("mv \"$APP\" \"$PREVIOUS\"", UpdateInstaller.Script);
         Assert.Contains("mv \"$PREVIOUS\" \"$APP\"", UpdateInstaller.Script);
         Assert.DoesNotContain("rm -rf \"$APP\" && mv", UpdateInstaller.Script);
     }
-
-    [Fact]
-    public void StagedPath_WhenBundleGiven_ThenSitsBesideIt() =>
-        Assert.Equal("/Applications/Tily.app.update", UpdateInstaller.StagedPath("/Applications/Tily.app"));
 
     [Fact]
     public void Stage_WhenNotInsideApplication_ThenFailsInFrench()

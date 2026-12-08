@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Tily.Core.Browser;
 using Tily.Core.Mcp;
 
@@ -24,12 +25,12 @@ internal sealed class BrowserPageActions
         {
             await _view.BeginOffscreenActionAsync(size);
 
-            await _view.CdpAsync("Emulation.setDeviceMetricsOverride", new { width = size.Width, height = size.Height, deviceScaleFactor = size.Scale, mobile = size.Mobile });
-            await _view.CdpAsync("Runtime.evaluate", new { expression = RenderSettleScript, awaitPromise = true });
+            await _view.CdpAsync("Emulation.setDeviceMetricsOverride", new JsonObject { ["width"] = size.Width, ["height"] = size.Height, ["deviceScaleFactor"] = size.Scale, ["mobile"] = size.Mobile });
+            await _view.CdpAsync("Runtime.evaluate", new JsonObject { ["expression"] = RenderSettleScript, ["awaitPromise"] = true });
             var (width, height) = fullPage ? await ContentSizeAsync() : (size.Width, size.Height);
             var parameters = fullPage
-                ? (object)new { format = "png", captureBeyondViewport = true, clip = new { x = 0, y = 0, width, height, scale = 1 } }
-                : new { format = "png" };
+                ? new JsonObject { ["format"] = "png", ["captureBeyondViewport"] = true, ["clip"] = new JsonObject { ["x"] = 0, ["y"] = 0, ["width"] = width, ["height"] = height, ["scale"] = 1 } }
+                : new JsonObject { ["format"] = "png" };
             var capture = await _view.CdpAsync("Page.captureScreenshot", parameters);
             var data = capture.GetProperty("data").GetString() ?? string.Empty;
             return new BrowserCaptureModel(data, width, height, size.Scale, BrowserViewports.Name(viewport), _view.Url, _view.Title);
@@ -64,9 +65,9 @@ internal sealed class BrowserPageActions
         var target = await RunAgentAsync($"window.__tilyAgent.target({Quote(reference)})");
         var x = target.GetProperty("x").GetDouble();
         var y = target.GetProperty("y").GetDouble();
-        await _view.CdpAsync("Input.dispatchMouseEvent", new { type = "mouseMoved", x, y });
-        await _view.CdpAsync("Input.dispatchMouseEvent", new { type = "mousePressed", x, y, button = "left", buttons = 1, clickCount = 1 });
-        await _view.CdpAsync("Input.dispatchMouseEvent", new { type = "mouseReleased", x, y, button = "left", buttons = 0, clickCount = 1 });
+        await _view.CdpAsync("Input.dispatchMouseEvent", new JsonObject { ["type"] = "mouseMoved", ["x"] = x, ["y"] = y });
+        await _view.CdpAsync("Input.dispatchMouseEvent", new JsonObject { ["type"] = "mousePressed", ["x"] = x, ["y"] = y, ["button"] = "left", ["buttons"] = 1, ["clickCount"] = 1 });
+        await _view.CdpAsync("Input.dispatchMouseEvent", new JsonObject { ["type"] = "mouseReleased", ["x"] = x, ["y"] = y, ["button"] = "left", ["buttons"] = 0, ["clickCount"] = 1 });
         await Task.Delay(SettleDelay);
         return Acted("click", Describe(target), null);
     });
@@ -74,7 +75,7 @@ internal sealed class BrowserPageActions
     public Task<BrowserActionModel> TypeAsync(string reference, string text, bool clear, bool submit) => InteractAsync(async () =>
     {
         var target = await RunAgentAsync($"window.__tilyAgent.focus({Quote(reference)}, {(clear ? "true" : "false")})");
-        await _view.CdpAsync("Input.insertText", new { text });
+        await _view.CdpAsync("Input.insertText", new JsonObject { ["text"] = text });
         if (submit)
         {
             await PressKeyAsync(BrowserKeys.Parse("Enter"));
@@ -100,7 +101,7 @@ internal sealed class BrowserPageActions
 
     public Task<BrowserWaitModel> WaitForAsync(string? text, string? reference, string? url, bool gone, int timeoutMs) => InteractAsync(async () =>
     {
-        var condition = JsonSerializer.Serialize(new { text, @ref = reference, url });
+        var condition = new JsonObject { ["text"] = text, ["ref"] = reference, ["url"] = url }.ToJsonString();
         var clock = Stopwatch.StartNew();
         while (true)
         {
@@ -129,7 +130,7 @@ internal sealed class BrowserPageActions
 
     public async Task<BrowserEvaluationModel> EvaluateAsync(string expression)
     {
-        var response = await _view.CdpAsync("Runtime.evaluate", new { expression, returnByValue = true, awaitPromise = true, userGesture = true });
+        var response = await _view.CdpAsync("Runtime.evaluate", new JsonObject { ["expression"] = expression, ["returnByValue"] = true, ["awaitPromise"] = true, ["userGesture"] = true });
         ThrowIfFailed(response);
         var result = response.GetProperty("result");
         var type = result.TryGetProperty("type", out var kind) ? kind.GetString() ?? "undefined" : "undefined";
@@ -155,7 +156,7 @@ internal sealed class BrowserPageActions
 
     private async Task<JsonElement> RunAgentAsync(string call)
     {
-        var response = await _view.CdpAsync("Runtime.evaluate", new { expression = BrowserAgentScript.Prepare(call), returnByValue = true });
+        var response = await _view.CdpAsync("Runtime.evaluate", new JsonObject { ["expression"] = BrowserAgentScript.Prepare(call), ["returnByValue"] = true });
         ThrowIfFailed(response);
         return response.GetProperty("result").GetProperty("value");
     }
@@ -177,9 +178,19 @@ internal sealed class BrowserPageActions
     private async Task PressKeyAsync(BrowserKeyModel key)
     {
         var type = key.Text is null ? "rawKeyDown" : "keyDown";
-        await _view.CdpAsync("Input.dispatchKeyEvent", new { type, modifiers = key.Modifiers, key = key.Key, code = key.Code, windowsVirtualKeyCode = key.VirtualKeyCode, text = key.Text, unmodifiedText = key.Text });
-        await _view.CdpAsync("Input.dispatchKeyEvent", new { type = "keyUp", modifiers = key.Modifiers, key = key.Key, code = key.Code, windowsVirtualKeyCode = key.VirtualKeyCode });
+        var keyDown = KeyEvent(type, key);
+        if (key.Text is not null)
+        {
+            keyDown["text"] = key.Text;
+            keyDown["unmodifiedText"] = key.Text;
+        }
+
+        await _view.CdpAsync("Input.dispatchKeyEvent", keyDown);
+        await _view.CdpAsync("Input.dispatchKeyEvent", KeyEvent("keyUp", key));
     }
+
+    private static JsonObject KeyEvent(string type, BrowserKeyModel key) =>
+        new() { ["type"] = type, ["modifiers"] = key.Modifiers, ["key"] = key.Key, ["code"] = key.Code, ["windowsVirtualKeyCode"] = key.VirtualKeyCode };
 
     private async Task<(int Width, int Height)> ContentSizeAsync()
     {
@@ -196,5 +207,5 @@ internal sealed class BrowserPageActions
     private static string Describe(JsonElement target) =>
         $"{target.GetProperty("role").GetString()} \"{target.GetProperty("name").GetString()}\"";
 
-    private static string Quote(string value) => JsonSerializer.Serialize(value);
+    private static string Quote(string value) => JsonValue.Create(value).ToJsonString();
 }

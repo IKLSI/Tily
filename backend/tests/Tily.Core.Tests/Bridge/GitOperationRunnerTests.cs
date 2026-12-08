@@ -21,11 +21,11 @@ public sealed class GitOperationRunnerTests : IDisposable
     public void Handle_WhenAutoFetchHangs_ThenUserOperationStillRuns()
     {
         _runner.AutoFetch(HungRepository);
-        Assert.True(_fetchStarted.Wait(Timeout));
+        Assert.True(_fetchStarted.Wait(Timeout, TestContext.Current.CancellationToken));
 
         _runner.Handle(new BridgeCommandModel { Type = "git.stage", Path = OtherRepository });
 
-        Assert.True(_operationAnswered.Wait(Timeout));
+        Assert.True(_operationAnswered.Wait(Timeout, TestContext.Current.CancellationToken));
     }
 
     public void Dispose()
@@ -41,7 +41,7 @@ public sealed class GitOperationRunnerTests : IDisposable
         if (path == HungRepository)
         {
             _fetchStarted.Set();
-            _fetchRelease.Wait(Timeout);
+            _fetchRelease.Wait(Timeout, TestContext.Current.CancellationToken);
             throw new IOException("Dépôt injoignable.");
         }
 

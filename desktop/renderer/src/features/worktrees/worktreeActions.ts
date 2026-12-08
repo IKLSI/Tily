@@ -81,13 +81,7 @@ export const closeWorktreeDialog = (): void => {
 export const folderChanged = (draft: WorktreeDraft, plan: WorktreePlan | null): boolean =>
   draft.folder !== null && draft.folder.trim().length > 0 && !sameFolder(draft.folder.trim(), plan?.defaultFolder ?? '')
 
-const waitingLabel = (waiting: number): string => `${waiting} opération${waiting > 1 ? 's' : ''} de worktree avant`
-
-export const queueWorktreeTask = (task: WorktreeTask, label: string): void => {
-  const { tasks, addTask } = useWorktreeStore.getState()
-  addTask(task)
-  useHostStore.getState().setStatus(tasks.length > 0 ? `${label} en attente (${waitingLabel(tasks.length)}).` : `${label}…`)
-}
+export const queueWorktreeTask = (task: WorktreeTask): void => useWorktreeStore.getState().addTask(task)
 
 export const dialogCreationPending = (tasks: WorktreeTask[]): boolean => tasks.some((task) => task.fromDialog)
 
@@ -98,7 +92,7 @@ export const submitWorktree = (): void => {
   }
   setCreateFailure(null)
   const request = newAgentRequest()
-  queueWorktreeTask({ request, operation: WorktreeOperation.Create, fromDialog: true }, 'Création du worktree')
+  queueWorktreeTask({ request, operation: WorktreeOperation.Create, fromDialog: true })
   bridge.send({ type: 'worktrees.create', request, repository: draft.repository, branch: draft.branch, mode: draft.mode, base: draft.base || undefined, install: draft.install, claude: draft.claude, claudePrompt: draft.claudePrompt || undefined, database: draft.database, project: draft.project, remember: draft.remember, folder: draft.folder ?? undefined, rememberFolder: draft.rememberFolder && folderChanged(draft, plan) })
 }
 
@@ -223,7 +217,7 @@ export const confirmWorktreeRemoval = (): void => {
       closePanesNow(paneIds)
       const request = removal.request ?? newAgentRequest()
       const pending = { ...removal, panes: removal.closePanes ? [] : removal.panes, failure: null }
-      queueWorktreeTask({ request, operation: WorktreeOperation.Remove, fromDialog: false, removal: pending }, `Suppression du worktree « ${removal.name} »`)
+      queueWorktreeTask({ request, operation: WorktreeOperation.Remove, fromDialog: false, removal: pending })
       bridge.send({ type: 'worktrees.remove', request, path: removal.path, keepBranch: removal.keepBranch, dropDatabase: removal.dropDatabase, confirmed: true })
     },
     undefined,

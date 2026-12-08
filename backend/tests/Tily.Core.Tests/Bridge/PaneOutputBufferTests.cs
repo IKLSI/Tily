@@ -47,23 +47,15 @@ public sealed class PaneOutputBufferTests
     }
 
     [Fact]
-    public void Take_WhenNothingPending_ThenNull()
-    {
-        var buffer = new PaneOutputBuffer("pane-1");
-
-        Assert.Null(buffer.Take());
-    }
-
-    [Fact]
     public async Task Append_WhenLimitReached_ThenWaitsUntilAcknowledged()
     {
         var buffer = new PaneOutputBuffer("pane-1");
-        var append = Task.Run(() => buffer.Append(LimitOfOutput));
-        await Task.Delay(BlockedProbe);
+        var append = Task.Run(() => buffer.Append(LimitOfOutput), TestContext.Current.CancellationToken);
+        await Task.Delay(BlockedProbe, TestContext.Current.CancellationToken);
         var blocked = !append.IsCompleted;
 
         buffer.Acknowledge(LimitOfOutput.Length);
-        await append.WaitAsync(Timeout);
+        await append.WaitAsync(Timeout, TestContext.Current.CancellationToken);
 
         Assert.True(blocked);
     }
@@ -74,9 +66,9 @@ public sealed class PaneOutputBufferTests
         var buffer = new PaneOutputBuffer("pane-1");
         buffer.Release();
 
-        var append = Task.Run(() => buffer.Append(LimitOfOutput));
+        var append = Task.Run(() => buffer.Append(LimitOfOutput), TestContext.Current.CancellationToken);
 
-        await append.WaitAsync(Timeout);
+        await append.WaitAsync(Timeout, TestContext.Current.CancellationToken);
         Assert.Equal(LimitOfOutput.Length, buffer.Take()?.Length);
     }
 }

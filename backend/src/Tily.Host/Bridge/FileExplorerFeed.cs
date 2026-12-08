@@ -8,7 +8,7 @@ namespace Tily.Host.Bridge;
 public sealed class FileExplorerFeed : IDisposable
 {
     private readonly Func<string> _editorCommand;
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private readonly BackgroundQueue _queue;
     private readonly BackgroundQueue _searchQueue;
     private CancellationTokenSource _search = new();
@@ -16,7 +16,7 @@ public sealed class FileExplorerFeed : IDisposable
     private readonly object _sync = new();
     private readonly ExplorerGitMarks _gitMarks;
 
-    public FileExplorerFeed(Func<string> editorCommand, Action<object> post, Action<Exception> onError)
+    public FileExplorerFeed(Func<string> editorCommand, Action<IBridgeMessage> post, Action<Exception> onError)
     {
         _editorCommand = editorCommand;
         _post = post;
@@ -131,7 +131,7 @@ public sealed class FileExplorerFeed : IDisposable
     private void PostListing(string path)
     {
         var listing = FileExplorer.List(path);
-        _post(new { type = "files.listed", path = listing.Path, entries = listing.Entries, total = listing.Total, error = listing.Error });
+        _post(new FilesListedMessage(Path: listing.Path, Entries: listing.Entries, Total: listing.Total, Error: listing.Error));
     }
 
     private CancellationToken RestartSearch()
@@ -153,7 +153,13 @@ public sealed class FileExplorerFeed : IDisposable
         try
         {
             var listing = ProjectFiles.List(new GitRunner(), folder, cancellation: cancellation);
-            _post(new { type = "files.searched", path = folder, root = listing.Root, files = listing.Files, changed = listing.Changed, truncated = listing.Truncated });
+            _post(new FilesSearchedMessage(
+                Path: folder,
+                Root: listing.Root,
+                Files: listing.Files,
+                Changed: listing.Changed,
+                Truncated: listing.Truncated,
+                Error: null));
         }
         catch (Exception exception)
         {
@@ -162,7 +168,7 @@ public sealed class FileExplorerFeed : IDisposable
                 return;
             }
 
-            _post(new { type = "files.searched", path = folder, root = folder, files = Array.Empty<string>(), changed = Array.Empty<string>(), truncated = false, error = UserErrorMessage.Of(exception) });
+            _post(new FilesSearchedMessage(Path: folder, Root: folder, Files: [], Changed: [], Truncated: false, Error: UserErrorMessage.Of(exception)));
         }
     }
 
@@ -184,7 +190,7 @@ public sealed class FileExplorerFeed : IDisposable
         {
             var path = kind == "folder" ? FileExplorer.CreateFolder(parent, name ?? string.Empty) : FileExplorer.CreateFile(parent, name ?? string.Empty);
             PostListing(parent);
-            _post(new { type = "files.created", path });
+            _post(new FilesCreatedMessage(path));
         });
 
     private void Rename(string path, string parent, string? name) =>
@@ -192,7 +198,7 @@ public sealed class FileExplorerFeed : IDisposable
         {
             var target = FileExplorer.Rename(path, name ?? string.Empty);
             PostListing(parent);
-            _post(new { type = "files.renamed", path, target });
+            _post(new FilesRenamedMessage(path, target));
         });
 
     private void Delete(string path, string parent) =>
@@ -200,7 +206,7 @@ public sealed class FileExplorerFeed : IDisposable
         {
             RecycleBin.Send(path);
             PostListing(parent);
-            _post(new { type = "files.deleted", path });
+            _post(new FilesDeletedMessage(path));
         });
 
     private static string RequireParent(BridgeCommandModel command) =>

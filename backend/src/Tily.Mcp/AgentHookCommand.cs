@@ -6,10 +6,10 @@ namespace Tily.Mcp;
 
 internal static class AgentHookCommand
 {
-    public static int Run()
+    public static int Run(string agent)
     {
         var paneId = McpEndpoint.PaneFromEnvironment();
-        if (paneId is null)
+        if (paneId is null || !AgentHookHandler.Agents.Contains(agent))
         {
             return 0;
         }
@@ -18,7 +18,7 @@ internal static class AgentHookCommand
         {
             using var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            var output = new AgentHookHandler(paneId, McpEndpoint.DataDirectoryFromEnvironment(), home).Handle(input.ReadToEnd());
+            var output = new AgentHookHandler(paneId, McpEndpoint.DataDirectoryFromEnvironment(), home, agent).Handle(input.ReadToEnd());
             if (output is not null)
             {
                 using var stdout = Console.OpenStandardOutput();

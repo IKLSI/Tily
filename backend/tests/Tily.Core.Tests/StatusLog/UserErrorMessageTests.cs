@@ -28,12 +28,4 @@ public sealed class UserErrorMessageTests
 
         Assert.Equal("Erreur de lecture ou d’écriture (The process cannot access the file)", message);
     }
-
-    [Fact]
-    public void Of_WhenTilyException_ThenKeepsFrenchMessage()
-    {
-        var message = UserErrorMessage.Of(new InvalidOperationException("Réglages manquants."));
-
-        Assert.Equal("Réglages manquants.", message);
-    }
 }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Tily.Core.Agents;
 using Tily.Core.Context;
+using Tily.Core.Json;
 using Tily.Core.Projects;
 using Tily.Core.Session;
 using Tily.Core.Settings;
@@ -12,7 +13,7 @@ namespace Tily.Host.Bridge;
 
 public sealed class HostBridge : IDisposable
 {
-    public static readonly JsonSerializerOptions JsonOptions = new(SessionRepository.JsonOptions) { WriteIndented = false };
+    public static readonly JsonSerializerOptions JsonOptions = BridgeJson.Options;
 
     public const string UnreadableMessage = "Message du pont illisible.";
 
@@ -105,7 +106,7 @@ public sealed class HostBridge : IDisposable
         BridgeCommandModel? command;
         try
         {
-            command = JsonSerializer.Deserialize<BridgeCommandModel>(json, JsonOptions);
+            command = JsonSerializer.Deserialize(json, JsonOptions.TypeInfo<BridgeCommandModel>());
         }
         catch (JsonException)
         {
@@ -234,11 +235,8 @@ public sealed class HostBridge : IDisposable
             case "attention.test":
                 TestAttention(command.RequirePane(), command);
                 break;
-            case "agents.installHooks":
-                ChangeClaudeConfiguration(() => _agents.Hooks.Install());
-                break;
-            case "agents.removeHooks":
-                ChangeClaudeConfiguration(() => _agents.Hooks.Remove());
+            case var type when type.StartsWith("agents.", StringComparison.Ordinal):
+                ChangeClaudeConfiguration(() => _agents.ChangeHooks(type));
                 break;
             case "mcp.install":
                 ChangeClaudeConfiguration(_mcp.Install);
@@ -266,7 +264,7 @@ public sealed class HostBridge : IDisposable
                 _notifier.WindowActive = command.Active;
                 break;
             case "host.notificationClicked":
-                PostNow(new { type = "agent.join", pane = command.RequirePane() });
+                PostNow(new AgentJoinMessage(command.RequirePane()));
                 break;
             case "host.resource":
                 _preview.Resolve(command.Id ?? throw new InvalidOperationException("Identifiant de ressource manquant."), command.Url ?? string.Empty);
@@ -297,7 +295,7 @@ public sealed class HostBridge : IDisposable
 
     private void TestAttention(string paneId, BridgeCommandModel command)
     {
-        var settings = (command.Notifications?.Deserialize<NotificationSettingsModel>(JsonOptions) ?? _settings.Current.Notifications).Normalized();
+        var settings = (command.Notifications?.Deserialize(JsonOptions.TypeInfo<NotificationSettingsModel>()) ?? _settings.Current.Notifications).Normalized();
         string?[] lines = command.Kind == AttentionDone
             ? ["Tily › Test", "Terminé"]
             : ["Tily › Test", "Autorisation : Bash"];
@@ -321,14 +319,14 @@ public sealed class HostBridge : IDisposable
         _session.UsePersistence(settings.Persistence);
         _terminals.UpdatePaths(_settings.ShellPaths);
         _terminals.UpdateSettings(settings.Terminal);
-        _updates.Configure(settings.Updates.AutoCheck);
+        _updates.Configure(settings.Updates);
         _ = _browsers.UpdateShortcutsAsync();
         _appearance.Refresh();
     }
 
-    private object DescribeAgents() => _agents.Describe();
+    private AgentsDescriptionModel DescribeAgents() => _agents.Describe();
 
-    private object DescribeMcp() => _mcp.Describe();
+    private McpDescriptionModel DescribeMcp() => _mcp.Describe();
 
     private void ListProjects(SettingsModel settings)
     {
@@ -338,12 +336,12 @@ public sealed class HostBridge : IDisposable
         _queries.Enqueue(() =>
         {
             var projects = ProjectCatalog.List(root, worktreeFolder, projectFolders);
-            Post(new { type = "projects.listed", root = projects.Root, projects = projects.Projects, error = projects.Error });
+            Post(new ProjectsListedMessage(projects.Root, projects.Projects, projects.Error));
         });
     }
 
     private void QueryContext(string paneId, string path) =>
-        _queries.Enqueue(() => Post(new { type = "context.result", pane = paneId, path, git = GitContext.Resolve(path) }));
+        _queries.Enqueue(() => Post(new ContextResultMessage(paneId, path, GitContext.Resolve(path))));
 
     private void ChangeClaudeConfiguration(Action change) => _queries.Enqueue(() =>
     {
@@ -371,17 +369,17 @@ public sealed class HostBridge : IDisposable
     private static string? FailedTerminalPane(BridgeCommandModel command) =>
         command.Type is { } type && type.StartsWith(TerminalFeed.Prefix, StringComparison.Ordinal) ? command.Pane : null;
 
-    private void Post(object message)
+    private void Post(IBridgeMessage message)
     {
-        var json = JsonSerializer.Serialize(message, JsonOptions);
+        var json = BridgeJson.Serialize(message);
         _loop.TryEnqueue(() => _send(json));
     }
 
-    private void PostNow(object message) => _send(JsonSerializer.Serialize(message, JsonOptions));
+    private void PostNow(IBridgeMessage message) => _send(BridgeJson.Serialize(message));
 
     public void Dispose()
     {
-        _updates.LaunchPendingInstaller();
+        _updates.InstallOnExit();
         _agents.Dispose();
         _activity.Dispose();
         _terminalFeed.Dispose();

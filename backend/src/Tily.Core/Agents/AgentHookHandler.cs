@@ -6,7 +6,8 @@ namespace Tily.Core.Agents;
 
 public sealed class AgentHookHandler
 {
-    private const string Agent = "claude";
+    public const string ClaudeAgent = "claude";
+    public static readonly IReadOnlyList<string> Agents = [ClaudeAgent, CodexHooksInstaller.Agent];
     private const int LockAttempts = 50;
     private const int LockRetryMilliseconds = 20;
     private const string WaitingState = "waiting";
@@ -15,20 +16,20 @@ public sealed class AgentHookHandler
     private static readonly JsonSerializerOptions OutputOptions = new() { Encoder = SessionRepository.JsonOptions.Encoder };
 
     private readonly string _paneId;
+    private readonly string _agent;
     private readonly string _home;
     private readonly PreviewRequestRepository _previews;
 
-    public AgentHookHandler(string paneId, string dataDirectory, string home)
+    public AgentHookHandler(string paneId, string dataDirectory, string home, string agent = ClaudeAgent)
     {
         _paneId = paneId;
+        _agent = agent;
         _home = home;
         _previews = new PreviewRequestRepository(dataDirectory);
         StateFile = new AgentStateRepository(dataDirectory).FilePathFor(paneId);
     }
 
     public string StateFile { get; }
-
-    public string PreviewDirectory => _previews.Directory;
 
     public string? Handle(string input)
     {
@@ -55,7 +56,7 @@ public sealed class AgentHookHandler
         }
 
         var toolName = AgentHookInput.Text(hook["tool_name"]);
-        if (eventName == "PreToolUse" && toolName == "Bash")
+        if (_agent == ClaudeAgent && eventName == "PreToolUse" && toolName == "Bash")
         {
             return PreviewHtml(hook);
         }
@@ -75,7 +76,7 @@ public sealed class AgentHookHandler
             return null;
         }
 
-        var json = new JsonObject { ["agent"] = Agent, ["state"] = state.Value.State, ["message"] = state.Value.Message, ["detail"] = state.Value.Detail };
+        var json = new JsonObject { ["agent"] = _agent, ["state"] = state.Value.State, ["message"] = state.Value.Message, ["detail"] = state.Value.Detail };
         AtomicFile.Write(StateFile, json.ToJsonString(OutputOptions));
         return null;
     }
@@ -117,6 +118,7 @@ public sealed class AgentHookHandler
         "PreToolUse" when toolName == "AskUserQuestion" => (WaitingState, AgentHookInput.Question(hook["tool_input"]), null),
         "Stop" => ("done", null, AgentHookInput.LastAssistantText(hook, () => transcriptLines.Value)),
         "StopFailure" => ("error", "Erreur signalée par Claude Code.", null),
+        "Interrupt" => ("done", ClaudeCodeAdapter.InterruptedMessage, null),
         "PermissionRequest" when toolName == "AskUserQuestion" => (WaitingState, AgentHookInput.Question(hook["tool_input"]), null),
         "PermissionRequest" => (WaitingState, $"Autorisation : {toolName}", AgentHookInput.ToolDetail(hook["tool_input"])),
         "Notification" => NotificationState(AgentHookInput.Text(hook["notification_type"]), current),

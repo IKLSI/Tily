@@ -13,6 +13,8 @@ public static class UpdateInstaller
     private const string Shell = "/bin/sh";
     private const string Perl = "/usr/bin/perl";
     private const string DetachProgram = "use POSIX; POSIX::setsid(); exec @ARGV";
+    private const string Launchctl = "/bin/launchctl";
+    private const string JobLabel = "com.iklsi.tily.update";
     private const string StagedSuffix = ".update";
     private const string Hdiutil = "/usr/bin/hdiutil";
     private const string Ditto = "/usr/bin/ditto";
@@ -28,13 +30,20 @@ public static class UpdateInstaller
         set -x
         APP="$2"
         PID="$3"
+        RELAUNCH="$4"
         STAGED="$APP.update"
         PREVIOUS="$APP.old"
         i=0
-        while kill -0 "$PID" 2>/dev/null && [ "$i" -lt 120 ]; do
+        while kill -0 "$PID" 2>/dev/null && [ "$i" -lt 600 ]; do
           sleep 0.5
           i=$((i + 1))
         done
+        if kill -0 "$PID" 2>/dev/null; then
+          echo "Tily ne s’est pas fermé en 5 minutes : mise à jour abandonnée."
+          rm -rf "$STAGED"
+          rm -f "$DMG" "$0"
+          exit 0
+        fi
         rm -rf "$PREVIOUS"
         if mv "$APP" "$PREVIOUS"; then
           if mv "$STAGED" "$APP"; then
@@ -46,8 +55,18 @@ public static class UpdateInstaller
         fi
         rm -rf "$STAGED"
         rm -f "$DMG" "$0"
-        sleep 1
-        open -n "$APP"
+        if [ "$RELAUNCH" = 1 ]; then
+          sleep 1
+          n=0
+          until open -n "$APP"; do
+            n=$((n + 1))
+            if [ "$n" -ge 5 ]; then
+              break
+            fi
+            sleep 2
+          done
+        fi
+        exit 0
         """;
 
     public static string? BundleOf(string appDirectory)
@@ -121,7 +140,7 @@ public static class UpdateInstaller
 
     public static bool IsInstalled(string appDirectory) => BundleOf(appDirectory) is { } bundle && CanReplace(bundle);
 
-    public static void Start(string installerPath, string expectedSha256, string appDirectory, int processId)
+    public static void Start(string installerPath, string expectedSha256, string appDirectory, int processId, bool relaunch)
     {
         if (!File.Exists(installerPath))
         {
@@ -141,12 +160,28 @@ public static class UpdateInstaller
 
         var script = Path.Combine(Path.GetDirectoryName(installerPath)!, ScriptName);
         File.WriteAllText(script, Script.ReplaceLineEndings("\n") + "\n");
+        string[] command = [Shell, script, installerPath, bundle, ApplicationProcess(processId).ToString(), relaunch ? "1" : "0"];
+        if (!SubmitToLaunchd(command))
+        {
+            StartDetached(command);
+        }
+    }
+
+    private static bool SubmitToLaunchd(string[] command)
+    {
+        ProcessRunner.Run(new ProcessRequestModel(Launchctl, ["remove", JobLabel], StepTimeout));
+        var submitted = ProcessRunner.Run(new ProcessRequestModel(Launchctl, ["submit", "-l", JobLabel, "--", .. command], StepTimeout));
+        return submitted is { ExitCode: 0, TimedOut: false };
+    }
+
+    private static void StartDetached(string[] command)
+    {
         var start = new ProcessStartInfo(Perl)
         {
             UseShellExecute = false,
             RedirectStandardInput = true
         };
-        foreach (var argument in new[] { "-e", DetachProgram, Shell, script, installerPath, bundle, ApplicationProcess(processId).ToString() })
+        foreach (var argument in (string[])["-e", DetachProgram, .. command])
         {
             start.ArgumentList.Add(argument);
         }

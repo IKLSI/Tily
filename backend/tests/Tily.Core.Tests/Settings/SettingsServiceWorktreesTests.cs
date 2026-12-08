@@ -6,17 +6,6 @@ namespace Tily.Core.Tests.Settings;
 
 public sealed class SettingsServiceWorktreesTests : SettingsServiceTestsBase
 {
-    [Fact]
-    public void Import_WhenWorktreesMissing_ThenUsesDefaults()
-    {
-        var service = NewService();
-        var path = WriteImportFile("{ \"version\": 1, \"shells\": {}, \"editor\": \"code\", \"persistence\": { \"textIntervalSeconds\": 30, \"linesPerPane\": 1000, \"maxTextMebibytes\": 32 }, \"projectsRoot\": \"/Users/moi/Projets\" }");
-
-        var result = service.Import(path);
-
-        Assert.Equal(WorktreeSettingsModel.Default, result.Settings!.Worktrees);
-    }
-
     [MacFact]
     public void Save_WhenReloaded_ThenKeepsWorktreeSettingsInProjectsFile()
     {

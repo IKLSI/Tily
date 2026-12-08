@@ -1,23 +1,17 @@
 import { bridge } from '../../bridge/bridge'
 import { TransferDestination, type ExportedTerminal, type TransferPayload } from '../../bridge/windowMessages'
 import { allTabs, findWorkspace, isBrowserPane, panesOf, type Workspace } from '../../model/session'
-import { useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useUiStore } from '../../stores/uiStore'
 import { findTabs, insertTabs, sessionWithTabs, takeTabs } from '../../stores/windowTransfers'
 import { terminalRegistry } from '../terminal/terminalRegistry'
 import { isDetachedWindow } from './windowRole'
 
-const LAST_TAB_STATUS = 'Détachement impossible : la fenêtre principale doit garder au moins un onglet.'
-const BROWSER_STATUS = 'Détachement impossible : un onglet contenant un pane navigateur reste dans la fenêtre principale.'
-
 let transferring = false
 
 export const isTransferring = (): boolean => transferring
 
 const HOLD_TIMEOUT_MS = 5_000
-const HOLD_TIMEOUT_STATUS = 'Transfert impossible : la fenêtre n’a pas répondu à temps.'
-const TRANSFER_FAILED_STATUS = 'Transfert impossible : une erreur est survenue, les onglets restent dans leur fenêtre.'
 
 const waitForHold = (): Promise<boolean> =>
   new Promise((resolve) => {
@@ -50,7 +44,6 @@ const transferTabs = async (tabIds: string[], to: TransferDestination): Promise<
   const tabs = findTabs(session, tabIds)
   const panes = tabs.flatMap((tab) => panesOf(tab.tree))
   if (panes.some(isBrowserPane)) {
-    useHostStore.getState().setStatus(BROWSER_STATUS)
     return
   }
   transferring = true
@@ -60,7 +53,6 @@ const transferTabs = async (tabIds: string[], to: TransferDestination): Promise<
     const held = waitForHold()
     bridge.send({ type: 'window.hold', panes: paneIds })
     if (!(await held)) {
-      useHostStore.getState().setStatus(HOLD_TIMEOUT_STATUS)
       return
     }
     const terminals: Record<string, ExportedTerminal> = {}
@@ -85,7 +77,6 @@ const transferTabs = async (tabIds: string[], to: TransferDestination): Promise<
     }
   } catch (error) {
     console.error('Transfert de fenêtre en échec :', error)
-    useHostStore.getState().setStatus(TRANSFER_FAILED_STATUS)
   } finally {
     if (!transferred) {
       bridge.send({ type: 'window.release', panes: paneIds })
@@ -96,7 +87,6 @@ const transferTabs = async (tabIds: string[], to: TransferDestination): Promise<
 
 export const detachTab = (tabId: string): Promise<void> => {
   if (!isDetachedWindow() && allTabIds().length < 2) {
-    useHostStore.getState().setStatus(LAST_TAB_STATUS)
     return Promise.resolve()
   }
   return transferTabs([tabId], TransferDestination.New)
@@ -108,7 +98,6 @@ export const detachWorkspace = (workspaceId: string): Promise<void> => {
     return Promise.resolve()
   }
   if (!isDetachedWindow() && allTabIds().length <= workspace.tabs.length) {
-    useHostStore.getState().setStatus(LAST_TAB_STATUS)
     return Promise.resolve()
   }
   return transferTabs(workspace.tabs.map((tab) => tab.id), TransferDestination.New)

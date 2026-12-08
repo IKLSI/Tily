@@ -1,5 +1,5 @@
 import type { ChangeEvent } from 'react'
-import { UpdateStatus, type UpdateInfo } from '../../../bridge/updateMessages'
+import { UpdateStatus, type UpdateInfo, type UpdateSettings } from '../../../bridge/updateMessages'
 import { useUpdateStore } from '../../updates/updateStore'
 import { checkForUpdates, downloadPercent, formatTime, showUpdateDialog } from '../../updates/updateActions'
 import { Icon } from '../../../components/Icon'
@@ -12,8 +12,8 @@ import { SETTINGS_CHECKBOX } from './settingsStyles'
 
 interface UpdateSettingsSectionProps {
   title: string
-  autoCheck: boolean
-  onAutoCheckChange: (autoCheck: boolean) => void
+  updates: UpdateSettings
+  onChange: (patch: Partial<UpdateSettings>) => void
 }
 
 const CHECK_NOW = 'Rechercher maintenant'
@@ -32,26 +32,33 @@ const describe = (info: UpdateInfo | null): { text: string; tone: string } => {
     case UpdateStatus.Downloading:
       return { text: `Téléchargement de Tily ${info.release?.version ?? ''} : ${downloadPercent(info)} %`, tone: 'text-tily-ink' }
     case UpdateStatus.Ready:
-      return { text: `Tily ${info.release?.version ?? ''} est téléchargé et vérifié, prêt à installer.`, tone: 'text-tily-green' }
+      return { text: `Tily ${info.release?.version ?? ''} est téléchargé et vérifié : installé à la fermeture de Tily, ou tout de suite en redémarrant.`, tone: 'text-tily-green' }
     case UpdateStatus.Failed:
       return { text: info.error ?? 'La dernière vérification a échoué.', tone: 'text-tily-error' }
-    default:
+    case UpdateStatus.Available:
       return { text: `Tily ${info.release?.version ?? ''} est disponible (version actuelle ${info.current})${checkedSuffix(info)}.`, tone: 'text-tily-green' }
   }
 }
 
-export function UpdateSettingsSection({ title, autoCheck, onAutoCheckChange }: UpdateSettingsSectionProps) {
+export function UpdateSettingsSection({ title, updates, onChange }: UpdateSettingsSectionProps) {
   const info = useUpdateStore((state) => state.info)
   const { text, tone } = describe(info)
   const busy = info?.status === UpdateStatus.Checking || info?.status === UpdateStatus.Downloading
-  const handleAutoCheckChange = (event: ChangeEvent<HTMLInputElement>) => onAutoCheckChange(event.target.checked)
+  const handleAutoCheckChange = (event: ChangeEvent<HTMLInputElement>) => onChange({ autoCheck: event.target.checked })
+  const handleAutoInstallChange = (event: ChangeEvent<HTMLInputElement>) => onChange({ autoInstall: event.target.checked })
 
   return (
     <SettingsPanel title={title}>
-      <SettingsField label="Recherche" tip="Au démarrage puis toutes les 6 heures, auprès des releases publiques du dépôt GitHub. Rien n’est téléchargé ni installé sans votre clic sur « Installer et redémarrer ».">
+      <SettingsField label="Recherche" tip="Au démarrage puis toutes les 6 heures, auprès des releases publiques du dépôt GitHub.">
         <label className={SETTINGS_CHECKBOX}>
-          <input type="checkbox" checked={autoCheck} onChange={handleAutoCheckChange} />
+          <input type="checkbox" checked={updates.autoCheck} onChange={handleAutoCheckChange} />
           Automatique
+        </label>
+      </SettingsField>
+      <SettingsField label="Installation" tip="La nouvelle version est téléchargée et vérifiée en arrière-plan, puis installée à la prochaine fermeture de Tily, sans le relancer. « Installer et redémarrer » l’installe tout de suite. Décoché : rien n’est téléchargé sans votre clic.">
+        <label className={SETTINGS_CHECKBOX}>
+          <input type="checkbox" checked={updates.autoInstall} onChange={handleAutoInstallChange} />
+          Automatique, à la fermeture de Tily
         </label>
       </SettingsField>
       <SettingsField label="État">

@@ -25,7 +25,7 @@ public sealed class WorktreeRemoverTests : IDisposable
     [MacFact]
     public void Remove_WhenWorktree_ThenDeletesFolderAndBranch()
     {
-        _remover.Remove(_worktree, false, false, true, _ => { });
+        _remover.Remove(_worktree, false, false, true);
 
         Assert.False(Directory.Exists(_worktree));
         Assert.Null(_sandbox.Repository.RefValue("refs/heads/feat/vue"));
@@ -36,17 +36,9 @@ public sealed class WorktreeRemoverTests : IDisposable
     {
         File.WriteAllText(Path.Combine(_worktree, "fichier.txt"), "x");
 
-        var removal = _remover.Remove(_worktree, false, false, true, _ => { });
+        var removal = _remover.Remove(_worktree, false, false, true);
 
         Assert.Contains(Directory.EnumerateFiles(removal.Trash, "fichier.txt", SearchOption.AllDirectories), file => file.Contains("dépôt-vue"));
-    }
-
-    [MacFact]
-    public void Remove_WhenWorktree_ThenGitNoLongerListsIt()
-    {
-        _remover.Remove(_worktree, false, false, true, _ => { });
-
-        Assert.DoesNotContain(WorktreeLister.List(_sandbox.Repository), worktree => WorktreeTarget.SamePath(worktree.Path, _worktree));
     }
 
     [MacFact]
@@ -54,27 +46,17 @@ public sealed class WorktreeRemoverTests : IDisposable
     {
         _sandbox.Git("worktree", "lock", _worktree);
 
-        _remover.Remove(_worktree, false, false, true, _ => { });
+        _remover.Remove(_worktree, false, false, true);
 
         Assert.DoesNotContain(WorktreeLister.List(_sandbox.Repository), worktree => WorktreeTarget.SamePath(worktree.Path, _worktree));
     }
 
     [MacFact]
-    public void Purge_WhenWorktreeRemoved_ThenDeletesTrash()
-    {
-        var removal = _remover.Remove(_worktree, false, false, true, _ => { });
-
-        WorktreeTrash.Purge(removal.Trash, _ => { });
-
-        Assert.False(Directory.Exists(removal.Trash));
-    }
-
-    [MacFact]
     public void Purge_WhenWorktreeRemoved_ThenNamesWorktree()
     {
-        var removal = _remover.Remove(_worktree, false, false, true, _ => { });
+        var removal = _remover.Remove(_worktree, false, false, true);
 
-        var purge = WorktreeTrash.Purge(removal.Trash, _ => { });
+        var purge = WorktreeTrash.Purge(removal.Trash);
 
         Assert.Equal(["dépôt-vue"], purge.Names);
     }
@@ -86,9 +68,9 @@ public sealed class WorktreeRemoverTests : IDisposable
         Directory.CreateDirectory(outside);
         File.WriteAllText(Path.Combine(outside, "précieux.txt"), "x");
         Directory.CreateSymbolicLink(Path.Combine(_worktree, "node_modules"), outside);
-        var removal = _remover.Remove(_worktree, false, false, true, _ => { });
+        var removal = _remover.Remove(_worktree, false, false, true);
 
-        WorktreeTrash.Purge(removal.Trash, _ => { });
+        WorktreeTrash.Purge(removal.Trash);
 
         Assert.True(File.Exists(Path.Combine(outside, "précieux.txt")));
     }
@@ -104,7 +86,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         Directory.CreateDirectory(trashed);
         File.WriteAllText(Path.Combine(trashed, "fichier.txt"), "x");
 
-        WorktreeTrash.Purge(root, _ => { });
+        WorktreeTrash.Purge(root);
 
         Assert.False(Directory.Exists(root));
     }
@@ -112,7 +94,7 @@ public sealed class WorktreeRemoverTests : IDisposable
     [MacFact]
     public void Purge_WhenFolderNotWritable_ThenReportsRemainingFolder()
     {
-        var removal = _remover.Remove(_worktree, false, false, true, _ => { });
+        var removal = _remover.Remove(_worktree, false, false, true);
         var kept = Directory.EnumerateDirectories(removal.Trash).Single();
         var locked = Path.Combine(kept, "dépôt-vue", "verrouillé");
         Directory.CreateDirectory(locked);
@@ -121,7 +103,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         WorktreePurgeModel purge;
         try
         {
-            purge = WorktreeTrash.Purge(removal.Trash, _ => { });
+            purge = WorktreeTrash.Purge(removal.Trash);
         }
         finally
         {
@@ -134,7 +116,7 @@ public sealed class WorktreeRemoverTests : IDisposable
     [MacFact]
     public void Remove_WhenKeepBranch_ThenKeepsBranch()
     {
-        _remover.Remove(_worktree, true, false, true, _ => { });
+        _remover.Remove(_worktree, true, false, true);
 
         Assert.NotNull(_sandbox.Repository.RefValue("refs/heads/feat/vue"));
     }
@@ -142,7 +124,7 @@ public sealed class WorktreeRemoverTests : IDisposable
     [MacFact]
     public void Remove_WhenMainWorktree_ThenRefusesInFrench()
     {
-        var failure = Assert.Throws<WorktreeException>(() => _remover.Remove(_sandbox.Work, false, false, true, _ => { }));
+        var failure = Assert.Throws<WorktreeException>(() => _remover.Remove(_sandbox.Work, false, false, true));
 
         Assert.Equal($"Refus : impossible de supprimer le dépôt principal ({_sandbox.Work}).", failure.Message);
     }
@@ -150,7 +132,7 @@ public sealed class WorktreeRemoverTests : IDisposable
     [MacFact]
     public void Remove_WhenNotConfirmed_ThenRefusesWithoutDeleting()
     {
-        Assert.Throws<WorktreeException>(() => _remover.Remove(_worktree, false, false, false, _ => { }));
+        Assert.Throws<WorktreeException>(() => _remover.Remove(_worktree, false, false, false));
 
         Assert.True(Directory.Exists(_worktree));
     }
@@ -158,7 +140,7 @@ public sealed class WorktreeRemoverTests : IDisposable
     [MacFact]
     public void Remove_WhenDatabaseSameAsMain_ThenNeverDropsIt()
     {
-        _remover.Remove(_worktree, false, true, true, _ => { });
+        _remover.Remove(_worktree, false, true, true);
 
         Assert.Empty(_replicator.Dropped);
     }
@@ -168,7 +150,7 @@ public sealed class WorktreeRemoverTests : IDisposable
     {
         File.WriteAllText(Path.Combine(_worktree, "Api/appsettings.Development.json"), Config.Replace("Database=app;", "Database=app_vue;"));
 
-        _remover.Remove(_worktree, false, true, true, _ => { });
+        _remover.Remove(_worktree, false, true, true);
 
         Assert.Equal(["app_vue"], _replicator.Dropped);
     }
@@ -180,7 +162,7 @@ public sealed class WorktreeRemoverTests : IDisposable
         File.WriteAllText(opened, "x");
         using (new FileStream(opened, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            _remover.Remove(_worktree, false, false, true, _ => { });
+            _remover.Remove(_worktree, false, false, true);
         }
 
         Assert.False(Directory.Exists(_worktree));

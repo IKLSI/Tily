@@ -7,7 +7,7 @@ namespace Tily.Host.Bridge;
 
 public static class BridgeReply
 {
-    public static void Post(Action<object> post, Func<object> answer, Func<string, object> failure, Func<Exception, bool>? answerable = null)
+    public static void Post(Action<IBridgeMessage> post, Func<IBridgeMessage> answer, Func<string, IBridgeMessage> failure, Func<Exception, bool>? answerable = null)
     {
         try
         {

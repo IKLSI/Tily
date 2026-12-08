@@ -33,7 +33,7 @@ export function GitCommitSummary({ details, error, selected, stash, heading, act
   }
   const body = bodyOf(details.message)
   const focusable = details.files.find((change) => change.path === focusPath)?.path ?? details.files.find((change) => change.path === selected?.path)?.path ?? details.files[0]?.path
-  const handleCopySha = () => copyToClipboard(details.sha, `SHA copié : ${shortSha(details.sha)}`)
+  const handleCopySha = () => copyToClipboard(details.sha)
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[data-git-row]'))
     const index = buttons.indexOf(event.target as HTMLElement)

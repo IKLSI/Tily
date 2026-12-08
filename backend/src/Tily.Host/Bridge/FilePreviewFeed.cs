@@ -6,13 +6,13 @@ namespace Tily.Host.Bridge;
 public sealed class FilePreviewFeed : IDisposable
 {
     private readonly Func<string> _editorCommand;
-    private readonly Action<object> _post;
+    private readonly Action<IBridgeMessage> _post;
     private readonly BackgroundQueue _queue;
     private readonly object _sync = new();
     private DebouncedWatcher? _watcher;
     private string? _path;
 
-    public FilePreviewFeed(Func<string> editorCommand, Action<object> post, Action<Exception> onError)
+    public FilePreviewFeed(Func<string> editorCommand, Action<IBridgeMessage> post, Action<Exception> onError)
     {
         _editorCommand = editorCommand;
         _post = post;
@@ -23,7 +23,7 @@ public sealed class FilePreviewFeed : IDisposable
     {
         var path = PreviewAddress.PathOf(url);
         var contentType = path is null ? null : PreviewTypes.PageResourceContentType(path);
-        _post(new { type = "host.resourceResult", id, path = contentType is null ? null : path, contentType });
+        _post(new HostResourceResultMessage(id, contentType is null ? null : path, contentType));
     }
 
     public void FollowFromPage(string url)
@@ -107,11 +107,11 @@ public sealed class FilePreviewFeed : IDisposable
         var preview = FilePreview.Read(path);
         if (error is null)
         {
-            _post(new { type = "preview.saved", preview });
+            _post(new PreviewSavedMessage(preview));
         }
         else
         {
-            _post(new { type = "preview.saveFailed", preview, message = error });
+            _post(new PreviewSaveFailedMessage(preview, error));
         }
     }
 
@@ -144,8 +144,8 @@ public sealed class FilePreviewFeed : IDisposable
 
     private void PostLoaded(FilePreviewModel preview, string? anchor, bool reload)
     {
-        _post(new { type = "host.previewDocument", url = preview.Url });
-        _post(new { type = "preview.loaded", preview, anchor, reload });
+        _post(new HostPreviewDocumentMessage(preview.Url));
+        _post(new PreviewLoadedMessage(preview, anchor, reload));
     }
 
     private void Watch(string? path)

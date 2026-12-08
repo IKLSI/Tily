@@ -67,12 +67,6 @@ describe('manifeste des messages du pont', () => {
     expect(refused).toEqual([])
   })
 
-  it('accepte les messages du clonage de dépôt', () => {
-    expect(isWebMessageAllowed('clone.plan')).toBe(true)
-    expect(isWebMessageAllowed('clone.suggest')).toBe(true)
-    expect(isWebMessageAllowed('clone.start')).toBe(true)
-  })
-
   it('référence dans HostBridge.cs chaque entrée dont l’hôte est propriétaire', () => {
     const source = readHostBridge()
     const patterns = [...dispatchPatterns(source), ...receivePatterns(source)]

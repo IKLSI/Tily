@@ -1,5 +1,10 @@
+using Tily.Core.Agents;
+using Tily.Core.Git;
 using Tily.Core.Session;
 using Tily.Core.Settings;
+using Tily.Core.Shortcuts;
+using Tily.Core.Updates;
+using Tily.Core.Worktrees;
 using Xunit;
 
 namespace Tily.Core.Tests.Settings;
@@ -15,7 +20,10 @@ public sealed class SettingsServiceExportImportTests : SettingsServiceTestsBase
             Shells = new Dictionary<string, string> { ["bash"] = "/outils/bash" },
             Editor = "subl",
             Persistence = new PersistenceSettingsModel(45, 2000, 64),
-            ProjectsRoot = DataDirectory
+            ProjectsRoot = DataDirectory,
+            Appearance = new AppearanceSettingsModel(18, "Monaco"),
+            Git = new GitSettingsModel(false),
+            Shortcuts = ShortcutRules.Resolve(new ShortcutSettingsModel { LeaderTimeoutSeconds = 12, Bindings = new() { ["openBrowser"] = new ShortcutBindingModel(Direct: "Ctrl+Shift+U") } })
         };
         var exportPath = DataFile("export", ImportFileName);
         Directory.CreateDirectory(Path.GetDirectoryName(exportPath)!);
@@ -28,6 +36,9 @@ public sealed class SettingsServiceExportImportTests : SettingsServiceTestsBase
         Assert.Equal("subl", result.Settings.Editor);
         Assert.Equal(new PersistenceSettingsModel(45, 2000, 64), result.Settings.Persistence);
         Assert.Equal(DataDirectory, result.Settings.ProjectsRoot);
+        Assert.Equal(new AppearanceSettingsModel(18, "Monaco"), result.Settings.Appearance);
+        Assert.Equal(new GitSettingsModel(false), result.Settings.Git);
+        Assert.Equal((12, "Ctrl+Shift+U"), (result.Settings.Shortcuts.LeaderTimeoutSeconds, result.Settings.Shortcuts.Bindings!["openBrowser"].Direct));
         Assert.Empty(Directory.GetFiles(DataDirectory, "*.json"));
     }
 
@@ -82,14 +93,16 @@ public sealed class SettingsServiceExportImportTests : SettingsServiceTestsBase
     }
 
     [Fact]
-    public void Import_WhenPersistenceWithinBounds_ThenReportsNoWarning()
+    public void Import_WhenOptionalSectionsMissing_ThenUsesDefaultsWithoutWarning()
     {
         var service = NewService();
         var path = WriteImportFile("{ \"version\": 1, \"shells\": {}, \"editor\": \"code\", \"persistence\": { \"textIntervalSeconds\": 30, \"linesPerPane\": 1000, \"maxTextMebibytes\": 32 }, \"projectsRoot\": \"/Users/moi/Projets\" }");
 
         var result = service.Import(path);
 
-        Assert.Empty(result.Warnings);
+        Assert.Equal(
+            (UpdateSettingsModel.Default, AppearanceSettingsModel.Default, GitSettingsModel.Default, NotificationSettingsModel.Default, WorktreeSettingsModel.Default, new ShortcutBindingModel("Ctrl+Shift+T", "T"), 0),
+            (result.Settings!.Updates, result.Settings.Appearance, result.Settings.Git, result.Settings.Notifications, result.Settings.Worktrees, result.Settings.Shortcuts.Bindings!["newTab"], result.Warnings.Count));
     }
 
     [Fact]

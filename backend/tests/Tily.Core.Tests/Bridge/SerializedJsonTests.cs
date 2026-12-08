@@ -1,4 +1,8 @@
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using Tily.Core.Appearance;
+using Tily.Core.Json;
 using Tily.Host.Bridge;
 using Xunit;
 
@@ -6,24 +10,32 @@ namespace Tily.Core.Tests.Bridge;
 
 public sealed class SerializedJsonTests
 {
-    private static readonly object State = new { Name = "dépôt « é »", Count = 2, Missing = (string?)null };
+    private static readonly IReadOnlyList<FolderProjectModel> Projects = [new("/Users/kls/dépôt « é »", "Tily", null)];
 
     [Fact]
     public void Serialize_WhenEmbeddedInMessage_ThenMatchesTheDirectSerialization()
     {
-        var expected = JsonSerializer.Serialize(new { type = "git.state", state = State }, HostBridge.JsonOptions);
+        var expected = JsonNode.Parse(JsonSerializer.Serialize(Projects, HostBridge.JsonOptions.TypeInfo<IReadOnlyList<FolderProjectModel>>()));
 
-        var actual = JsonSerializer.Serialize(new { type = "git.state", state = SerializedJson.Of(State) }, HostBridge.JsonOptions);
+        var actual = JsonNode.Parse(BridgeJson.Serialize(new AppearanceProjectsResolvedMessage(SerializedJson.Of(Projects, BridgeJson.Settings.IReadOnlyListFolderProjectModel))))!["projects"];
 
-        Assert.Equal(expected, actual);
+        Assert.True(JsonNode.DeepEquals(expected, actual));
+    }
+
+    [Fact]
+    public void Of_WhenPayloadContext_ThenSameNamingAndEncodingAsTheBridge()
+    {
+        var json = Encoding.UTF8.GetString(SerializedJson.Of(Projects, BridgeJson.Settings.IReadOnlyListFolderProjectModel).Utf8);
+
+        Assert.Equal(JsonSerializer.Serialize(Projects, HostBridge.JsonOptions.TypeInfo<IReadOnlyList<FolderProjectModel>>()), json);
     }
 
     [Fact]
     public void SameAs_WhenSameContent_ThenTrue()
     {
-        var first = SerializedJson.Of(State);
+        var first = SerializedJson.Of(Projects, BridgeJson.Settings.IReadOnlyListFolderProjectModel);
 
-        var same = first.SameAs(SerializedJson.Of(State));
+        var same = first.SameAs(SerializedJson.Of(Projects, BridgeJson.Settings.IReadOnlyListFolderProjectModel));
 
         Assert.True(same);
     }
@@ -31,9 +43,9 @@ public sealed class SerializedJsonTests
     [Fact]
     public void SameAs_WhenContentDiffers_ThenFalse()
     {
-        var first = SerializedJson.Of(State);
+        var first = SerializedJson.Of(Projects, BridgeJson.Settings.IReadOnlyListFolderProjectModel);
 
-        var same = first.SameAs(SerializedJson.Of(new { Name = "autre" }));
+        var same = first.SameAs(SerializedJson.Of([new("/Users/kls/autre", null, null)], BridgeJson.Settings.IReadOnlyListFolderProjectModel));
 
         Assert.False(same);
     }

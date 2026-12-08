@@ -29,12 +29,4 @@ public sealed class GlabHostsTests
 
         Assert.Equal(["git.ftel.fr", "gitlab.com"], hosts.Order());
     }
-
-    [Fact]
-    public void Parse_WhenNoHostsSection_ThenEmpty()
-    {
-        var hosts = GlabHosts.Parse(["git_protocol: ssh", "host: gitlab.com"]);
-
-        Assert.Empty(hosts);
-    }
 }

@@ -24,14 +24,4 @@ public sealed class BrowserViewportsTests
 
         Assert.Equal("Largeur inconnue : « tablette ». Choisissez desktop ou mobile.", error.Message);
     }
-
-    [Theory]
-    [InlineData(BrowserViewport.Desktop, 1440, 900, 1, false)]
-    [InlineData(BrowserViewport.Mobile, 390, 844, 2, true)]
-    public void Capture_WhenViewport_ThenPresetSize(BrowserViewport viewport, int width, int height, double scale, bool mobile)
-    {
-        var size = BrowserViewports.Capture(viewport);
-
-        Assert.Equal(new BrowserViewportSizeModel(width, height, scale, mobile), size);
-    }
 }

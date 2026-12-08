@@ -3,7 +3,6 @@ import type { BrowserState } from '../../bridge/browserMessages'
 import { BLANK_PAGE, BrowserViewport } from '../../model/browser'
 import { activePane, activeTab, activeWorkspace, createBrowserPane, findPane, isBrowserPane, panesOf, SplitAxis, findTabOfPane } from '../../model/session'
 import { useBrowserStore } from './browserStore'
-import { StatusLevel, useHostStore } from '../../stores/hostStore'
 import { useSessionStore } from '../../stores/sessionStore'
 
 export enum BrowserPlacement {
@@ -12,14 +11,10 @@ export enum BrowserPlacement {
   Tab = 'tab',
 }
 
-const OPENED_STATUS = 'Navigateur ouvert : saisissez une adresse, par exemple localhost:5173.'
-const NO_WORKSPACE_STATUS = 'Ouvrez d’abord un workspace pour y afficher un navigateur.'
-
 export const openBrowser = (placement: BrowserPlacement, url = BLANK_PAGE): string | null => {
   const store = useSessionStore.getState()
   const workspace = store.session ? activeWorkspace(store.session) : undefined
   if (!workspace) {
-    useHostStore.getState().setStatus(NO_WORKSPACE_STATUS)
     return null
   }
   const current = activePane(activeTab(workspace))
@@ -31,7 +26,6 @@ export const openBrowser = (placement: BrowserPlacement, url = BLANK_PAGE): stri
   }
   if (url === BLANK_PAGE) {
     useBrowserStore.getState().editUrl(pane.id)
-    useHostStore.getState().setStatus(OPENED_STATUS)
   }
   return pane.id
 }
@@ -96,5 +90,4 @@ export const receiveBrowserFocused = (paneId: string): void => {
 
 export const receiveBrowserFailure = (paneId: string, message: string): void => {
   useBrowserStore.getState().setFailure(paneId, message)
-  useHostStore.getState().setStatus(message, StatusLevel.Error)
 }

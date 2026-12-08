@@ -10,7 +10,7 @@ export type CloneHostMessage =
   | { type: 'clone.suggested'; request: number; address?: string }
   | { type: 'clone.planned'; request: number; plan: ClonePlan; roots: string[] }
   | { type: 'clone.progress'; request: number; message: string }
-  | { type: 'clone.done'; request: number; path: string; name: string; install?: string; claude?: string; message: string }
+  | { type: 'clone.done'; request: number; path: string; name: string; install?: string; claude?: string }
   | { type: 'clone.failed'; request: number; message: string; output?: string }
 
 export type CloneWebMessage =

@@ -186,11 +186,18 @@ export interface ImportedPreferences {
   warnings: string[]
 }
 
+export enum HookAgent {
+  Claude = 'claude',
+  Codex = 'codex',
+}
+
 interface AgentHooksInfo {
   script: string
   stateDirectory: string
   settingsFile: string
   hooksInstalled: boolean
+  codexHooksFile: string
+  codexHooksInstalled: boolean
 }
 
 export interface SettingsSnapshot {
@@ -233,13 +240,11 @@ export interface PaneAgent {
 
 export type HostToWebMessage =
   | { type: 'appearance.changed'; fontSize: number }
-  | { type: 'app.hello'; version: string; session: Session; shells: ShellProfile[]; home: string; text: Record<string, string>; persistence: PersistenceSettings; appearance: AppearanceSettings; theme: AppearanceCatalog; shortcuts: ShortcutSettings; recovery?: string }
+  | { type: 'app.hello'; version: string; session: Session; shells: ShellProfile[]; home: string; text: Record<string, string>; persistence: PersistenceSettings; appearance: AppearanceSettings; theme: AppearanceCatalog; shortcuts: ShortcutSettings }
   | { type: 'app.closing'; activity: PaneActivity[] }
-  | { type: 'session.saved' }
-  | { type: 'session.saveFailed'; message: string }
+  | { type: 'session.saveFailed' }
   | ({ type: 'dialog.picked' } & PickedPath)
   | ({ type: 'settings.result'; shells: ShellProfile[]; persistence: PersistenceSettings; saved: boolean } & SettingsSnapshot)
-  | { type: 'settings.exported'; path: string }
   | ({ type: 'settings.imported' } & ImportedPreferences)
   | { type: 'terminal.output'; pane: string; data: string }
   | { type: 'terminal.cwd'; pane: string; path: string }
@@ -253,7 +258,6 @@ export type HostToWebMessage =
   | { type: 'projects.listed'; root: string; projects: Project[]; error?: string }
   | { type: 'projects.repositoriesFound'; request: number; sources: WorktreeSources }
   | { type: 'projects.repositoriesFound'; request: number; error: string }
-  | { type: 'projects.repositoryRemembered'; project: string; repository: string }
   | { type: 'context.result'; pane: string; path: string; git: GitContext }
   | { type: 'files.listed'; path: string; entries: FileEntry[]; total: number; error?: string }
   | { type: 'files.created'; path: string }
@@ -288,6 +292,8 @@ export type WebToHostMessage =
   | { type: 'attention.flash' }
   | { type: 'agents.installHooks' }
   | { type: 'agents.removeHooks' }
+  | { type: 'agents.installCodexHooks' }
+  | { type: 'agents.removeCodexHooks' }
   | { type: 'dialog.pick'; field: string; target: PickTarget }
   | { type: 'terminal.create'; pane: string; shell: string; cwd: string; cols: number; rows: number; command?: string }
   | { type: 'terminal.input'; pane: string; data: string }

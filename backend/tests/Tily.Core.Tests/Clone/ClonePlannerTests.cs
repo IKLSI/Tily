@@ -39,23 +39,14 @@ public sealed class ClonePlannerTests : IDisposable
     }
 
     [Fact]
-    public void Plan_WhenTargetExists_ThenRefusesInFrench()
+    public void Plan_WhenTargetExists_ThenRefusesInFrenchAndStillPreviewsPath()
     {
-        Directory.CreateDirectory(Path.Combine(_root.Path, "tily"));
+        var target = Path.Combine(_root.Path, "tily");
+        Directory.CreateDirectory(target);
 
         var plan = ClonePlanner.Plan(new CloneRequestModel(Address, null, null), _root.Path);
 
-        Assert.Equal($"Le dossier existe déjà : {Path.Combine(_root.Path, "tily")}", plan.Error);
-    }
-
-    [Fact]
-    public void Plan_WhenTargetRefused_ThenStillPreviewsPath()
-    {
-        Directory.CreateDirectory(Path.Combine(_root.Path, "tily"));
-
-        var plan = ClonePlanner.Plan(new CloneRequestModel(Address, null, null), _root.Path);
-
-        Assert.Equal((null, Path.Combine(_root.Path, "tily")), (plan.Path, plan.PathPreview));
+        Assert.Equal(($"Le dossier existe déjà : {target}", null, target), (plan.Error, plan.Path, plan.PathPreview));
     }
 
     [Fact]

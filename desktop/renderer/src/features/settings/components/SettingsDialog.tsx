@@ -2,7 +2,7 @@ import { DialogBackdrop } from '../../../components/DialogBackdrop'
 import { DialogPlacement } from '../../../components/dialogLayout'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { bridge } from '../../../bridge/bridge'
-import { PickTarget, type AttentionKind, type ImportedPreferences, type NotificationSettings, type PersistenceSettings, type PickedPath, type Settings, type SettingsSnapshot, type ShortcutSettings, type TerminalFont } from '../../../bridge/messages'
+import { PickTarget, type AttentionKind, type HookAgent, type ImportedPreferences, type NotificationSettings, type PersistenceSettings, type PickedPath, type Settings, type SettingsSnapshot, type ShortcutSettings, type TerminalFont } from '../../../bridge/messages'
 import type { WorktreeProjectFolder, WorktreeSettings } from '../../../bridge/worktreeMessages'
 import { revealInExplorer } from '../../explorer/fileExplorerActions'
 import { useHostStore } from '../../../stores/hostStore'
@@ -34,8 +34,8 @@ interface SettingsDialogProps {
   onPick: (field: string, target: PickTarget) => void
   onExport: () => void
   onImport: () => void
-  onInstallHooks: () => void
-  onRemoveHooks: () => void
+  onInstallHooks: (agent: HookAgent) => void
+  onRemoveHooks: (agent: HookAgent) => void
   onTestNotification: (notifications: NotificationSettings, kind: AttentionKind) => void
 }
 
@@ -179,7 +179,7 @@ export function SettingsDialog({ snapshot, pickedPath, imported, onClose, onSave
     }
   }
   const handleShortcutsChange = (shortcuts: ShortcutSettings) => updateDraft({ shortcuts })
-  const handleAutoCheckChange = (autoCheck: boolean) => updateDraft({ updates: { autoCheck } })
+  const updateUpdates = (patch: Partial<Settings['updates']>) => setDraft((current) => (current ? { ...current, updates: { ...current.updates, ...patch } } : current))
   const updateAppearance = (patch: Partial<Settings['appearance']>) => setDraft((current) => (current ? { ...current, appearance: { ...current.appearance, ...patch } } : current))
   const handleFontSizeChange = (fontSize: number) => updateAppearance({ fontSize })
   const handleFontFamilyChange = (fontFamily: TerminalFont) => updateAppearance({ fontFamily })
@@ -209,7 +209,7 @@ export function SettingsDialog({ snapshot, pickedPath, imported, onClose, onSave
       case SettingsSection.Agents:
         return <AgentSettingsSection title={title} agents={current.agents} mcp={current.mcp} onInstallHooks={onInstallHooks} onRemoveHooks={onRemoveHooks} />
       case SettingsSection.Updates:
-        return <UpdateSettingsSection title={title} autoCheck={settings.updates.autoCheck} onAutoCheckChange={handleAutoCheckChange} />
+        return <UpdateSettingsSection title={title} updates={settings.updates} onChange={updateUpdates} />
       case SettingsSection.ReleaseNotes:
         return <ReleaseNotesSettingsSection title={title} />
     }

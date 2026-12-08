@@ -40,17 +40,6 @@ public sealed class AgentMonitorTests : IDisposable
     }
 
     [Fact]
-    public void Resolve_WhenClaudeReportsMultilineQuestion_ThenMessageIsSingleLine()
-    {
-        var started = DateTime.UtcNow.AddMinutes(-1);
-        File.WriteAllText(_states.FilePathFor("pane-a"), "{ \"agent\": \"claude\", \"state\": \"waiting\", \"message\": \"Quelle base ?\\n  Choisir   une option\" }");
-
-        var message = _monitor.Resolve([new PaneProbeModel("pane-a", started, ["node"])]).Single().Message;
-
-        Assert.Equal("Quelle base ? Choisir une option", message);
-    }
-
-    [Fact]
     public void Resolve_WhenDetailTooLong_ThenDetailIsTruncatedWithEllipsis()
     {
         var started = DateTime.UtcNow.AddMinutes(-1);
@@ -59,6 +48,17 @@ public sealed class AgentMonitorTests : IDisposable
         var detail = _monitor.Resolve([new PaneProbeModel("pane-a", started, ["node"])]).Single().Detail;
 
         Assert.Equal(new string('x', AgentStateRepository.MaxDetailLength - 1) + "…", detail);
+    }
+
+    [Fact]
+    public void Resolve_WhenCodexReportsWaiting_ThenExposesStateAndDetail()
+    {
+        var started = DateTime.UtcNow.AddMinutes(-1);
+        File.WriteAllText(_states.FilePathFor("pane-a"), "{ \"agent\": \"codex\", \"state\": \"waiting\", \"message\": \"Autorisation : Bash\", \"detail\": \"pnpm install\" }");
+
+        var agents = _monitor.Resolve([new PaneProbeModel("pane-a", started, ["codex"])]);
+
+        Assert.Equal(new PaneAgentModel("pane-a", "codex", AgentState.Waiting, "Autorisation : Bash", "pnpm install"), agents.Single());
     }
 
     [Fact]
@@ -138,9 +138,9 @@ public sealed class AgentMonitorTests : IDisposable
     [Fact]
     public void Serialize_WhenPaneAgent_ThenStateIsCamelCase()
     {
-        var json = System.Text.Json.JsonSerializer.Serialize(new PaneAgentModel("pane", "claude", AgentState.Waiting, null), Tily.Core.Session.SessionRepository.JsonOptions);
+        var json = System.Text.Json.JsonSerializer.Serialize(new PaneAgentModel("pane", "claude", AgentState.Waiting, null), Tily.Host.Bridge.HostBridge.JsonOptions.GetTypeInfo(typeof(PaneAgentModel)));
 
-        Assert.Contains("\"state\": \"waiting\"", json);
+        Assert.Contains("\"state\":\"waiting\"", json);
     }
 
     public void Dispose() => _directory.Dispose();

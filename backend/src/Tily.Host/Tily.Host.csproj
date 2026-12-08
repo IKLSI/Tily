@@ -7,15 +7,17 @@
     <Version>4.0.2</Version>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <TieredPGO>false</TieredPGO>
+    <PublishAot>true</PublishAot>
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Tily.Core\Tily.Core.csproj" />
     <ProjectReference Include="..\Tily.Mcp\Tily.Mcp.csproj" />
     <ProjectReference Include="..\Tily.Pty\Tily.Pty.csproj" />
   </ItemGroup>
-  <Target Name="RemoveDebuggerLibraries" AfterTargets="ComputeResolvedFilesToPublishList">
+  <Target Name="RemoveHelperExecutables" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
-      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'libmscordbi' Or '%(Filename)' == 'libmscordaccore' Or '%(Filename)' == 'libclrgc' Or '%(Filename)' == 'libclrgcexp' Or '%(Filename)' == 'createdump' Or '%(Filename)' == 'ModelContextProtocol.Core' Or '%(Filename)' == 'Microsoft.Extensions.AI.Abstractions' Or '%(Filename)' == 'Microsoft.Extensions.Logging.Abstractions' Or '%(Filename)' == 'Microsoft.Extensions.DependencyInjection.Abstractions'" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('tily-'))" />
     </ItemGroup>
   </Target>
 </Project>

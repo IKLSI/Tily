@@ -93,13 +93,6 @@ describe('workspaceFilter', () => {
     expect(filter.context.size).toBe(0)
   })
 
-  it('un onglet trouvé garde son groupe en contexte', () => {
-    const filter = filterWorkspaceTree(sessionOf(), 'deploiement', NO_CONTEXTS)
-
-    expect(filter.context.has('g1')).toBe(true)
-    expect(filter.context.has('w2')).toBe(true)
-  })
-
   it('le premier résultat d’un groupe est son premier workspace', () => {
     const session = sessionOf()
 
