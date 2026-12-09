@@ -22,6 +22,7 @@ Application (racine du dépôt) :
 ```bash
 dotnet build backend/Tily.slnx                   # construit Core, Host, Mcp, Pty et les tests
 dotnet test --solution backend/Tily.slnx         # tests xUnit v3 ; sur macOS seulement (PTY, libproc, vrais zsh/bash)
+TILY_UPDATE_BRIDGE_TYPES=1 dotnet test --project backend/tests/Tily.Core.Tests --filter-class Tily.Core.Tests.Bridge.BridgeTypeScriptTests   # régénère desktop/renderer/src/bridge/generated/hostMessages.ts et webCommands.ts après un changement de message ou de modèle de commande C#
 cd desktop/renderer && pnpm dev | pnpm build | pnpm lint | pnpm test | pnpm knip
 cd desktop && pnpm build && pnpm start          # compile le processus principal Electron et lance Tily
 cd desktop && pnpm e2e                           # parcours de bout en bout (voir docs/TESTING.md pour les prérequis)
@@ -41,7 +42,7 @@ scripts/build-mac.sh                   # web, puis par architecture hôte Native
 node scripts/generate-icon.js          # régénère desktop/resources/icon.png (1024 px)
 ```
 
-La version vient de la propriété `Version` de `backend/src/Tily.Host/Tily.Host.csproj` (recopiée dans `desktop/package.json` par le script) ; chaque version est publiée en release GitHub avec ses deux `.dmg`. La CI `.github/workflows/macos.yml` construit et teste sur `macos-latest` à chaque push sur `main` et à chaque pull request ; sur un tag `v*`, elle empaquette aussi les deux `.dmg` et publie la release. Les captures du README sont dans `docs/images/`.
+La version vient de la propriété `Version` de `backend/src/Tily.Host/Tily.Host.csproj` (recopiée dans `desktop/package.json` par le script) ; chaque version est publiée en release GitHub avec ses deux `.dmg`. La CI `.github/workflows/macos.yml` s'exécute à chaque push sur `main` et à chaque pull request : job `checks` sur `ubuntu-latest` (lint, knip, vitest, builds, audits pnpm, taille des fichiers), job `macos` sur `macos-latest` (tests .NET, paquets NuGet vulnérables, hôte AOT, packaging, parcours de bout en bout), un seul job macOS car GitHub en limite cinq simultanés par compte. Sur un tag `v*`, elle ne relance pas les tests : `main-verified` (Ubuntu) attend la réussite de la CI de `main` sur le même commit, puis `release` empaquette les deux `.dmg` et publie la release ; pousser le commit sur `main` avant le tag. Les captures du README sont dans `docs/images/`.
 
 ## Choix établis
 

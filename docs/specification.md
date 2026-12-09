@@ -281,7 +281,7 @@ Journal : pour chaque page démarrée, même quand son onglet n’est pas affich
 
 Chaque pane héberge un vrai terminal interactif. Le shell par défaut est zsh (`/bin/zsh -l`, shell de connexion) ; bash est disponible. Les chemins de zsh et bash sont configurables.
 
-- Le profil habituel est chargé (`.zshenv`, `.zprofile`, `.zshrc`, `.zlogin`) avec ses alias, fonctions, plugins et prompt ; l’intégration de Tily passe par un `ZDOTDIR` dédié qui charge d’abord les fichiers de l’utilisateur, sans les modifier.
+- Le profil habituel est chargé (`.zshenv`, `.zprofile`, `.zshrc`, `.zlogin`) avec ses alias, fonctions, plugins et prompt ; l’intégration de Tily passe par un `ZDOTDIR` dédié qui charge d’abord les fichiers de l’utilisateur, sans les modifier. Chaque nouveau terminal relit le profil à partir de l’environnement reçu par Tily à son lancement : une variable ajoutée, modifiée ou retirée du profil est prise en compte au terminal suivant, sans relancer Tily.
 - Les fonctions et outils du profil restent utilisables (gestion des worktrees comprise), et tout programme s’exécute librement : le shell n’est jamais remplacé par un interpréteur limité.
 - Sélection, copier/coller, défilement, couleurs, curseur, touches de contrôle, programmes plein écran et redimensionnement fonctionnent comme dans un terminal standard.
 - Le dossier courant réel est suivi après chaque navigation, y compris par une fonction du profil, grâce à l’intégration shell de Tily (section 14) ; aucune variable WezTerm n’est simulée.

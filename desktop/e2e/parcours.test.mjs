@@ -12,6 +12,7 @@ const POLL_INTERVAL_MS = 200
 const POLL_TIMEOUT_MS = 20_000
 const PANE_SELECTOR = '[data-pane-id]'
 const OUTPUT_SETTLE_MS = 500
+const CLOSE_TIMEOUT_MS = 10_000
 const CLOSED_TAB_MARKER_PREFIX = 'TILY_'
 const CLOSED_TAB_MARKER_SUFFIX = 'ONGLET_FERME'
 
@@ -49,10 +50,26 @@ before(async () => {
   await window.locator(PANE_SELECTOR).first().waitFor({ timeout: STARTUP_TIMEOUT_MS })
 })
 
+const processExited = (electronProcess) =>
+  electronProcess.exitCode !== null || electronProcess.signalCode !== null
+    ? Promise.resolve()
+    : new Promise((resolve) => electronProcess.once('exit', resolve))
+
 const closeApplication = async () => {
-  const closed = application.waitForEvent('close')
-  await application.evaluate(({ app }) => app.exit(0)).catch(() => {})
-  await closed
+  const electronProcess = application.process()
+  const exited = processExited(electronProcess)
+  application.evaluate(({ app }) => app.exit(0)).catch(() => {})
+  let timer
+  const timedOut = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(true), CLOSE_TIMEOUT_MS)
+  })
+  const forced = await Promise.race([exited.then(() => false), timedOut])
+  clearTimeout(timer)
+  if (forced) {
+    console.warn(`Tily ne s’est pas fermé ${CLOSE_TIMEOUT_MS / 1000} s après app.exit(0) : arrêt forcé du processus Electron.`)
+    electronProcess.kill('SIGKILL')
+    await exited
+  }
 }
 
 after(async () => {

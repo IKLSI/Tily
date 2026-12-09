@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using Tily.Core.Native;
@@ -289,12 +288,11 @@ public sealed class TerminalSession : IDisposable
     private static Dictionary<string, string> BuildEnvironment(TerminalSessionOptions options)
     {
         var environment = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (DictionaryEntry entry in Environment.GetEnvironmentVariables())
+        foreach (var (key, value) in TerminalBaseEnvironment.Get())
         {
-            var key = (string)entry.Key;
             if (!key.StartsWith("WEZTERM_", StringComparison.Ordinal))
             {
-                environment[key] = (string?)entry.Value ?? string.Empty;
+                environment[key] = value;
             }
         }
 

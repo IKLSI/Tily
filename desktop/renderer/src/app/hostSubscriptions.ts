@@ -143,7 +143,7 @@ const subscribeToFiles = (): Unsubscribe[] => [
   bridge.on('files.listed', (message) => receiveListing(message.path, message.entries, message.total, message.error)),
   bridge.on('files.created', (message) => receiveCreated(message.path)),
   bridge.on('files.searched', receiveProjectFiles),
-  bridge.on('files.gitMarks', (message) => receiveGitMarks(message.root, message.marks)),
+  bridge.on('files.gitMarks', (message) => receiveGitMarks(message.root ?? null, message.marks)),
   bridge.on('files.renamed', (message) => receiveRenamed(message.path, message.target)),
   bridge.on('files.deleted', (message) => receiveDeleted(message.path)),
   bridge.on('preview.loaded', receivePreview),

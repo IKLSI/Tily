@@ -96,16 +96,19 @@ export const closeMergeRequestForm = (): void => {
   returnFocus = null
 }
 
-const loadedForEdit = (data: MergeRequestFormData, edit: MergeRequestEdit): Partial<MergeRequestForm> => ({
-  branch: data.branch,
-  push: false,
-  data,
-  loadError: null,
-  reference: edit.reference,
-  titleEdited: true,
-  descriptionEdited: true,
-  fields: { ...edit.input },
-})
+const loadedForEdit = (data: MergeRequestFormData, edit: MergeRequestEdit): Partial<MergeRequestForm> => {
+  const input = { ...edit.input, assignee: edit.input.assignee ?? null }
+  return {
+    branch: data.branch,
+    push: false,
+    data: { ...data, edit: { ...edit, input } },
+    loadError: null,
+    reference: edit.reference,
+    titleEdited: true,
+    descriptionEdited: true,
+    fields: input,
+  }
+}
 
 export const receiveMergeRequestForm = (request: number, data: MergeRequestFormData | undefined, error: string | undefined): void =>
   useMergeRequestFormStore.getState().update(request, (form) =>

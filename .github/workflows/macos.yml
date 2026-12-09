@@ -14,9 +14,44 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
-  tests:
+  checks:
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: |
+            desktop/pnpm-lock.yaml
+            desktop/renderer/pnpm-lock.yaml
+      - name: Renderer
+        working-directory: desktop/renderer
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm audit --audit-level high
+          pnpm lint
+          pnpm knip
+          pnpm test
+          pnpm build
+      - name: Desktop
+        working-directory: desktop
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm audit --audit-level high
+          pnpm build
+      - name: Taille des fichiers
+        run: sh scripts/check-size.sh
+
+  macos:
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -29,20 +64,10 @@ jobs:
           restore-keys: nuget-${{ runner.os }}-
       - name: Tests
         run: dotnet test --solution backend/Tily.slnx
-
-  check:
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-      - uses: actions/cache@v6
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj', 'backend/Directory.Build.props') }}
-          restore-keys: nuget-${{ runner.os }}-
+      - name: Paquets NuGet vulnérables
+        run: |
+          dotnet list backend/Tily.slnx package --vulnerable --include-transitive | tee "$RUNNER_TEMP/vulnerable.txt"
+          ! grep -q "has the following vulnerable packages" "$RUNNER_TEMP/vulnerable.txt"
       - uses: pnpm/action-setup@v6
         with:
           version: 12
@@ -64,29 +89,18 @@ jobs:
         working-directory: desktop/renderer
         run: |
           pnpm install --frozen-lockfile
-          pnpm audit --audit-level high
-          pnpm lint
-          pnpm knip
-          pnpm test
           pnpm build
       - name: Desktop
         working-directory: desktop
         run: |
           pnpm install --frozen-lockfile
           pnpm exec install-electron
-          pnpm audit --audit-level high
           pnpm build
-      - name: Taille des fichiers
-        run: sh scripts/check-size.sh
       - name: Hôte AOT
         run: sh scripts/publish-backend.sh arm64
       - name: Configuration de packaging
         working-directory: desktop
         run: pnpm exec electron-builder --mac --dir --publish never -c.mac.identity=null
-      - name: Paquets NuGet vulnérables
-        run: |
-          dotnet list backend/Tily.slnx package --vulnerable --include-transitive | tee "$RUNNER_TEMP/vulnerable.txt"
-          ! grep -q "has the following vulnerable packages" "$RUNNER_TEMP/vulnerable.txt"
       - name: Test de bout en bout
         working-directory: desktop
         timeout-minutes: 5
@@ -94,9 +108,34 @@ jobs:
           TILY_BACKEND: ${{ github.workspace }}/backend/publish/Tily
         run: pnpm e2e
 
-  release:
+  main-verified:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [check, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+    steps:
+      - name: CI de main réussie sur ce commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for attempt in $(seq 1 12); do
+            RUN_ID=$(gh run list --workflow "$GITHUB_WORKFLOW" --branch main --commit "$GITHUB_SHA" --event push --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$RUN_ID" ] && break
+            sleep 10
+          done
+          if [ -z "$RUN_ID" ]; then
+            echo "::error::Aucune CI de main pour $GITHUB_SHA : pousser le commit sur main avant le tag."
+            exit 1
+          fi
+          gh run watch "$RUN_ID" --interval 30 --exit-status > /dev/null || {
+            echo "::error::La CI de main a échoué sur $GITHUB_SHA : release annulée."
+            exit 1
+          }
+
+  release:
+    needs: main-verified
     runs-on: macos-latest
     permissions:
       contents: write

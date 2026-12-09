@@ -6,7 +6,7 @@ using Tily.Core.Settings;
 
 namespace Tily.Host.Bridge;
 
-public sealed record ErrorMessage(string? Pane, string? Message) : IBridgeMessage
+public sealed record ErrorMessage(string? Pane, string Message) : IBridgeMessage
 {
     public string Type => "error";
 }

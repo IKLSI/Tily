@@ -137,7 +137,7 @@ public sealed class SettingsFeed
             var result = _service.Import(path);
             if (result.Settings is null)
             {
-                _postNow(BridgeError.Of(result.Error));
+                _postNow(BridgeError.Of(result.Error ?? "Import des préférences impossible."));
                 return;
             }
 

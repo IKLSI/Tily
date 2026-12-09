@@ -72,7 +72,7 @@ export interface MergeRequestInput {
   title: string
   description: string
   reviewers: string[]
-  assignee: string | null
+  assignee?: string | null
   labels: string[]
   draft: boolean
 }

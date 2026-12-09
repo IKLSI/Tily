@@ -6,7 +6,7 @@ namespace Tily.Core.Tests.Bridge;
 
 public sealed class BridgeMessageJsonTests
 {
-    private static readonly Type[] MessageTypes = typeof(IBridgeMessage).Assembly.GetTypes()
+    internal static readonly Type[] MessageTypes = typeof(IBridgeMessage).Assembly.GetTypes()
         .Where(type => typeof(IBridgeMessage).IsAssignableFrom(type) && type is { IsAbstract: false, IsInterface: false })
         .ToArray();
 

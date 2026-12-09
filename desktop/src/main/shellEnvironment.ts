@@ -5,6 +5,7 @@ const TIMEOUT_MS = 5000
 const DEFAULT_SHELL = '/bin/zsh'
 const PRESERVED_PREFIX = 'TILY_'
 const ENVIRONMENT_MAX_BYTES = 10 * 1024 * 1024
+const TERMINAL_ENVIRONMENT_VARIABLE = 'TILY_TERMINAL_ENVIRONMENT'
 
 const parse = (output: string): Record<string, string> => {
   const start = output.indexOf(MARKER)
@@ -35,8 +36,9 @@ const loginEnvironment = (): Promise<Record<string, string>> =>
   })
 
 export const resolveEnvironment = async (): Promise<NodeJS.ProcessEnv> => {
+  const launch = JSON.stringify(process.env)
   const resolved = await loginEnvironment()
   delete resolved.TILY_RESOLVING_ENVIRONMENT
   const preserved = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.startsWith(PRESERVED_PREFIX)))
-  return { ...process.env, ...resolved, ...preserved }
+  return { ...process.env, ...resolved, ...preserved, [TERMINAL_ENVIRONMENT_VARIABLE]: launch }
 }

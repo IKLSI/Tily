@@ -58,7 +58,7 @@ Organisation par fonctionnalité : `src/features/<nom>/` regroupe la logique d'u
 | `browserPanes.ts` | `BrowserPanes` : une `WebContentsView` par pane navigateur (partition persistante, partition isolée pour un pane d'agent), positions, captures, DevTools, journal console et réseau ; une vue masquée depuis 30 s est mise en sourdine et soumise à la limitation d'arrière-plan. |
 | `activityWatchers.ts`, `electronActivity.ts` | Fenêtres qui observent l'activité (`activity.*` leur est envoyé directement) ; mesure des processus d'Electron. |
 | `protocols.ts`, `navigationGuard.ts`, `paths.ts` | Schéma `tily://` qui sert l'interface avec sa politique de sécurité du contenu, ressources de l'aperçu (`PreviewResources`) ; navigation de la fenêtre bloquée hors de son origine, liens et fenêtres de l'aperçu confiés à l'hôte (`host.previewNavigate`) ; chemins de l'hôte, du renderer (ou `TILY_RENDERER_DEV_URL`) et du preload. |
-| `notifications.ts`, `dialogs.ts`, `menu.ts`, `shellEnvironment.ts` | Notifications macOS et rebond du Dock ; sélecteurs natifs de fichiers et de dossiers ; menu de l'application ; environnement du shell de connexion, lu au démarrage et transmis au lancement de l'hôte. |
+| `notifications.ts`, `dialogs.ts`, `menu.ts`, `shellEnvironment.ts` | Notifications macOS et rebond du Dock ; sélecteurs natifs de fichiers et de dossiers ; menu de l'application ; environnement du shell de connexion, lu au démarrage et transmis au lancement de l'hôte, avec l'environnement d'origine (`TILY_TERMINAL_ENVIRONMENT`) dont partent les terminaux. |
 
 ### Ajouter un domaine de messages
 

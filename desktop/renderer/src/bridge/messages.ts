@@ -55,7 +55,7 @@ export interface GitPathMark {
 
 export interface GitContext {
   isRepository: boolean
-  branch: string | null
+  branch?: string | null
   detachedHead: boolean
   worktreeRoot?: string
 }
@@ -261,7 +261,7 @@ export type HostToWebMessage =
   | { type: 'context.result'; pane: string; path: string; git: GitContext }
   | { type: 'files.listed'; path: string; entries: FileEntry[]; total: number; error?: string }
   | { type: 'files.created'; path: string }
-  | { type: 'files.gitMarks'; root: string | null; marks: GitPathMark[] }
+  | { type: 'files.gitMarks'; root?: string | null; marks: GitPathMark[] }
   | { type: 'files.renamed'; path: string; target: string }
   | { type: 'files.deleted'; path: string }
   | { type: 'files.searched'; path: string; root: string; files: string[]; changed: string[]; truncated: boolean; error?: string }

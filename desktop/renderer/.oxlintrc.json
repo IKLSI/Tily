@@ -5,6 +5,9 @@
     "typescript",
     "oxc"
   ],
+  "ignorePatterns": [
+    "src/bridge/generated/**"
+  ],
   "options": {
     "typeAware": true
   },
