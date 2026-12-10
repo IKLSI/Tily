@@ -1,9 +1,11 @@
 import { memo, type MouseEvent } from 'react'
 import type { GitCommit } from '../../../bridge/gitMessages'
-import { fullDate, initials, relativeDate, shortDate, shortSha } from '../gitLabels'
+import { authorColor } from '../authorAvatar'
+import { fullDate, initials, relativeDate, shortSha } from '../gitLabels'
 import type { GitGraphLayout } from '../../../model/session'
+import { GitAvatar } from './GitAvatar'
 import { GitGraphCell } from './GitGraphCell'
-import { GitNodeKind, GRAPH_ROW_HEIGHT, graphRowId, laneBar, ROW_FOCUS_OUTLINE, type GitGraphRowHandlers } from './gitGraphStyles'
+import { GitNodeKind, GRAPH_ROW_HEIGHT, graphRowId, ROW_FOCUS_OUTLINE, type GitGraphRowHandlers } from './gitGraphStyles'
 import { GitRefLabels } from './GitRefLabels'
 import { Icon } from '../../../components/Icon'
 import { IconName } from '../../../components/iconName'
@@ -50,22 +52,27 @@ export const GitGraphRow = memo(function GitGraphRow({ commit, index, selected, 
       onContextMenu={handleContextMenu}
     >
       <GitRefLabels refs={commit.refs} color={commit.graph.color} width={layout.labelsWidth} remotes={remotes} handlers={handlers} />
-      <GitGraphCell graph={commit.graph} width={layout.graphWidth} node={nodeKind(commit)} initials={initials(commit.author)} labelled={commit.refs.length > 0} />
-      <div className="flex min-w-0 flex-1 items-center gap-[8px] self-stretch overflow-hidden pr-[8px]">
-        <span className={`w-[3px] shrink-0 self-stretch opacity-60 ${laneBar(commit.graph.color)}`} />
+      <GitGraphCell graph={commit.graph} width={layout.graphWidth} node={nodeKind(commit)} avatar={{ initials: initials(commit.author), color: authorColor(commit.email) }} head={head} labelled={commit.refs.length > 0} />
+      <div className="flex min-w-0 flex-1 items-center gap-[8px] self-stretch overflow-hidden pr-[8px] pl-[11px]">
         {commit.stash && <Icon name={IconName.Stash} className="shrink-0 text-tily-muted" />}
         <span className={`min-w-0 truncate ${subjectTone(commit, head)}`} data-tip={`${shortSha(commit.sha)} · ${commit.subject}`}>
           {commit.subject}
         </span>
+        {commit.pushable && (
+          <span className="shrink-0 text-tily-muted" data-tip="Pas encore poussé">
+            <Icon name={IconName.Push} size={12} />
+          </span>
+        )}
       </div>
       {layout.authorShown && (
-        <span className="shrink-0 truncate px-[8px] text-tily-ink-soft" style={{ width: layout.authorWidth }} data-tip={commit.email}>
-          {commit.author}
+        <span className="flex shrink-0 items-center gap-[6px] px-[8px] text-tily-ink-soft" style={{ width: layout.authorWidth }} data-tip={commit.email}>
+          <GitAvatar author={commit.author} email={commit.email} size={18} />
+          <span className="min-w-0 truncate">{commit.author}</span>
         </span>
       )}
       {layout.dateShown && (
         <span className="shrink-0 truncate px-[8px] text-tily-ink-soft tabular-nums" style={{ width: layout.dateWidth }} data-tip={`${fullDate(commit.date)} (${relativeDate(commit.date)})`}>
-          {shortDate(commit.date)}
+          {relativeDate(commit.date, true)}
         </span>
       )}
     </div>

@@ -54,7 +54,7 @@ public enum GitRefKind
 
 public sealed record GitLocationModel(string Root, string GitDirectory, string CommonDirectory);
 
-public sealed record GitFileChangeModel(string Path, string? OldPath, GitChangeKind Kind);
+public sealed record GitFileChangeModel(string Path, string? OldPath, GitChangeKind Kind, int? Added = null, int? Deleted = null);
 
 public sealed record GitConflictModel(string Path, GitConflictKind Kind);
 

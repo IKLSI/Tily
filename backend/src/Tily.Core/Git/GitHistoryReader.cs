@@ -44,7 +44,7 @@ public static class GitHistoryReader
                 Pushable: pushable.Contains(commit.Sha)));
         }
 
-        var nodes = entries.Select(entry => new GitGraphNodeModel(entry.Sha, entry.Parents, entry.Stash)).Prepend(WorkingTreeNode(state.Head)).ToList();
+        var nodes = entries.Select(entry => new GitGraphNodeModel(entry.Sha, entry.Parents, entry.Stash, entry.Stash ? null : GraphBranch(entry.Refs, state))).Prepend(WorkingTreeNode(state.Head)).ToList();
         var rows = GitGraph.Layout(nodes);
         var commits = entries.Select((entry, index) => entry with { Graph = rows[index + 1] }).ToList();
         return new GitHistoryModel(repository.Root, scope, commits, records.Count > limit, rows[0]);
@@ -54,7 +54,16 @@ public static class GitHistoryReader
 
     public static IReadOnlyList<string> Parents(string field) => field.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-    private static GitGraphNodeModel WorkingTreeNode(GitHeadModel head) => new(string.Empty, head.Unborn || head.Sha is null ? [] : [head.Sha], true);
+    private static GitGraphNodeModel WorkingTreeNode(GitHeadModel head) => new(string.Empty, head.Unborn || head.Sha is null ? [] : [head.Sha], true, head.Branch);
+
+    private static string? GraphBranch(IReadOnlyList<GitRefLabelModel> refs, GitStateModel state)
+    {
+        var names = refs
+            .Where(label => label.Kind is GitRefKind.Branch or GitRefKind.Remote)
+            .Select(label => label.Kind == GitRefKind.Remote ? state.RemoteBranches.FirstOrDefault(remote => remote.Name == label.Name)?.Branch ?? label.Name : label.Name)
+            .ToList();
+        return names.FirstOrDefault(name => name is "main" or "master") ?? names.FirstOrDefault();
+    }
 
     private static HashSet<string> PushableCommits(GitRepository repository, GitStateModel state, int limit)
     {

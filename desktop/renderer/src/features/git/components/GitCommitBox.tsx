@@ -13,6 +13,8 @@ interface GitCommitBoxProps {
   busy: string | null
 }
 
+const SUBJECT_LIMIT = 72
+
 const commitBlocker = (state: GitState, busy: string | null, message: string, amend: boolean): string | null => {
   if (busy) {
     return 'Une opération Git est en cours'
@@ -41,6 +43,7 @@ export function GitCommitBox({ state, busy }: GitCommitBoxProps) {
   const { message, amend, messageHeight } = useGitStore(useShallow((store) => ({ message: store.message, amend: store.amend, messageHeight: store.messageHeight })))
   const blocker = commitBlocker(state, busy, message, amend)
   const pushBlocked = blocker ?? pushBlocker(state)
+  const subjectLength = (message.split('\n')[0] ?? '').length
   const commitLabel = amend ? 'Amend' : 'Commit'
 
   const handleMessageChange = (event: ChangeEvent<HTMLTextAreaElement>) => useGitStore.getState().setMessage(event.target.value)
@@ -91,6 +94,11 @@ export function GitCommitBox({ state, busy }: GitCommitBoxProps) {
           <input type="checkbox" checked={amend} disabled={state.head.unborn} onChange={handleAmendChange} />
           <span className="truncate" data-tip="Amend du dernier commit">Amend</span>
         </label>
+        {subjectLength > 0 && (
+          <span className={`text-tily-xs tabular-nums ${subjectLength > SUBJECT_LIMIT ? 'text-tily-warning' : 'text-tily-muted'}`} data-tip={`Sujet du commit : ${SUBJECT_LIMIT} caractères recommandés`}>
+            {`${subjectLength}/${SUBJECT_LIMIT}`}
+          </span>
+        )}
         <GitmojiButton />
       </div>
       <div className="flex gap-[6px]">

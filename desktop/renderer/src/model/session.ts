@@ -126,8 +126,8 @@ export const GIT_COLUMN_MAX = 480
 export const DEFAULT_GIT_GRAPH: GitGraphLayout = {
   referencesWidth: 200,
   referencesOpen: true,
-  labelsWidth: 140,
-  graphWidth: 100,
+  labelsWidth: 220,
+  graphWidth: 120,
   authorWidth: 130,
   dateWidth: 120,
   authorShown: true,

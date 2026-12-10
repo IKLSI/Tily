@@ -58,4 +58,32 @@ public sealed class GitGraphTests
         Assert.Equal([Segment(0, 0, 0, GitSegmentKind.Through, true), Segment(1, 1, 1, GitSegmentKind.Out)], rows[1].Segments);
         Assert.Equal([Segment(0, 0, 0, GitSegmentKind.In, true), Segment(1, 0, 1, GitSegmentKind.In)], rows[2].Segments);
     }
+
+    [Fact]
+    public void StableColor_WhenMainOrMaster_ThenAccentColor()
+    {
+        Assert.Equal(0, GitGraph.StableColor("main"));
+        Assert.Equal(0, GitGraph.StableColor("master"));
+        Assert.InRange(GitGraph.StableColor("feature/x"), 1, GitGraph.PaletteSize - 1);
+        Assert.Equal(GitGraph.StableColor("feature/x"), GitGraph.StableColor("feature/x"));
+    }
+
+    [Fact]
+    public void Layout_WhenBranchNamed_ThenColorDoesNotDependOnPosition()
+    {
+        var feature = GitGraph.StableColor("feature/x");
+        var first = GitGraph.Layout([new("tip", ["base"], false, "feature/x"), Node("base")]);
+        var second = GitGraph.Layout([Node("other", "base"), new("tip", ["base"], false, "feature/x"), Node("base")]);
+
+        Assert.Equal(feature, first[0].Color);
+        Assert.Equal(feature, second[1].Color);
+    }
+
+    [Fact]
+    public void Layout_WhenMergeParentIsNamed_ThenSideLaneUsesItsBranchColor()
+    {
+        var rows = GitGraph.Layout([Node("merge", "main", "feature"), Node("main", "base"), new("feature", ["base"], false, "feature/x"), Node("base")]);
+
+        Assert.Equal(GitGraph.StableColor("feature/x"), rows[0].Segments[1].Color);
+    }
 }

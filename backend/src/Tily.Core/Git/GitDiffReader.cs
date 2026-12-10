@@ -86,6 +86,7 @@ public static class GitDiffReader
     {
         var revision = CommitRevision(commit);
         var filesRead = Task.Run(() => repository.Read("diff-tree", "-r", "-M", "--root", "--diff-merges=first-parent", "--no-commit-id", "--name-status", "-z", revision));
+        var statsRead = Task.Run(() => repository.Run("diff-tree", "-r", "-M", "--root", "--diff-merges=first-parent", "--no-commit-id", "--numstat", "-z", revision));
         var show = repository.Run("show", "-s", "--no-show-signature", GitCommitFields.Format("%B"), revision);
         if (!show.Succeeded)
         {
@@ -94,8 +95,36 @@ public static class GitDiffReader
 
         var fields = GitCommitFields.Parse(show.Output) ?? throw new GitCommandException($"Commit illisible : {commit}.", string.Empty);
 
-        var files = ParseNameStatus(filesRead.GetAwaiter().GetResult());
+        var stats = statsRead.GetAwaiter().GetResult() is { Succeeded: true } statsResult ? ParseNumstat(statsResult.Output) : [];
+        var files = ParseNameStatus(filesRead.GetAwaiter().GetResult())
+            .Select(file => stats.TryGetValue(file.Path, out var counts) ? file with { Added = counts.Added, Deleted = counts.Deleted } : file)
+            .ToList();
         return new GitCommitDetailsModel(fields.Sha.Trim(), fields.Parents, fields.Author, fields.Email, fields.Date, fields.Message.TrimEnd(), files);
+    }
+
+    public static Dictionary<string, (int? Added, int? Deleted)> ParseNumstat(string output)
+    {
+        var tokens = output.Split('\0');
+        var stats = new Dictionary<string, (int? Added, int? Deleted)>(StringComparer.Ordinal);
+        for (var index = 0; index < tokens.Length; index++)
+        {
+            var fields = tokens[index].Trim('\n').Split('\t', 3);
+            if (fields.Length < 3)
+            {
+                continue;
+            }
+
+            var path = fields[2];
+            if (path.Length == 0 && index + 2 < tokens.Length)
+            {
+                path = tokens[index + 2];
+                index += 2;
+            }
+
+            stats[path] = (int.TryParse(fields[0], out var added) ? added : null, int.TryParse(fields[1], out var deleted) ? deleted : null);
+        }
+
+        return stats;
     }
 
     public static IReadOnlyList<GitFileChangeModel> ParseNameStatus(string output)

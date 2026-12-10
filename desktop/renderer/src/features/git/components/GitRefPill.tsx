@@ -24,6 +24,9 @@ const KIND_ICONS: Record<GitRefKind, IconName | null> = {
   [GitRefKind.Tag]: IconName.Tag,
 }
 
+const REMOTE_TONE = 'bg-tily-green-soft text-tily-muted'
+const TAG_TONE = 'bg-tily-ref-tag/20 text-tily-ink-soft'
+
 const restoreGraphFocus = (): void => {
   focusGitGraph()
 }
@@ -36,7 +39,8 @@ export function GitRefPill({ label, text, color, onMenu, onActivate }: GitRefPil
   const pending = useGitStore((store) => store.busy !== null && store.busyRefs.some((ref) => ref === label.name || label.remotes.includes(ref)))
   const icon = KIND_ICONS[label.kind]
   const interactive = label.kind !== GitRefKind.Head
-  const hoverClass = interactive ? `cursor-pointer hover:text-tily-ink ${laneHoverTint(color, label.current)}` : ''
+  const tone = label.kind === GitRefKind.Remote ? REMOTE_TONE : label.kind === GitRefKind.Tag ? TAG_TONE : `${laneTint(color, label.current)} ${label.current ? 'font-semibold text-tily-ink' : 'text-tily-ink-soft'}`
+  const hoverClass = interactive ? `cursor-pointer hover:text-tily-ink ${label.kind === GitRefKind.Branch ? laneHoverTint(color, label.current) : 'hover:bg-tily-green-hover'}` : ''
 
   const handlePointerDown = (event: PointerEvent<HTMLSpanElement>) => {
     if (movable) {
@@ -60,7 +64,7 @@ export function GitRefPill({ label, text, color, onMenu, onActivate }: GitRefPil
       data-git-drop-kind={movable ? label.kind : undefined}
       data-git-drop-name={movable ? label.name : undefined}
       data-tip={refLabelTip(label)}
-      className={`flex h-[20px] min-w-0 shrink items-center gap-[4px] rounded-tily-sm px-[5px] text-tily-xs ${laneTint(color, label.current)} ${label.current ? 'font-semibold text-tily-ink' : 'text-tily-ink-soft'} ${dropTarget ? 'outline-2 outline-tily-focus' : ''} ${dragged || pending ? 'opacity-50' : ''} ${hoverClass}`}
+      className={`flex h-[22px] min-w-0 shrink items-center gap-[4px] rounded-tily-sm px-[6px] text-tily-xs ${tone} ${dropTarget ? 'outline-2 outline-tily-focus' : ''} ${dragged || pending ? 'opacity-50' : ''} ${hoverClass}`}
       onPointerDown={handlePointerDown}
       onContextMenu={handleContextMenu}
       onDoubleClick={handleDoubleClick}
@@ -68,7 +72,7 @@ export function GitRefPill({ label, text, color, onMenu, onActivate }: GitRefPil
       {pending && <Spinner size={10} />}
       {label.current && <Icon name={IconName.Check} size={11} className="shrink-0 translate-y-px" />}
       <span className="min-w-0 truncate">{text}</span>
-      {icon && <Icon name={icon} size={11} className="shrink-0 translate-y-px opacity-80" />}
+      {icon && <Icon name={icon} size={11} className={`shrink-0 translate-y-px ${label.kind === GitRefKind.Tag ? 'text-tily-ref-tag' : 'opacity-80'}`} />}
       {label.remotes.length > 0 && <Icon name={IconName.Remote} size={11} className="shrink-0 translate-y-px opacity-80" />}
     </span>
   )

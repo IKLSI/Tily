@@ -1,7 +1,12 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { GitCommitDetails, GitFileChange } from '../../../bridge/gitMessages'
 import { CHANGE_CLASSES, CHANGE_LABELS, CHANGE_LETTERS, fileFolder, fileName, fullDate, plural, shortSha } from '../gitLabels'
-import { showCommitFile } from '../gitRequests'
+import { revealCommit, showCommitFile } from '../gitRequests'
+import { FileTreeRowKind, fileTotals, fileTreeRows } from '../gitFileTree'
+import { GitFileView, useGitFileViewStore } from '../gitFileViewStore'
+import { GitAvatar } from './GitAvatar'
+import { GitFileStats } from './GitFileStats'
+import { GitFileViewToggle } from './GitFileViewToggle'
 import { copyToClipboard } from '../../../stores/clipboard'
 import type { GitFileTarget } from '../gitStore'
 import { SECTION_TITLE } from '../../right-panel/components/rightPanelStyles'
@@ -15,7 +20,7 @@ interface GitCommitSummaryProps {
   actions: ReactNode
 }
 
-const CARD = 'mx-[8px] flex shrink-0 flex-col gap-[6px] rounded-tily border border-tily-line bg-tily-panel px-[12px] py-[10px]'
+const CARD = 'mx-[8px] mt-[8px] flex shrink-0 flex-col gap-[6px] rounded-tily border border-tily-line bg-tily-panel px-[12px] py-[10px]'
 
 const subjectOf = (message: string): string => message.split('\n')[0] ?? ''
 
@@ -23,6 +28,7 @@ const bodyOf = (message: string): string => message.split('\n').slice(1).join('\
 
 export function GitCommitSummary({ details, error, selected, stash, heading, actions }: GitCommitSummaryProps) {
   const [focusPath, setFocusPath] = useState<string | null>(null)
+  const view = useGitFileViewStore((store) => store.view)
   if (!details) {
     return (
       <div className={CARD}>
@@ -48,7 +54,7 @@ export function GitCommitSummary({ details, error, selected, stash, heading, act
     setFocusPath(target?.dataset.gitRow ?? null)
     target?.focus()
   }
-  const renderFile = (change: GitFileChange) => {
+  const renderFile = (change: GitFileChange, depth = 0) => {
     const isSelected = selected?.path === change.path
     const handleSelect = () => {
       setFocusPath(change.path)
@@ -62,7 +68,8 @@ export function GitCommitSummary({ details, error, selected, stash, heading, act
         aria-selected={isSelected}
         data-git-row={change.path}
         tabIndex={change.path === focusable ? 0 : -1}
-        className={`flex h-[22px] w-full shrink-0 cursor-pointer items-center gap-[6px] px-[12px] text-left text-tily-sm ${isSelected ? 'bg-tily-green-soft text-tily-green-deep' : 'text-tily-ink-soft hover:bg-tily-green-hover hover:text-tily-ink'}`}
+        style={{ paddingLeft: 12 + depth * 14 }}
+        className={`flex h-[24px] w-full shrink-0 cursor-pointer items-center gap-[6px] pr-[12px] text-left text-tily-sm ${isSelected ? 'bg-tily-green-soft text-tily-green-deep' : 'text-tily-ink-soft hover:bg-tily-green-hover hover:text-tily-ink'}`}
         onClick={handleSelect}
       >
         <span className="flex min-w-0 flex-1 items-baseline gap-[6px]">
@@ -70,8 +77,30 @@ export function GitCommitSummary({ details, error, selected, stash, heading, act
             {CHANGE_LETTERS[change.kind]}
           </span>
           <span className="min-w-0 shrink truncate">{fileName(change.path)}</span>
-          <span className="min-w-0 flex-1 truncate text-tily-xs text-tily-muted">{fileFolder(change.path)}</span>
+          {depth === 0 && view === GitFileView.List && <span className="min-w-0 flex-1 truncate text-tily-xs text-tily-muted">{fileFolder(change.path)}</span>}
+          {(depth > 0 || view === GitFileView.Tree) && <span className="flex-1" />}
         </span>
+        <GitFileStats added={change.added} deleted={change.deleted} />
+      </button>
+    )
+  }
+
+  const totals = fileTotals(details.files)
+  const renderTree = () =>
+    fileTreeRows(details.files).map((row) =>
+      row.kind === FileTreeRowKind.Folder ? (
+        <p key={row.key} className="flex h-[22px] shrink-0 items-center truncate pr-[12px] text-tily-xs text-tily-muted" style={{ paddingLeft: 12 + row.depth * 14 }}>
+          {row.name}
+        </p>
+      ) : (
+        renderFile(row.change, row.depth)
+      )
+    )
+  const renderParent = (parent: string) => {
+    const handleReveal = () => revealCommit(parent)
+    return (
+      <button key={parent} type="button" className="cursor-pointer text-tily-green-deep hover:underline" data-tip="Aller au commit parent" onClick={handleReveal}>
+        {shortSha(parent)}
       </button>
     )
   }
@@ -86,16 +115,28 @@ export function GitCommitSummary({ details, error, selected, stash, heading, act
           <button type="button" className="cursor-pointer text-tily-green-deep hover:underline" data-tip="Copier le SHA" onClick={handleCopySha}>
             {details.sha.slice(0, 12)}
           </button>
-          <span data-tip={details.email}>{details.author}</span>
+          <span className="flex items-center gap-[6px]" data-tip={details.email}>
+            <GitAvatar author={details.author} email={details.email} size={20} />
+            {details.author}
+          </span>
           <span>{fullDate(details.date)}</span>
           {stash && <span>{`Stash sur ${shortSha(details.parents[0])}`}</span>}
-          {!stash && details.parents.length > 1 && <span>{`Merge de ${details.parents.map(shortSha).join(' et ')}`}</span>}
+          {!stash && details.parents.length > 0 && (
+            <span className="flex items-baseline gap-[6px]">
+              {details.parents.length > 1 ? 'Merge de' : 'Parent'}
+              {details.parents.map(renderParent)}
+            </span>
+          )}
         </div>
         {actions}
       </div>
-      <p className={`shrink-0 px-[12px] pt-[12px] pb-[4px] ${SECTION_TITLE}`}>{plural(details.files.length, 'fichier modifié', 'fichiers modifiés')}</p>
+      <div className="flex shrink-0 items-center gap-[8px] px-[12px] pt-[12px] pb-[4px]">
+        <p className={`min-w-0 flex-1 truncate ${SECTION_TITLE}`}>{plural(details.files.length, 'fichier modifié', 'fichiers modifiés')}</p>
+        <GitFileStats added={totals.added} deleted={totals.deleted} />
+        <GitFileViewToggle />
+      </div>
       <div role="listbox" aria-label="Fichiers du commit : Entrée ou clic pour voir le diff" className="min-h-0 flex-1 overflow-auto pb-[4px]" onKeyDown={handleKeyDown}>
-        {details.files.map(renderFile)}
+        {view === GitFileView.Tree ? renderTree() : details.files.map((change) => renderFile(change))}
       </div>
     </div>
   )

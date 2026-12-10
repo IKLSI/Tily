@@ -2,11 +2,9 @@ import { useShallow } from 'zustand/react/shallow'
 import type { GitState } from '../../../bridge/gitMessages'
 import { shortSha } from '../gitLabels'
 import { applyStash, dropStash } from '../gitRefActions'
-import { selectWorkingTree } from '../gitRequests'
 import { useGitStore } from '../gitStore'
 import { GitCommitSummary } from './GitCommitSummary'
 import { GitToolButton } from './GitToolButton'
-import { Icon } from '../../../components/Icon'
 import { IconName } from '../../../components/iconName'
 import { SECTION_HEADING } from '../../right-panel/components/rightPanelStyles'
 
@@ -28,10 +26,6 @@ export function GitCommitDetail({ state, busy }: GitCommitDetailProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <button type="button" className="mt-[4px] flex h-[28px] shrink-0 cursor-pointer items-center gap-[4px] self-start rounded-tily-sm px-[10px] text-tily-sm text-tily-muted hover:text-tily-ink" data-tip="Revenir aux modifications (Échap)" onClick={selectWorkingTree}>
-        <Icon name={IconName.Chevron} size={10} className="rotate-180" />
-        Modifications
-      </button>
       <GitCommitSummary
         details={details?.sha === commit ? details : null}
         error={detailsError}

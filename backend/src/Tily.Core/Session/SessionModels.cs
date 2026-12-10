@@ -112,8 +112,8 @@ public static class SessionLimits
     public const int DefaultGitReferencesWidth = 200;
     public const int MinGitColumnWidth = 48;
     public const int MaxGitColumnWidth = 480;
-    public const int DefaultGitLabelsWidth = 140;
-    public const int DefaultGitGraphWidth = 100;
+    public const int DefaultGitLabelsWidth = 220;
+    public const int DefaultGitGraphWidth = 120;
     public const int DefaultGitAuthorWidth = 130;
     public const int DefaultGitDateWidth = 120;
     public const int MaxClosedTabs = 5;

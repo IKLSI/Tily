@@ -315,6 +315,22 @@ public sealed class GitReadTests : IDisposable
     }
 
     [MacFact]
+    public void ReadCommit_WhenTextAndBinaryFiles_ThenCountsLinesAndOmitsBinaryStats()
+    {
+        _sandbox.Commit("Base", ("a.txt", "1\n2\n3\n"));
+        File.WriteAllBytes(Path.Combine(_sandbox.Work, "image.bin"), [0, 1, 2, 0, 3]);
+        _sandbox.Write("a.txt", "1\nx\n3\n4\n");
+        var commit = _sandbox.Commit("Stats", ("c.txt", "c\n"));
+
+        var details = GitDiffReader.ReadCommit(_sandbox.Repository, commit);
+
+        var stats = details.Files.ToDictionary(file => file.Path, file => (file.Added, file.Deleted));
+        Assert.Equal((2, 1), stats["a.txt"]);
+        Assert.Equal((1, 0), stats["c.txt"]);
+        Assert.Equal((null, null), stats["image.bin"]);
+    }
+
+    [MacFact]
     public void ReadCommit_WhenMergeCommit_ThenComparesWithFirstParent()
     {
         _sandbox.Commit("Base", ("a.txt", "a\n"));

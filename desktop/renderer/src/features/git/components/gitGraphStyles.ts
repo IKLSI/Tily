@@ -13,15 +13,16 @@ export enum ResizerSide {
   Right = 'right',
 }
 
-export const GRAPH_ROW_HEIGHT = 28
+export const GRAPH_ROW_HEIGHT = 32
 export const GRAPH_HEADER_HEIGHT = 26
-export const GRAPH_LANE_WIDTH = 20
+export const GRAPH_LANE_WIDTH = 24
 const GRAPH_LANE_PADDING = 8
 export const WORKING_TREE_KEY = 'wip'
 const MESSAGE_MIN_WIDTH = 200
-const LABELS_FIT_MIN_WIDTH = 88
+const LABELS_FIT_MIN_WIDTH = 110
 export const ROW_FOCUS_OUTLINE = 'group-focus-visible:outline-2 group-focus-visible:-outline-offset-2 group-focus-visible:outline-tily-focus'
 
+export const GRAPH_LANE_COLORS = 8
 const LANE_STROKES = ['stroke-tily-lane-0', 'stroke-tily-lane-1', 'stroke-tily-lane-2', 'stroke-tily-lane-3', 'stroke-tily-lane-4', 'stroke-tily-lane-5', 'stroke-tily-lane-6', 'stroke-tily-lane-7']
 const LANE_FILLS = ['fill-tily-lane-0', 'fill-tily-lane-1', 'fill-tily-lane-2', 'fill-tily-lane-3', 'fill-tily-lane-4', 'fill-tily-lane-5', 'fill-tily-lane-6', 'fill-tily-lane-7']
 const LANE_BARS = ['bg-tily-lane-0', 'bg-tily-lane-1', 'bg-tily-lane-2', 'bg-tily-lane-3', 'bg-tily-lane-4', 'bg-tily-lane-5', 'bg-tily-lane-6', 'bg-tily-lane-7']

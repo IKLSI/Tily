@@ -10,7 +10,7 @@ public enum GitSegmentKind
     [JsonStringEnumMemberName("out")] Out
 }
 
-public sealed record GitGraphNodeModel(string Sha, IReadOnlyList<string> Parents, bool Dashed = false);
+public sealed record GitGraphNodeModel(string Sha, IReadOnlyList<string> Parents, bool Dashed = false, string? Branch = null);
 
 public sealed record GitGraphSegmentModel(int From, int To, int Color, GitSegmentKind Kind, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Dashed = false);
 
@@ -24,6 +24,12 @@ public static class GitGraph
     {
         var lanes = new List<Lane?>();
         var nextColor = 0;
+        var branches = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var node in nodes.Where(node => node.Branch is not null))
+        {
+            branches.TryAdd(node.Sha, node.Branch!);
+        }
+
         var rows = new List<GitGraphRowModel>(nodes.Count);
         foreach (var node in nodes)
         {
@@ -34,7 +40,7 @@ public static class GitGraph
             if (matches.Count == 0)
             {
                 lane = Claim(lanes);
-                color = nextColor++ % PaletteSize;
+                color = node.Branch is null ? nextColor++ % PaletteSize : StableColor(node.Branch);
             }
             else
             {
@@ -54,7 +60,7 @@ public static class GitGraph
                 segments.Add(new GitGraphSegmentModel(lane, lane, color, GitSegmentKind.Out, node.Dashed));
             }
 
-            LinkMergeParents(lanes, node, lane, segments, ref nextColor);
+            LinkMergeParents(lanes, node, lane, segments, branches, ref nextColor);
             var width = Math.Max(before.Length, lanes.Count);
             while (lanes.Count > 0 && lanes[^1] is null)
             {
@@ -83,7 +89,7 @@ public static class GitGraph
         return segments;
     }
 
-    private static void LinkMergeParents(List<Lane?> lanes, GitGraphNodeModel node, int lane, List<GitGraphSegmentModel> segments, ref int nextColor)
+    private static void LinkMergeParents(List<Lane?> lanes, GitGraphNodeModel node, int lane, List<GitGraphSegmentModel> segments, Dictionary<string, string> branches, ref int nextColor)
     {
         foreach (var parent in node.Parents.Skip(1))
         {
@@ -91,11 +97,27 @@ public static class GitGraph
             if (target < 0)
             {
                 target = Claim(lanes);
-                lanes[target] = new Lane(parent, nextColor++ % PaletteSize, false);
+                lanes[target] = new Lane(parent, branches.TryGetValue(parent, out var branch) ? StableColor(branch) : nextColor++ % PaletteSize, false);
             }
 
             segments.Add(new GitGraphSegmentModel(lane, target, lanes[target]!.Color, GitSegmentKind.Out));
         }
+    }
+
+    public static int StableColor(string branch)
+    {
+        if (branch is "main" or "master")
+        {
+            return 0;
+        }
+
+        var hash = 2166136261u;
+        foreach (var character in branch)
+        {
+            hash = (hash ^ character) * 16777619u;
+        }
+
+        return 1 + (int)(hash % (PaletteSize - 1));
     }
 
     private static int Claim(List<Lane?> lanes)

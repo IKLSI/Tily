@@ -101,6 +101,8 @@ export interface GitFileChange {
   path: string
   oldPath?: string
   kind: GitChangeKind
+  added?: number
+  deleted?: number
 }
 
 export interface GitConflict {

@@ -15,7 +15,7 @@ import { GitCommitDetail } from './GitCommitDetail'
 import { GitMergeRequests } from '../../forge/components/GitMergeRequests'
 import { GitHeader } from './GitHeader'
 import { GitPromptBar } from './GitPromptBar'
-import { GIT_SECONDARY, SECTION_HEADING } from '../../right-panel/components/rightPanelStyles'
+import { GIT_SECONDARY } from '../../right-panel/components/rightPanelStyles'
 
 interface GitPanelProps {
   folder: string
@@ -104,10 +104,7 @@ export function GitPanel({ folder }: GitPanelProps) {
           </>
         ) : (
           <>
-            <div className="mt-[6px] flex h-[30px] shrink-0 items-center gap-[8px] px-[12px]">
-              <span className={SECTION_HEADING}>Modifications</span>
-              {changeCount > 0 && <span className="text-tily-xs text-tily-muted">{plural(changeCount, 'fichier', 'fichiers')}</span>}
-            </div>
+            {changeCount > 0 && <p className="mt-[6px] shrink-0 px-[12px] py-[4px] text-tily-xs text-tily-muted">{plural(changeCount, 'fichier modifié', 'fichiers modifiés')}</p>}
             <GitChangesView state={state} busy={busy} footer={mergeRequests} />
           </>
         )}

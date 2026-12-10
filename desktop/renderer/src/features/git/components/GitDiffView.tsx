@@ -18,7 +18,7 @@ interface GitDiffViewProps {
   selectable: GitDiffSource | null
 }
 
-const LINE_HEIGHT = 18
+const LINE_HEIGHT = 22
 const PICK_SELECTOR = '[data-diff-pick]'
 
 const LINE_CLASSES: Record<GitDiffLineKind, string> = {
@@ -31,6 +31,11 @@ const LINE_CLASSES: Record<GitDiffLineKind, string> = {
 const SELECTED_CLASSES: Partial<Record<GitDiffLineKind, string>> = {
   [GitDiffLineKind.Added]: 'bg-tily-diff-added-selected text-tily-terminal-ink shadow-[inset_3px_0_0_var(--color-tily-focus)]',
   [GitDiffLineKind.Removed]: 'bg-tily-diff-removed-selected text-tily-terminal-ink shadow-[inset_3px_0_0_var(--color-tily-focus)]',
+}
+
+const NUMBER_CLASSES: Partial<Record<GitDiffLineKind, string>> = {
+  [GitDiffLineKind.Added]: 'text-tily-diff-added-ink/70',
+  [GitDiffLineKind.Removed]: 'text-tily-diff-removed-ink/70',
 }
 
 const SIGN_CLASSES: Partial<Record<GitDiffLineKind, string>> = {
@@ -52,13 +57,13 @@ const PICK_TIP = 'Choisir la ligne'
 const renderHunk = (row: DiffRow, style: { top: number; height: number }, index: number, selectable: GitDiffSource | null) => {
   if (!selectable || row.hunk === undefined) {
     return (
-      <div key={index} className="absolute left-0 w-max min-w-full bg-tily-panel px-[10px] text-tily-lane-1" style={style}>
+      <div key={index} className="absolute left-0 w-max min-w-full bg-tily-panel px-[12px] text-tily-xs text-tily-muted" style={style}>
         {row.text}
       </div>
     )
   }
   return (
-    <div key={index} className={`absolute left-0 flex w-max min-w-full bg-tily-panel text-tily-lane-1 ${PICK_CLASSES}`} style={style} data-diff-pick="" data-tip="Choisir le chunk">
+    <div key={index} className={`absolute left-0 flex w-max min-w-full bg-tily-panel text-tily-xs text-tily-muted ${PICK_CLASSES}`} style={style} data-diff-pick="" data-tip="Choisir le chunk">
       <GitDiffHunkActions hunk={row.hunk} source={selectable} />
       <span className="pr-[16px] whitespace-pre">{row.text}</span>
     </div>
@@ -91,9 +96,11 @@ const renderRow = (row: DiffRow, index: number, selection: GitDiffSelection, sel
         </span>
       )}
       <span className={`flex shrink-0 ${pickable ? PICK_CLASSES : ''}`} data-diff-pick={pickable ? '' : undefined} data-tip={pickable ? PICK_TIP : undefined}>
-        <span className="w-[46px] shrink-0 pr-[8px] text-right text-tily-muted select-none">{old ?? ''}</span>
-        <span className="w-[46px] shrink-0 pr-[8px] text-right text-tily-muted select-none">{next ?? ''}</span>
-        <span className={`w-[16px] shrink-0 select-none ${SIGN_CLASSES[kind] ?? ''}`}>{LINE_SIGNS[kind]}</span>
+        <span className={`flex shrink-0 bg-black/15 text-tily-xs tabular-nums ${NUMBER_CLASSES[kind] ?? 'text-tily-muted/70'}`}>
+          <span className="w-[44px] shrink-0 pr-[8px] text-right select-none">{old ?? ''}</span>
+          <span className="w-[44px] shrink-0 pr-[8px] text-right select-none">{next ?? ''}</span>
+        </span>
+        <span className={`w-[24px] shrink-0 text-center font-bold select-none ${SIGN_CLASSES[kind] ?? ''}`}>{LINE_SIGNS[kind]}</span>
       </span>
       {html === null ? <span className="pr-[16px] whitespace-pre">{row.text}</span> : <span className="pr-[16px] whitespace-pre" dangerouslySetInnerHTML={{ __html: html }} />}
     </div>
@@ -243,7 +250,7 @@ export function GitDiffView({ diff, error, placeholder, selectable }: GitDiffVie
         tabIndex={0}
         data-git-diff=""
         aria-label={`Diff de ${diff.path}`}
-        className="group relative min-h-0 flex-1 overflow-auto bg-tily-terminal font-mono text-tily-sm leading-[18px] [tab-size:4]"
+        className="group relative min-h-0 flex-1 overflow-auto bg-tily-terminal font-mono text-tily-sm leading-[22px] [tab-size:4]"
         onScroll={handleScroll}
         onKeyDown={handleKeyDown}
         onMouseDown={handleMouseDown}
