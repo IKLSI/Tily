@@ -1,4 +1,5 @@
 import { session, WebContentsView, type BrowserWindow, type Rectangle, type WebContents } from 'electron'
+import { manageDownloads } from './browserDownloads'
 import { isFiniteNumber, isRecord } from './messageGuards'
 
 const PARTITION = 'persist:browser'
@@ -28,6 +29,18 @@ const restrictPermissions = (partition: string): void => {
   const browserSession = session.fromPartition(partition)
   browserSession.setPermissionRequestHandler((_contents, permission, callback) => callback(ALLOWED_PERMISSIONS.has(permission)))
   browserSession.setPermissionCheckHandler((_contents, permission) => ALLOWED_PERMISSIONS.has(permission))
+}
+
+const restrictedPartitions = new Set<string>()
+
+const restrictPartition = (partition: string, isolated: boolean): void => {
+  if (restrictedPartitions.has(partition)) {
+    return
+  }
+
+  restrictedPartitions.add(partition)
+  restrictPermissions(partition)
+  manageDownloads(partition, !isolated)
 }
 
 const isAllowedAddress = (url: string): boolean => {
@@ -189,9 +202,7 @@ export class BrowserPanes {
     }
 
     const partition = isolated ? `${AGENT_PARTITION_PREFIX}${pane}` : PARTITION
-    if (isolated) {
-      restrictPermissions(partition)
-    }
+    restrictPartition(partition, isolated)
     const view = new WebContentsView({ webPreferences: { partition, sandbox: true, contextIsolation: true } })
     view.setBackgroundColor(BACKGROUND)
     view.setVisible(false)
