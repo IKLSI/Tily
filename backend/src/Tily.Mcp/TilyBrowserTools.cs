@@ -21,9 +21,13 @@ internal static class TilyBrowserTools
         + "Le pane vous appartient. Rend le résultat du chargement (statut HTTP, titre, nombre d’erreurs). "
         + "Si vous avez déjà un pane navigateur, préférez tily_browser_navigate. Le pane a sa propre session de navigation, vide au départ et oubliée à la fermeture de Tily : il ne voit ni les cookies ni les connexions des panes de l’utilisateur.";
 
-    private const string NavigateDescription = "Charge une adresse dans un pane navigateur de Tily et attend la fin du chargement (30 s au plus) : statut HTTP, titre, erreurs. " + Target;
+    private const string NavigateDescription =
+        "Charge une adresse dans un pane navigateur de Tily et attend la fin du chargement (30 s au plus) : statut HTTP, titre, erreurs. "
+        + "Sur un pane ouvert par l’utilisateur, Tily lui demande son accord. " + Target;
 
-    private const string ReloadDescription = "Recharge la page d’un pane navigateur de Tily et attend la fin du chargement : statut HTTP, titre, erreurs. " + Target;
+    private const string ReloadDescription =
+        "Recharge la page d’un pane navigateur de Tily et attend la fin du chargement : statut HTTP, titre, erreurs. "
+        + "Sur un pane ouvert par l’utilisateur, Tily lui demande son accord. " + Target;
 
     private const string ResizeDescription = "Affiche la page d’un pane navigateur en largeur mobile (colonne de 390 px, émulation mobile) ou desktop (largeur du pane). " + Target;
 

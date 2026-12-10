@@ -142,11 +142,13 @@ export const navigateBrowserPane = async (values: McpArguments, caller: string |
     throw new Error('Indiquez l’adresse à charger.')
   }
   requireWebAddress(url)
+  await confirmInteraction(place, caller, 'Charger une adresse dans la page', url)
   return { ...describe(place), ...(await requestBrowser<BrowserNavigation>({ type: 'browser.navigate', pane: place.pane.id, url }, NAVIGATION_TIMEOUT_MS)) }
 }
 
 export const reloadBrowserPane = async (values: McpArguments, caller: string | undefined) => {
   const place = await startedBrowser(values, caller)
+  await confirmInteraction(place, caller, 'Recharger la page')
   return { ...describe(place), ...(await requestBrowser<BrowserNavigation>({ type: 'browser.reload', pane: place.pane.id }, NAVIGATION_TIMEOUT_MS)) }
 }
 

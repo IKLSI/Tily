@@ -32,7 +32,7 @@ public static class McpBrowser
 
     public static bool IsLong(string tool) => tool is Open or Navigate or Reload or Resize or Screenshot or Snapshot or Click or Type or Press or Select or WaitFor or Evaluate;
 
-    public static bool MayAskConsent(string tool) => tool is Click or Type or Press or Select or Evaluate;
+    public static bool MayAskConsent(string tool) => tool is Navigate or Reload or Click or Type or Press or Select or Evaluate;
 
     public static string Ref(string? reference)
     {

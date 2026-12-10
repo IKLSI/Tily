@@ -24,12 +24,14 @@ public sealed class McpBrowserTests : IDisposable
     }
 
     [Theory]
+    [InlineData(McpBrowser.Navigate, true)]
+    [InlineData(McpBrowser.Reload, true)]
     [InlineData(McpBrowser.Click, true)]
     [InlineData(McpBrowser.Type, true)]
     [InlineData(McpBrowser.Evaluate, true)]
     [InlineData(McpBrowser.Snapshot, false)]
     [InlineData(McpBrowser.WaitFor, false)]
-    public void MayAskConsent_WhenTool_ThenOnlyInteractions(string tool, bool expected)
+    public void MayAskConsent_WhenTool_ThenOnlyNavigationsAndInteractions(string tool, bool expected)
     {
         var asks = McpBrowser.MayAskConsent(tool);
 
