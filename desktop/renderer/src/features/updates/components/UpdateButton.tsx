@@ -20,7 +20,7 @@ const labelOf = (info: UpdateInfo, release: UpdateRelease): string => {
   if (info.status === UpdateStatus.Downloading) {
     return `Téléchargement ${downloadPercent(info)} %`
   }
-  return info.status === UpdateStatus.Ready ? `Redémarrer pour ${release.version}` : `Mise à jour ${release.version}`
+  return info.status === UpdateStatus.Ready ? `Redémarrer pour ${release.version}` : `Mise à jour vers la ${release.version}`
 }
 
 export function UpdateButton() {
@@ -30,17 +30,17 @@ export function UpdateButton() {
     return null
   }
   const failed = info.status === UpdateStatus.Failed
-  const tone = failed ? 'border-tily-warning text-tily-warning' : 'border-tily-green text-tily-green-deep'
+  const tone = failed ? 'bg-tily-warning/15 text-tily-warning hover:bg-tily-warning/25' : 'bg-tily-green/15 text-tily-green-deep hover:bg-tily-green/25'
 
   return (
     <>
       <button
         type="button"
-        className={`flex cursor-pointer items-center gap-1.5 rounded-tily-sm border px-2 py-[3px] hover:bg-tily-green-soft ${tone}`}
+        className={`mr-2 flex h-[28px] cursor-pointer items-center gap-2 rounded-tily-sm px-3 font-medium ${tone}`}
         data-tip={tipOf(info, release)}
         onClick={showUpdateDialog}
       >
-        {info.status === UpdateStatus.Downloading ? <Spinner size={11} /> : <Icon name={IconName.Fetch} />}
+        {info.status === UpdateStatus.Downloading ? <Spinner size={11} /> : <Icon name={IconName.Fetch} size={14} />}
         <span className="text-tily-sm">{labelOf(info, release)}</span>
       </button>
       {dialogOpen && <UpdateDialog info={info} release={release} />}
