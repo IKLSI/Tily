@@ -332,7 +332,7 @@ Quand plusieurs onglets d’un workspace portent le même nom, leurs entrées de
 
 La touche Leader par défaut est **Cmd + K**, avec un délai d’expiration de **5 secondes** ; Ctrl + Espace démarre toujours aussi le Leader (macOS le réserve par défaut au changement de source de saisie). Après le Leader, la touche Leader elle-même est envoyée au terminal, Échap annule, et une touche non reconnue ou un Leader expiré rend la saisie au pane actif. Une séquence n’est consommée que si elle correspond à une commande.
 
-Les raccourcis directs par défaut utilisent Ctrl + Maj + lettre et Alt + flèche. Ctrl + Maj + C et Ctrl + Maj + V copient et collent ; Ctrl + V seul part au terminal, comme dans Terminal.app, pour que Claude Code y colle l’image du presse-papiers.
+Les raccourcis directs par défaut utilisent Ctrl + Maj + lettre et Alt + flèche. Ctrl + Maj + C et Ctrl + Maj + V copient et collent ; Ctrl + V seul part au terminal, comme dans Terminal.app, pour que Claude Code y colle l’image du presse-papiers. Un programme peut écrire dans le presse-papiers par OSC 52, jamais le lire : une demande de lecture reçoit un presse-papiers vide.
 
 | Leader puis | Raccourci direct | Action |
 | --- | --- | --- |

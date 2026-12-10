@@ -17,6 +17,7 @@ import { COMMAND_DONE_OSC, receiveCommandDone } from './commandNotices'
 import { trackCommandOutput } from './commandOutput'
 import { registerFileLinks } from './fileLinks'
 import { dropPendingResize, queueResize, sendPendingResize } from './terminalResize'
+import { WriteOnlyClipboardProvider } from './writeOnlyClipboard'
 
 const ACK_THRESHOLD = 256 * 1024
 const STABLE_CHUNK_LINES = 1000
@@ -93,7 +94,7 @@ const createHandle = (pane: Pane): TerminalHandle => {
   terminal.loadAddon(serializer)
   terminal.loadAddon(search)
   terminal.loadAddon(new Unicode11Addon())
-  terminal.loadAddon(new ClipboardAddon())
+  terminal.loadAddon(new ClipboardAddon(undefined, new WriteOnlyClipboardProvider()))
   terminal.loadAddon(new WebLinksAddon(openLinkOnCtrlClick, { urlRegex: LINK_PATTERN }))
   terminal.unicode.activeVersion = '11'
   const handle: TerminalHandle = { paneId: pane.id, terminal, fit, serializer, search, renderer: Renderer.Dom, shownAt: 0, started: false, unackedChars: 0, dirty: true, chunks: [] }
