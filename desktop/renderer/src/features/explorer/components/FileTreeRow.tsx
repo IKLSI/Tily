@@ -1,6 +1,7 @@
 import { memo, type DragEvent, type MouseEvent } from 'react'
 import type { FileEntry, GitPathMark } from '../../../bridge/messages'
-import { fileMarkView, folderMarkView } from '../gitMarks'
+import { fileMarkView, folderMarkView, markNameClass } from '../gitMarks'
+import { fileIconTone } from '../fileIconTone'
 import { renameSelectionEnd } from '../fileTree'
 import { TREE_PATH_TYPE, treeDragValue } from '../../terminal/externalDrop'
 import { Icon } from '../../../components/Icon'
@@ -56,7 +57,7 @@ export const FileTreeRow = memo(function FileTreeRow({ entry, parent, depth, sel
       aria-level={depth + 1}
       aria-selected={selected}
       aria-expanded={entry.isDirectory ? expanded : undefined}
-      className={`flex h-[22px] cursor-pointer items-center gap-[5px] pr-[8px] text-tily-sm select-none ${selected ? 'bg-tily-green-soft text-tily-green-deep' : 'text-tily-ink-soft hover:bg-tily-green-hover hover:text-tily-ink'}`}
+      className={`relative flex h-[22px] cursor-pointer items-center gap-[5px] pr-[8px] text-tily-sm select-none ${selected ? 'bg-tily-green-soft text-tily-green-deep' : 'text-tily-ink-soft hover:bg-tily-green-hover hover:text-tily-ink'}`}
       style={{ paddingLeft: rowIndent(depth) }}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
@@ -64,17 +65,20 @@ export const FileTreeRow = memo(function FileTreeRow({ entry, parent, depth, sel
       draggable={!renaming}
       onDragStart={handleDragStart}
     >
+      {Array.from({ length: depth }, (_, level) => (
+        <span key={level} aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px bg-tily-line/70" style={{ left: rowIndent(level) + 6 }} />
+      ))}
       <span className="flex w-[12px] shrink-0 justify-center text-tily-muted">
         {entry.isDirectory && <Icon name={IconName.Chevron} size={10} className={expanded ? 'rotate-90' : ''} />}
       </span>
-      <Icon name={entry.isDirectory ? IconName.Folder : IconName.File} className="shrink-0 text-tily-muted" />
+      <Icon name={entry.isDirectory ? IconName.Folder : IconName.File} className={`shrink-0 ${entry.isDirectory ? 'text-tily-ink-soft' : fileIconTone(entry.name)}`} />
       {renaming ? (
         <InlineNameEditor value={entry.name} label={`Nouveau nom de ${entry.name}`} className="h-[18px] min-w-0 flex-1 text-tily-sm" selectionEnd={renameSelectionEnd(entry)} onCommit={handleCommitRename} onCancel={handlers.cancelRename} />
       ) : (
-        <span className={`min-w-0 truncate ${markView && !selected ? markView.className : ''}`}>{entry.name}</span>
+        <span className={`min-w-0 truncate ${mark && !selected ? markNameClass(mark) : entry.isDirectory && !selected ? 'text-tily-ink' : ''}`}>{entry.name}</span>
       )}
-      {markView && !renaming && (
-        <span className={`ml-auto w-[12px] shrink-0 text-center text-tily-xs font-semibold ${markView.className}`} data-tip={markView.label}>
+      {mark && markView && !renaming && (
+        <span className={`ml-auto w-[12px] shrink-0 text-center text-tily-xs font-semibold ${entry.isDirectory ? 'text-[16px] leading-none' : ''} ${markNameClass(mark)}`} data-tip={markView.label}>
           {markView.letter}
         </span>
       )}

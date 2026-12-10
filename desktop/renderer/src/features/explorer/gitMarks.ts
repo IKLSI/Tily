@@ -65,6 +65,18 @@ export const reuseMarks = (previous: Map<string, GitPathMark>, next: Map<string,
   return unchanged ? previous : next
 }
 
+const NAME_CLASSES: Record<GitChangeKind, string> = {
+  [GitChangeKind.Modified]: 'text-tily-mark-modified',
+  [GitChangeKind.Added]: 'text-tily-mark-added',
+  [GitChangeKind.Deleted]: 'text-tily-mark-deleted',
+  [GitChangeKind.Renamed]: 'text-tily-mark-moved',
+  [GitChangeKind.Copied]: 'text-tily-mark-moved',
+  [GitChangeKind.TypeChanged]: 'text-tily-mark-moved',
+  [GitChangeKind.Untracked]: 'text-tily-mark-added',
+}
+
+export const markNameClass = (mark: GitPathMark): string => (mark.conflicted ? CONFLICT_CLASS : NAME_CLASSES[mark.kind])
+
 export const fileMarkView = (mark: GitPathMark): MarkView =>
   mark.conflicted
     ? { letter: CONFLICT_LETTER, label: CONFLICT_LABEL, className: CONFLICT_CLASS }

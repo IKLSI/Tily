@@ -21,6 +21,7 @@ export function FileExplorer({ root, onOpenTerminal }: FileExplorerProps) {
     useShallow((state) => ({ listings: state.listings, expanded: state.expanded, selectedPath: state.selectedPath, renamingPath: state.renamingPath, draft: state.draft })),
   )
   const { rows, watched } = useMemo(() => buildFileTree(root, listings, expanded, draft), [root, listings, expanded, draft])
+  const rootName = root.replace(/\/+$/, '').split('/').pop() || root
   const watchedKey = watched.join(WATCH_SEPARATOR)
   const rootListing = listings[root]
   const anyExpanded = rows.some((row) => row.kind === RowKind.Entry && row.entry?.isDirectory && expanded[row.entry.path])
@@ -37,7 +38,10 @@ export function FileExplorer({ root, onOpenTerminal }: FileExplorerProps) {
 
   return (
     <section aria-label="Explorateur de fichiers" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-[30px] shrink-0 items-center justify-end gap-[2px] pr-[6px] pl-[12px] text-tily-muted">
+      <div className="flex h-[30px] shrink-0 items-center gap-[2px] pr-[6px] pl-[12px] text-tily-muted">
+        <span className="min-w-0 flex-1 truncate text-tily-sm font-semibold text-tily-ink" data-tip={root}>
+          {rootName}
+        </span>
         <button type="button" className={PANEL_HEADER_BUTTON} aria-label="Nouveau fichier" data-tip="Nouveau fichier" onClick={handleNewFile}>
           <Icon name={IconName.NewFile} />
         </button>
