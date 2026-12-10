@@ -17,6 +17,7 @@ import { queryContext, receiveContext } from '../features/terminal/contextAction
 import { receiveMergeRequestComparison, receiveMergeRequestCreated, receiveMergeRequestForm, receiveMergeRequestUpdated } from '../features/forge/mergeRequestFormActions'
 import { receiveBranchMergeRequests, receiveMergeRequestList } from '../features/forge/mergeRequestActions'
 import { receiveCreated, receiveDeleted, receiveGitMarks, receiveListing, receiveRenamed } from '../features/explorer/fileExplorerActions'
+import { receiveContentSearch } from '../features/explorer/contentSearchActions'
 import { receiveProjectFiles } from '../features/explorer/projectFileActions'
 import { receivePreview, receivePreviewRequest } from '../features/preview/previewActions'
 import { receivePreviewSaved, receivePreviewSaveFailed } from '../features/preview/previewEdit'
@@ -143,6 +144,7 @@ const subscribeToFiles = (): Unsubscribe[] => [
   bridge.on('files.listed', (message) => receiveListing(message.path, message.entries, message.total, message.error)),
   bridge.on('files.created', (message) => receiveCreated(message.path)),
   bridge.on('files.searched', receiveProjectFiles),
+  bridge.on('files.grepResult', receiveContentSearch),
   bridge.on('files.gitMarks', (message) => receiveGitMarks(message.root ?? null, message.marks)),
   bridge.on('files.renamed', (message) => receiveRenamed(message.path, message.target)),
   bridge.on('files.deleted', (message) => receiveDeleted(message.path)),

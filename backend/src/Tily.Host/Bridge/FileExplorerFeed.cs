@@ -48,6 +48,12 @@ public sealed class FileExplorerFeed : IDisposable
                 var cancellation = RestartSearch();
                 _searchQueue.Enqueue(() => PostProjectFiles(folder, cancellation));
                 break;
+            case "files.grep":
+                var searched = command.RequirePath();
+                var grepCancellation = RestartSearch();
+                var request = command.Request;
+                _searchQueue.Enqueue(() => ProjectSearchFeed.Post(_post, request, searched, command.Query ?? string.Empty, new ProjectSearchOptionsModel(command.CaseSensitive, command.WholeWord, command.Regex), grepCancellation));
+                break;
             case "files.reveal":
                 LocalActions.RevealInExplorer(command.RequirePath());
                 break;

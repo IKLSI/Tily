@@ -13,6 +13,7 @@ import { DEFAULT_FONT_SIZE, MAX_FONT_SIZE, MIN_FONT_SIZE } from '../../model/app
 import { activePane, activeTab, activeWorkspace, distinctTabName, distinctWorkspaceName, FAVORITES_MAX, folderName, isLeaf, panesOf, RightPanelView, type Pane, type Session } from '../../model/session'
 import { openPanelView } from '../right-panel/rightPanel'
 import { refreshFolders } from '../explorer/fileExplorerActions'
+import { openContentSearch } from '../explorer/contentSearchActions'
 import { openFilePicker } from '../explorer/projectFileActions'
 import { refreshRepository } from '../git/gitRequests'
 import { canSearchCommits, openCommitPicker } from '../git/commitSearch'
@@ -156,6 +157,7 @@ const commandItems = (session: Session, shells: ShellProfile[]): PaletteItem[] =
       ...devServers.map((url) => command(`open-dev-server-${url}`, `Ouvrir le serveur de dev dans un navigateur${SEPARATOR}${url}`, () => openDevServer(paneId, url))),
       command('clear-scrollback', 'Effacer l’historique de défilement du pane actif', () => clearPaneScrollback(paneId)),
       command('open-file', 'Ouvrir un fichier du projet…', openFilePicker),
+      command('search-project', 'Rechercher dans les fichiers du projet…', openContentSearch),
       command('open-editor', 'Ouvrir le dossier du pane actif dans l’éditeur', () => openPaneFolder(paneId, OpenTarget.Editor)),
       command('open-explorer', 'Ouvrir le dossier du pane actif dans l’explorateur', () => openPaneFolder(paneId, OpenTarget.Explorer)),
       command('copy-branch', 'Copier la branche Git du pane actif', () => copyPaneBranch(paneId)),

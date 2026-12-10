@@ -37,6 +37,7 @@ import { LazyFilePreview } from '../features/preview/components/LazyFilePreview'
 import { UnsavedPreviewDialog } from '../features/preview/components/UnsavedPreviewDialog'
 import { GitConfirmDialog, GitConflictDrawer, GitContextMenu, GitDiffDrawer, GitGraphView } from './lazyViews'
 import { Header } from './Header'
+import { ContentSearchDialog } from '../features/explorer/components/ContentSearchDialog'
 import { FilePicker } from '../features/explorer/components/FilePicker'
 import { CommitPicker } from '../features/git/components/CommitPicker'
 import { PaneDropIndicator } from '../features/terminal/components/PaneDropIndicator'
@@ -233,6 +234,7 @@ export function AppShell({ session }: AppShellProps) {
       <AttentionToasts session={session} onJoin={handleJoinPane} onDismiss={handleDismissAttention} />
       <ErrorBoundary className={OVERLAY_FALLBACK} onRecover={handleDialogError}>
         <FilePicker />
+        <ContentSearchDialog />
         <TerminalSearchDialog />
         <CommitPicker />
         <TabMergePicker />

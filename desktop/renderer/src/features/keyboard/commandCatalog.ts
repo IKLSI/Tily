@@ -21,6 +21,7 @@ export const COMMAND_GROUPS: CommandGroup[] = [
       { command: Command.ReleaseNotes, label: 'Notes de version', hint: 'notes de version' },
       { command: Command.Projects, label: 'Ouvrir un projet', hint: 'projet' },
       { command: Command.OpenFile, label: 'Ouvrir un fichier', hint: 'fichier du projet' },
+      { command: Command.SearchProject, label: 'Rechercher dans les fichiers', hint: 'recherche de contenu du projet' },
       { command: Command.FontLarger, label: 'Agrandir le texte', hint: 'texte plus grand' },
       { command: Command.FontSmaller, label: 'Réduire le texte', hint: 'texte plus petit' },
       { command: Command.FontDefault, label: 'Taille du texte par défaut', hint: 'taille du texte par défaut' },

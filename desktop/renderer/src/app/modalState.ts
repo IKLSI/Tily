@@ -1,6 +1,7 @@
 import { useUiStore } from '../stores/uiStore'
 import { useAppearanceStore } from '../stores/appearanceStore'
 import { useExplorerStore } from '../features/explorer/explorerStore'
+import { contentSearchOpen, useContentSearchStore } from '../features/explorer/contentSearchStore'
 import { filePickerOpen, useFilePickerStore } from '../features/explorer/filePickerStore'
 import { useGitStore } from '../features/git/gitStore'
 import { commitPickerOpen, useCommitPickerStore } from '../features/git/commitPickerStore'
@@ -50,6 +51,7 @@ const MODAL_DIALOGS: ModalDialog[] = [
   },
   { isOpen: mergeRequestFormOpen, close: () => useMergeRequestFormStore.getState().close() },
   { isOpen: filePickerOpen, close: () => useFilePickerStore.getState().close() },
+  { isOpen: contentSearchOpen, close: () => useContentSearchStore.getState().close() },
   { isOpen: terminalSearchOpen, close: () => useTerminalSearchStore.getState().hide() },
   { isOpen: commitPickerOpen, close: () => useCommitPickerStore.getState().setOpen(false) },
   { isOpen: tabMergePickerOpen, close: () => useTabMergePickerStore.getState().setOpen(false) },

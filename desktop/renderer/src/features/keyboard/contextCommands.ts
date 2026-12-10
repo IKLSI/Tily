@@ -5,6 +5,7 @@ import { openColorDialog } from '../appearance/appearanceActions'
 import { BrowserPlacement, openBrowser } from '../browser/browserActions'
 import { refreshFolders } from '../explorer/fileExplorerActions'
 import { openCloneDialog } from '../clone/cloneActions'
+import { openContentSearch } from '../explorer/contentSearchActions'
 import { openFilePicker } from '../explorer/projectFileActions'
 import { canSearchCommits, openCommitPicker } from '../git/commitSearch'
 import { refreshRepository } from '../git/gitRequests'
@@ -96,6 +97,9 @@ export const runContextCommand = (command: Command): void => {
       break
     case Command.OpenFile:
       withTab(openFilePicker)
+      break
+    case Command.SearchProject:
+      withTab(openContentSearch)
       break
     case Command.SearchCommit:
       searchCommit()

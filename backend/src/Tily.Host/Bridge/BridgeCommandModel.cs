@@ -19,6 +19,7 @@ public sealed class BridgeCommandModel
     public string? Data { get; init; }
     public string? Shell { get; init; }
     public string? Cwd { get; init; }
+    public string? Query { get; init; }
     public string? Path { get; init; }
     public string? Target { get; init; }
     public string? Url { get; init; }
@@ -90,6 +91,9 @@ public sealed class BridgeCommandModel
     public bool KeepBranch { get; init; }
     public bool DropDatabase { get; init; }
     public bool Active { get; init; }
+    public bool CaseSensitive { get; init; }
+    public bool WholeWord { get; init; }
+    public bool Regex { get; init; }
     public JsonElement? Settings { get; init; }
     public JsonElement? Notifications { get; init; }
     public JsonElement? Result { get; init; }

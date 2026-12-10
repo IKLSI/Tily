@@ -15,6 +15,7 @@ export interface GeneratedBridgeCommand {
   data?: string | null
   shell?: string | null
   cwd?: string | null
+  query?: string | null
   path?: string | null
   target?: string | null
   url?: string | null
@@ -86,6 +87,9 @@ export interface GeneratedBridgeCommand {
   keepBranch?: boolean | null
   dropDatabase?: boolean | null
   active?: boolean | null
+  caseSensitive?: boolean | null
+  wholeWord?: boolean | null
+  regex?: boolean | null
   settings?: any | null
   notifications?: any | null
   result?: any | null

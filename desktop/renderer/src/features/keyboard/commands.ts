@@ -42,6 +42,7 @@ export enum Command {
   CloneRepository = 'cloneRepository',
   RemoveWorktree = 'removeWorktree',
   OpenFile = 'openFile',
+  SearchProject = 'searchProject',
   SearchCommit = 'searchCommit',
   FocusSidebar = 'focusSidebar',
   RenameWorkspace = 'renameWorkspace',

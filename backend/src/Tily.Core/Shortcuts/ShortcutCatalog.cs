@@ -52,6 +52,7 @@ public static class ShortcutCatalog
         new("removeWorktree"),
         new("cloneRepository"),
         new("openFile"),
+        new("searchProject"),
         new("searchCommit"),
         new("focusSidebar"),
         new("renameWorkspace"),

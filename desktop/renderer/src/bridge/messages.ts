@@ -47,6 +47,13 @@ export interface FileEntry {
   preview?: PreviewKind
 }
 
+export interface ProjectMatch {
+  path: string
+  line: number
+  column: number
+  text: string
+}
+
 export interface GitPathMark {
   path: string
   kind: GitChangeKind
@@ -264,6 +271,7 @@ export type HostToWebMessage =
   | { type: 'files.gitMarks'; root?: string | null; marks: GitPathMark[] }
   | { type: 'files.renamed'; path: string; target: string }
   | { type: 'files.deleted'; path: string }
+  | { type: 'files.grepResult'; request: number; path: string; root: string; matches: ProjectMatch[]; truncated: boolean; error?: string }
   | { type: 'files.searched'; path: string; root: string; files: string[]; changed: string[]; truncated: boolean; error?: string }
   | { type: 'error'; pane?: string; message: string }
   | AppearanceHostMessage
@@ -316,6 +324,7 @@ export type WebToHostMessage =
   | { type: 'files.openAt'; path: string; cwd?: string; line: number; column: number; alternative?: string; alternativeLine?: number; alternativeColumn?: number }
   | { type: 'files.reveal'; path: string }
   | { type: 'files.search'; path: string }
+  | { type: 'files.grep'; request: number; path: string; query: string; caseSensitive: boolean; wholeWord: boolean; regex: boolean }
   | { type: 'files.create'; path: string; name: string; kind: EntryKind }
   | { type: 'files.rename'; path: string; parent: string; name: string }
   | { type: 'files.delete'; path: string; parent: string }

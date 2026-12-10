@@ -240,6 +240,16 @@ interface FilesGitMarksMessage {
   marks: any
 }
 
+interface FilesGrepResultMessage {
+  type: 'files.grepResult'
+  request: number
+  path: string
+  root: string
+  matches: ProjectMatchModel[]
+  truncated: boolean
+  error?: string
+}
+
 interface FilesListedMessage {
   type: 'files.listed'
   path: string
@@ -668,6 +678,13 @@ interface ProcessUsageModel {
   ram: number
 }
 
+interface ProjectMatchModel {
+  path: string
+  line: number
+  column: number
+  text: string
+}
+
 interface ProjectModel {
   name: string
   path: string
@@ -994,6 +1011,7 @@ export type GeneratedHostMessage =
   | FilesCreatedMessage
   | FilesDeletedMessage
   | FilesGitMarksMessage
+  | FilesGrepResultMessage
   | FilesListedMessage
   | FilesRenamedMessage
   | FilesSearchedMessage

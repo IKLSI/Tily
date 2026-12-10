@@ -13,6 +13,7 @@ public static class BridgeJson
             BridgeJsonContext.Default,
             TerminalJsonContext.Default,
             FileJsonContext.Default,
+            ProjectSearchJsonContext.Default,
             SettingsJsonContext.Default,
             AgentJsonContext.Default,
             UpdateJsonContext.Default,
