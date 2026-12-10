@@ -126,25 +126,25 @@ public sealed class SettingsServiceTests : SettingsServiceTestsBase
     }
 
     [Fact]
-    public void Load_WhenUpdatesFileEmptyObject_ThenChecksAndInstallsAutomatically()
+    public void Load_WhenUpdatesFileEmptyObject_ThenChecksAutomaticallyButWaitsForUserToInstall()
     {
         var service = NewService();
         WriteDataFile(UpdateSettingsRepository.FileName, "{}");
 
         var settings = service.Load();
 
-        Assert.Equal((true, true), (settings.Updates.AutoCheck, settings.Updates.AutoInstall));
+        Assert.Equal((true, false), (settings.Updates.AutoCheck, settings.Updates.AutoInstall));
     }
 
     [Fact]
-    public void Load_WhenUpdatesFileWithoutAutoInstall_ThenInstallsAutomatically()
+    public void Load_WhenUpdatesFileWithoutAutoInstall_ThenWaitsForUserToInstall()
     {
         var service = NewService();
         WriteDataFile(UpdateSettingsRepository.FileName, """{"autoCheck":false}""");
 
         var settings = service.Load();
 
-        Assert.Equal((false, true), (settings.Updates.AutoCheck, settings.Updates.AutoInstall));
+        Assert.Equal((false, false), (settings.Updates.AutoCheck, settings.Updates.AutoInstall));
     }
 
 }

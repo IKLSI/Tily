@@ -2,9 +2,9 @@ using Tily.Core.Session;
 
 namespace Tily.Core.Updates;
 
-public sealed record UpdateSettingsModel(bool AutoCheck = true, bool AutoInstall = true)
+public sealed record UpdateSettingsModel(bool AutoCheck = true, bool AutoInstall = false)
 {
-    public static readonly UpdateSettingsModel Default = new(true, true);
+    public static readonly UpdateSettingsModel Default = new(true, false);
 }
 
 public sealed class UpdateSettingsRepository
