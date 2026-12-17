@@ -5,6 +5,7 @@
     <LangVersion>latest</LangVersion>
     <NoWarn>$(NoWarn);SYSLIB1054;CA1416</NoWarn>
     <SatelliteResourceLanguages>fr;en</SatelliteResourceLanguages>
+    <TargetLatestRuntimePatch>false</TargetLatestRuntimePatch>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <DebugType>none</DebugType>
