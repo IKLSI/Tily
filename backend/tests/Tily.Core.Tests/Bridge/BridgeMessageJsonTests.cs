@@ -19,6 +19,27 @@ public sealed class BridgeMessageJsonTests
     }
 
     [Fact]
+    public void Serialize_WhenHostMessage_ThenTypeWrittenFirst()
+    {
+        var json = BridgeJson.Serialize(new HostBrowserMessage(1, "create", "pane", null));
+
+        Assert.StartsWith("""{"type":"host.browser",""", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GetTypeInfo_WhenBridgeMessage_ThenTypePropertyOrderedFirst()
+    {
+        var misplaced = MessageTypes
+            .Where(type => !type.IsGenericTypeDefinition)
+            .Select(type => HostBridge.JsonOptions.GetTypeInfo(type))
+            .Where(info => info.Properties.OrderBy(property => property.Order).FirstOrDefault()?.Name != "type")
+            .Select(info => info.Type.Name)
+            .ToList();
+
+        Assert.Empty(misplaced);
+    }
+
+    [Fact]
     public void Properties_WhenReachableFromBridgeMessage_ThenNeverTypedObject()
     {
         var untyped = new SortedSet<string>(StringComparer.Ordinal);
