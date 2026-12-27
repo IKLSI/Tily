@@ -1,10 +1,12 @@
 using System.IO.Pipes;
+using System.Net.Sockets;
 using Tily.Core.StatusLog;
 
 namespace Tily.Core.Mcp;
 
 public sealed class McpPipeServer : IDisposable
 {
+    private const string SocketFilePrefix = "CoreFxPipe_";
     private const int ReadBufferSize = 4096;
     private const int MaxRequestBytes = 1024 * 1024;
     private static readonly TimeSpan RequestReadTimeout = TimeSpan.FromSeconds(5);
@@ -27,7 +29,7 @@ public sealed class McpPipeServer : IDisposable
         NamedPipeServerStream first;
         try
         {
-            first = Create(PipeOptions.FirstPipeInstance);
+            first = CreateFirst();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -36,6 +38,43 @@ public sealed class McpPipeServer : IDisposable
 
         _listenerKeeper = TryCreate();
         _ = AcceptAsync(first);
+    }
+
+    private NamedPipeServerStream CreateFirst()
+    {
+        try
+        {
+            return Create(PipeOptions.FirstPipeInstance);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (!RemoveAbandonedSocket())
+            {
+                throw;
+            }
+
+            return Create(PipeOptions.FirstPipeInstance);
+        }
+    }
+
+    private bool RemoveAbandonedSocket()
+    {
+        var path = Path.Combine(Path.GetTempPath(), SocketFilePrefix + _pipeName);
+        using var probe = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        try
+        {
+            probe.Connect(new UnixDomainSocketEndPoint(path));
+            return false;
+        }
+        catch (SocketException exception) when (exception.SocketErrorCode == SocketError.ConnectionRefused)
+        {
+            File.Delete(path);
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
     }
 
     private NamedPipeServerStream Create(PipeOptions extra) =>
