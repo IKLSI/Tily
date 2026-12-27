@@ -39,6 +39,7 @@ internal sealed class BrowserPageActions
         {
             try
             {
+                await _view.CdpAsync("Emulation.clearDeviceMetricsOverride");
                 await _view.ApplyViewportAsync();
             }
             finally

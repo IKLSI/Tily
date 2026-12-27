@@ -339,7 +339,13 @@ internal sealed class BrowserView
         }
     }
 
-    private void PostState() => _callbacks.StateChanged(this);
+    private void PostState()
+    {
+        if (Ready)
+        {
+            _callbacks.StateChanged(this);
+        }
+    }
 }
 
 internal sealed class BrowserNavigationWaiter
