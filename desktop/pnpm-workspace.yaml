@@ -1,8 +1,12 @@
 allowBuilds:
   electron: true
   electron-winstaller: false
+minimumReleaseAgeExclude:
+  - minimatch@11.0.28
+  - tar@8.2.2
 overrides:
-  tar: 8.2.1
+  tar: 8.2.2
   cross-spawn: ^7.1.2
-  app-builder-lib>minimatch: 11.0.23
-  '@electron/universal>minimatch': 11.0.23
+  semver@>=7.0.0 <7.8.6: 7.8.6
+  app-builder-lib>minimatch: 11.0.28
+  '@electron/universal>minimatch': 11.0.28
