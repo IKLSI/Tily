@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/IKLSI/Tily/releases/latest"><img src="https://img.shields.io/github/v/release/IKLSI/Tily?label=version&color=6a96d4" alt="Dernière version"></a>
   <a href="https://github.com/IKLSI/Tily/actions/workflows/macos.yml"><img src="https://img.shields.io/github/actions/workflow/status/IKLSI/Tily/macos.yml?branch=main&label=CI" alt="État de la CI"></a>
-  <img src="https://img.shields.io/badge/macOS-arm64%20%7C%20x64-lightgrey" alt="Plateforme : macOS, Apple Silicon et Intel">
+  <img src="https://img.shields.io/badge/macOS%2014%2B-arm64%20%7C%20x64-lightgrey" alt="Plateforme : macOS 14 ou plus récent, Apple Silicon et Intel">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/IKLSI/Tily?label=licence" alt="Licence : GPL-3.0"></a>
 </p>
 
@@ -100,7 +100,7 @@ La liste complète est dans la palette et dans la [spécification](docs/specific
 
 ## Construction
 
-Sur un Mac, avec .NET 10, Node 24 et pnpm 12 :
+Sur un Mac, avec .NET 11, Node 24 et pnpm 12 :
 
 ```bash
 dotnet test --solution backend/Tily.slnx            # hôte, bibliothèque et tests

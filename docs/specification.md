@@ -1,6 +1,6 @@
 # Tily — Spécification
 
-Application macOS (Mac à puce Apple ou Intel)
+Application macOS 14 ou plus récent (Mac à puce Apple ou Intel)
 
 Description fonctionnelle de Tily : ce que fait l’application et comment elle se comporte. L’application s’appelle Tily, de *mitily*, « guetter » en malgache.
 
@@ -649,7 +649,7 @@ Les déplacements et changements de présentation agissent sur le modèle et la 
 
 ### Pile technique
 
-- **Hôte :** processus C# .NET 10 sans interface, publié pour `osx-arm64` et `osx-x64` : processus, services locaux, adaptateurs d’agents et persistance, avec des messages JSON ligne à ligne sur l’entrée et la sortie standard. Fenêtre, menus, dialogues natifs, notifications et vues web appartiennent à l’application Electron qui lance l’hôte.
+- **Hôte :** processus C# .NET 11 sans interface, publié pour `osx-arm64` et `osx-x64` : processus, services locaux, adaptateurs d’agents et persistance, avec des messages JSON ligne à ligne sur l’entrée et la sortie standard. Fenêtre, menus, dialogues natifs, notifications et vues web appartiennent à l’application Electron qui lance l’hôte.
 - **Interface :** une vue web unique (React) héberge toute l’interface et un terminal xterm.js par pane (rendu WebGL, repli DOM). Les raccourcis sont interceptés dans xterm.js, jamais par des accélérateurs de menu.
 - **Pseudo-terminal :** PTY Unix, lancé par un petit lanceur qui ouvre une session et attache le terminal de contrôle ; l’arbre de processus de chaque pane (descendants du shell et processus attachés à son terminal) est arrêté à la fermeture.
 - **Dossier courant :** fourni par une intégration shell non intrusive (OSC 7 et fin de commande `OSC 6973` sous zsh et bash ; sous zsh, aussi début d’exécution et hauteur de l’invite), compatible avec Oh My Zsh et starship, sans imiter WezTerm. Le statut `$?` de la dernière commande est rendu au prompt d’origine.

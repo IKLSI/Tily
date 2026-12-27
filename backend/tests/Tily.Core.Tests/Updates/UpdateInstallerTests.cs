@@ -15,7 +15,7 @@ public sealed class UpdateInstallerTests
     }
 
     [Theory]
-    [InlineData("/Users/moi/tily/backend/src/Tily.Host/bin/Debug/net10.0")]
+    [InlineData("/Users/moi/tily/backend/src/Tily.Host/bin/Debug/net11.0")]
     [InlineData("/Applications/Tily/Contents/Resources/backend")]
     [InlineData("/Applications/Tily.app/Contents/MacOS/backend")]
     public void BundleOf_WhenNotInsideApplication_ThenReturnsNull(string directory) =>

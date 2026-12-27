@@ -17,7 +17,7 @@ export const backendExecutable = (): string =>
   developmentVariable(BACKEND_VARIABLE) ??
   (app.isPackaged
     ? path.join(process.resourcesPath, 'backend', BACKEND_EXECUTABLE)
-    : path.join(REPOSITORY_ROOT, 'backend', 'src', 'Tily.Host', 'bin', 'Debug', 'net10.0', BACKEND_EXECUTABLE))
+    : path.join(REPOSITORY_ROOT, 'backend', 'src', 'Tily.Host', 'bin', 'Debug', 'net11.0', BACKEND_EXECUTABLE))
 
 export const rendererRoot = (): string =>
   app.isPackaged ? path.join(process.resourcesPath, 'renderer') : path.join(DESKTOP_ROOT, 'renderer', 'dist')
